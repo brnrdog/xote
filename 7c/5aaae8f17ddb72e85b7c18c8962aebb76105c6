@@ -1,0 +1,21 @@
+docs-website/index.html
+  s_621eb59d7f2ab4::t_f4d602043b4978 26
+docs-website/src/styles.css
+  s_621eb59d7f2ab4::t_33d6c408b91be9 29-30,361-362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.8",
+  "base_commit_sha": "7c5aaae8f17ddb72e85b7c18c8962aebb76105c6",
+  "prompts": {},
+  "sessions": {
+    "s_621eb59d7f2ab4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019ed6de-c727-78a1-b231-d833836fd6bd",
+        "model": "gpt-5.5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
