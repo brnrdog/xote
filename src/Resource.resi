@@ -6,7 +6,7 @@ provide. Read it with `Signal.get` like any other signal, in a reactive leaf,
 a `View.tracked` block, a computed or an effect, and it updates as the fetch
 settles.
 
-The fetch runs in an effect. The signals it reads *before its first `await`*
+The fetch runs at once. The signals it reads *before its first `await`*
 are its dependencies, and a change to any of them fetches again. Only the
 latest fetch can settle the state: an earlier one that finishes late is
 ignored. A fetch that throws or rejects settles as `Failed`.
