@@ -31,7 +31,7 @@
     "rehype-slug": "^6.0.0",
     "remark-gfm": "^4.0.1",
     "rescript": "^12.2.0",
-    "vite": "^8.0.16",
+    "vite": "^8.1.6",
     "xote-tracked-ppx": "file:../ppx"
   }
 }
