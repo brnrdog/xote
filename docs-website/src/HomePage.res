@@ -108,17 +108,17 @@ module Hero = {
         {Router.link(
           ~to="/docs/changelog",
           ~attrs=[View.attr("class", "hero-release")],
-          ~children=[View.text(releaseName ++ " is out — see what’s new →")],
+          ~children=[View.text(releaseName ++ " — changelog →")],
           (),
         )}
         <h1 class="hero-title">
-          {View.text("Signals,")}
+          {View.text("Fine-grained reactivity")}
           <br />
-          {View.text("all the way down.")}
+          {View.text("for ReScript.")}
         </h1>
         <p class="hero-lead">
           {View.text(
-            "Build applications with fine-grained reactivity while leveraging a robust type system with ReScript.",
+            "A UI library built on signals. Components run once; each change updates only the DOM nodes that read it.",
           )}
         </p>
         <div class="hero-actions">
@@ -138,7 +138,7 @@ module Hero = {
           <InstallCopy />
         </div>
       </div>
-      <a class="hero-next" href="#examples"> {View.text("↓ See it in code")} </a>
+      <a class="hero-next" href="#examples"> {View.text("↓ Examples")} </a>
     </section>
   }
 }
@@ -405,9 +405,9 @@ module Examples = {
     <section id="examples" class="home-section" ariaLabel="Examples">
       <SectionHead
         label="Examples"
-        title="See some examples."
-        titleMuted="Then try it yourself."
-        body="Have a quick look at how small applications written in Xote look. Then try it yourself in the playground."
+        title="Three small programs."
+        titleMuted="Running next to their source."
+        body="Each example runs live on this page. To edit one, open it in the playground."
         link=("/docs/learn/signals", "All examples")
       />
       <div class="examples-panel">
@@ -492,16 +492,16 @@ module HowItWorks = {
       <div class="home-pane-inner">
         <SectionHead
           label="How it works"
-          title="Meet the triad."
-          titleMuted="The core of everything in Xote."
-          body="Signals hold state, computed values derive from it, and effects carry changes out to the page. That’s everything you need before you build."
+          title="Three primitives."
+          titleMuted="Signal, computed, effect."
+          body="Signals hold state. Computeds derive values from it. Effects run when it changes. The rest of Xote is built on these three."
           link=("/docs/learn/signals", "Read the guide")
         />
         <ol class="triad">
           <TriadItem
             role="01 · Source"
             name="Signal"
-            description="Holds a value and tells whoever reads it when it changes."
+            description="Holds a value and notifies its readers when it changes."
             code=triadSignalCode
             linked=true
             icon={triadIcon(
@@ -514,7 +514,7 @@ module HowItWorks = {
           <TriadItem
             role="02 · Derived"
             name="Computed"
-            description="Derives a value from other signals and keeps it current on its own."
+            description="Derives a value from other signals and updates when they change."
             code=triadComputedCode
             linked=true
             icon={triadIcon(<circle class="triad-shape" cx="32" cy="32" r="15" />)}
@@ -522,7 +522,7 @@ module HowItWorks = {
           <TriadItem
             role="03 · Reaction"
             name="Effect"
-            description="Runs whenever what it reads changes: update the page, save, log."
+            description="Re-runs when a signal it reads changes. Use it for DOM updates, saving, logging."
             code=triadEffectCode
             linked=false
             icon={triadIcon(<path class="triad-shape" d="M32 17 L47 32 L32 47 L17 32 Z" />)}
@@ -536,22 +536,22 @@ module HowItWorks = {
 type benefit = {title: string, body: string}
 
 let benefits = [
-  {title: "Fast by default", body: "No virtual DOM. Updates touch only the nodes that changed."},
-  {title: "Sound types", body: "ReScript catches mistakes before they reach the browser."},
-  {title: "Small surface", body: "Sixteen modules you can keep in your head."},
-  {title: "Full stack", body: "Router, SSR and hydration when you need them."},
+  {title: "No virtual DOM", body: "A change updates the DOM nodes that read it, with no diffing step."},
+  {title: "Sound types", body: "State, props and events are checked at compile time."},
+  {title: "Small API", body: "Three primitives and a handful of modules built on them."},
+  {title: "Router and SSR", body: "Routing, server rendering and hydration are built in."},
 ]
 
 module WhyItMatters = {
   type props = {}
 
   let make = (_props: props) => {
-    <section class="home-section" ariaLabel="Why it matters">
+    <section class="home-section" ariaLabel="Why Xote">
       <SectionHead
-        label="Why it matters"
-        title="Less to learn and hold."
-        titleMuted="Less to break."
-        body="A small API on top of a sound type system: fewer concepts to hold in your head, and fewer surprises once it ships."
+        label="Why Xote"
+        title="Small API, sound types."
+        titleMuted="No virtual DOM."
+        body="Four properties that follow from building on signals and ReScript."
       />
       <div class="benefits">
         {View.fragment(
@@ -576,12 +576,10 @@ module GetStarted = {
       <div class="home-cta-inner">
         <div class="home-cta-copy">
           <h2>
-            {View.text("Start with")}
-            <br />
-            {View.text("one signal.")}
+            {View.text("Get started.")}
           </h2>
           <p>
-            {View.text("Install the package, add the JSX transform, and render your first component in a few minutes.")}
+            {View.text("Install the package, enable the JSX transform, render a component.")}
           </p>
         </div>
         <div class="home-cta-actions">
