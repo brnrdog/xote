@@ -226,7 +226,7 @@ module TodosDemo = {
     let todos = Signal.make([
       {id: "1", text: "Learn signals", done: Signal.make(true)},
       {id: "2", text: "Build something small", done: Signal.make(false)},
-      {id: "3", text: "Ship it", done: Signal.make(false)},
+      {id: "3", text: "Release it", done: Signal.make(false)},
     ])
     let draft = Signal.make("")
     let nextId = ref(4)
@@ -354,7 +354,7 @@ let examples = [
     label: "Todo list",
     file: "Todos.res",
     code: todosCode,
-    caption: "Each todo owns a signal, so ticking one updates that item alone.",
+    caption: "Each todo owns a signal, so completing one updates only that item.",
   },
   {
     id: "autosave",
@@ -406,8 +406,8 @@ module Examples = {
       <SectionHead
         label="Examples"
         title="Three small programs."
-        titleMuted="Running next to their source."
-        body="Each example runs live on this page. To edit one, open it in the playground."
+        titleMuted="Running beside their source code."
+        body="Each example runs on this page. To edit one, open it in the playground."
         link=("/docs/learn/signals", "All examples")
       />
       <div class="examples-panel">
@@ -538,7 +538,7 @@ type benefit = {title: string, body: string}
 let benefits = [
   {title: "No virtual DOM", body: "A change updates the DOM nodes that read it, with no diffing step."},
   {title: "Sound types", body: "State, props and events are checked at compile time."},
-  {title: "Small API", body: "Three primitives and a handful of modules built on them."},
+  {title: "Small API", body: "Three primitives and a small set of modules built on them."},
   {title: "Router and SSR", body: "Routing, server rendering and hydration are built in."},
 ]
 
