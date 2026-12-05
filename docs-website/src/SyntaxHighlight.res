@@ -51,7 +51,7 @@ let isOperatorChar = c => String.includes(operatorChars, c)
 type token = {class_: string, text: string}
 
 // Tokenize a single line into a sequence of classified spans.
-let tokenizeLine = (line: string): array<token> => {
+let rec tokenizeLine = (line: string): array<token> => {
   let chars = line->String.split("")
   let len = Array.length(chars)
   let tokens: array<token> = []
@@ -96,10 +96,16 @@ let tokenizeLine = (line: string): array<token> => {
       }
       tokens->Array.push({class_: "syntax-string", text: sliceText(start, i.contents)})
     } else if c == "`" {
-      // template literal (single-line portion)
+      // template literal (single-line portion). Each `${...}` in it is code:
+      // highlighted as a line of its own, between `${` and `}` as punctuation.
       i := start + 1
+      let partStart = ref(start)
       let escaped = ref(false)
       let closed = ref(false)
+      let pushPart = upTo =>
+        if upTo > partStart.contents {
+          tokens->Array.push({class_: "syntax-string", text: sliceText(partStart.contents, upTo)})
+        }
       while i.contents < len && !closed.contents {
         let ch = at(i.contents)
         if escaped.contents {
@@ -111,11 +117,37 @@ let tokenizeLine = (line: string): array<token> => {
         } else if ch == "`" {
           i := i.contents + 1
           closed := true
+        } else if ch == "$" && at(i.contents + 1) == "{" {
+          pushPart(i.contents)
+          tokens->Array.push({class_: "syntax-punct", text: "${"})
+          let exprStart = i.contents + 2
+          let depth = ref(1)
+          let j = ref(exprStart)
+          while j.contents < len && depth.contents > 0 {
+            switch at(j.contents) {
+            | "{" => depth := depth.contents + 1
+            | "}" => depth := depth.contents - 1
+            | _ => ()
+            }
+            if depth.contents > 0 {
+              j := j.contents + 1
+            }
+          }
+          tokenizeLine(sliceText(exprStart, j.contents))->Array.forEach(t =>
+            tokens->Array.push(t)->ignore
+          )
+          if j.contents < len {
+            tokens->Array.push({class_: "syntax-punct", text: "}"})
+            i := j.contents + 1
+          } else {
+            i := j.contents
+          }
+          partStart := i.contents
         } else {
           i := i.contents + 1
         }
       }
-      tokens->Array.push({class_: "syntax-string", text: sliceText(start, i.contents)})
+      pushPart(i.contents)
     } else if c == " " || c == "\t" {
       while i.contents < len && (at(i.contents) == " " || at(i.contents) == "\t") {
         i := i.contents + 1

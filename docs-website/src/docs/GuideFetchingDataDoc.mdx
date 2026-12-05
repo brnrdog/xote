@@ -1,4 +1,4 @@
-These recipes cover the data loading most screens need: a first load, loading and error states, refetching when something changes, search as you type, and saving changes. They all build on [resources](/docs/learn/async-data), so read that page first if `Resource.make` is new to you. For the experimental, read-based alternative, see [Async values](/docs/learn/async-values).
+These recipes cover the data loading most screens need: a first load, loading and error states, refetching when something changes, search as you type, and saving changes. They all build on [resources](/docs/learn/resources), so read that page first if `Resource.make` is new to you. For the experimental, read-based alternative, see [Async values](/docs/learn/async-values).
 
 ## Try it
 
@@ -192,7 +192,7 @@ let addTodo = async (todo: todo) => {
 
 ## Wait for several requests at once
 
-When a screen needs a few resources before it makes sense, wrap it in [`View.Suspense`](/docs/learn/async-data#suspense). The fallback shows until every resource created inside has loaded once:
+When a screen needs a few resources before it makes sense, wrap it in [`View.Suspense`](/docs/learn/resources#suspense). The fallback shows until every resource created inside has loaded once:
 
 ```rescript
 <View.Suspense fallback={<p> {"Loading your dashboard..."} </p>}>

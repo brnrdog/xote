@@ -342,7 +342,7 @@ What changed from step 4:
 - **After the first load, the Suspense stays out of the way.** Picking another capital moves the resource to `Refreshing`: the old numbers stay on screen, dimmed, until the new ones arrive.
 - **A failure goes to the boundary.** `throw(error)` in the status line hands the failure to the nearest `View.ErrorBoundary`. Its `retry` renders the readouts again, which creates a fresh resource and fetches again. The fallback lays its message over hidden placeholder cards, so it takes exactly the readouts' space at any width.
 
-**Takeaway:** for data that loads, reach for a resource. Suspense and error boundaries keep the loading and failure states out of your component's logic. Read more in [Async data](/docs/learn/async-data) and [Refs and lifecycle](/docs/learn/lifecycle#contain-errors-with-a-boundary), and see the [Fetching data](/docs/guides/fetching-data) guide for more recipes.
+**Takeaway:** for data that loads, reach for a resource. Suspense and error boundaries keep the loading and failure states out of your component's logic. Read more in [Resources](/docs/learn/resources) and [Refs and lifecycle](/docs/learn/lifecycle#contain-errors-with-a-boundary), and see the [Fetching data](/docs/guides/fetching-data) guide for more recipes.
 
 ## Where to go next
 

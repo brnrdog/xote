@@ -4,3 +4,5 @@ lib/
 static/demos/
 *.res.mjs
 .env
+# Landing-page samples, written for the build to compile (scripts/generate-home-samples.mjs)
+src/samples/

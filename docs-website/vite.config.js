@@ -54,6 +54,10 @@ export default defineConfig({
   },
   resolve: {
     preserveSymlinks: true,
+    // xote is linked from the repo root, which has its own node_modules. Load
+    // one rescript-signals for both, or a value made by one copy is read by
+    // the other, which does not know its state.
+    dedupe: ['rescript-signals'],
   },
   ssr: {
     noExternal: ['xote', 'rescript-signals', 'basefn'],
