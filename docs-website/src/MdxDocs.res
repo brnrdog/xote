@@ -106,6 +106,7 @@ let components = Mdx.components([
   ("RunsOnceDemo", Mdx.component(RunsOnceDemo.make)),
   ("FormsSignupDemo", Mdx.component(FormsSignupDemo.make)),
   ("FetchingDataDemo", Mdx.component(FetchingDataDemo.make)),
+  ("AsyncSearchDemo", Mdx.component(AsyncSearchDemo.make)),
   ("TutorialStep1", Mdx.component(TutorialDemos.Step1.make)),
   ("TutorialStep2", Mdx.component(TutorialDemos.Step2.make)),
   ("TutorialStep3", Mdx.component(TutorialDemos.Step3.make)),
