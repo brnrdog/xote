@@ -22,11 +22,27 @@ const outputDir = path.join(__dirname, '..', 'src', 'samples')
 // Samples that are steps of one example, each using what the ones before it
 // define: compiled together, in page order, as one module named after the
 // prefix their names share.
-const chains = ['core']
+const chains = ['core', 'load']
 
 // Helpers a sample uses without defining, keyed by sample (or chain) name.
 const preludes = {
   autosave: 'let targetValue = (event: Dom.event): string => (event->Obj.magic)["target"]["value"]',
+  load: `let city = Signal.make(Weather.newYork)
+
+module Forecast = {
+  @xote.component
+  let make = (~weather: Signal.t<Weather.reading>) => <p> {Signal.get(weather)->Weather.summary} </p>
+}
+
+module Spinner = {
+  @xote.component
+  let make = () => <p> {"Loading…"} </p>
+}
+
+module Offline = {
+  @xote.component
+  let make = () => <p> {"Couldn’t load the weather."} </p>
+}`,
 }
 
 const source = fs.readFileSync(homePage, 'utf8')
@@ -50,7 +66,10 @@ for (const { name, code } of samples) {
   const key = chains.find(chain => name.startsWith(chain)) ?? name
   const module = modules.get(key) ?? { names: [], parts: [] }
   module.names.push(`${name}Code`)
-  module.parts.push(unescape(code))
+  // A sample that is a bare element (a step showing only markup) is bound, as
+  // top-level code must be unit.
+  const part = unescape(code)
+  module.parts.push(part.startsWith('<') ? `let _ = ${part}` : part)
   modules.set(key, module)
 }
 
