@@ -1,6 +1,6 @@
 ## Summary
 
-Load remote data with `Resource.make`: it runs an async function inside an effect, exposes the outcome as a signal of `Resource.state<'a>` (`Pending | Ready('a) | Refreshing('a) | Failed(exn)`), refetches when a signal read before the first `await` changes, and lets only the latest fetch settle. Use an `Effect` only for fire-and-forget work or when you need full manual control. The one rule that matters most: read every input signal **before the first `await`** of the fetch, or changes to it will not refetch.
+Load remote data with `Resource.make`: it runs an async function as an async value, exposes the outcome as a signal of `Resource.state<'a>` (`Pending | Ready('a) | Refreshing('a) | Failed(exn)`), refetches when a signal read before the first `await` changes, and lets only the latest fetch settle. Use an `Effect` only for fire-and-forget work or when you need full manual control. The one rule that matters most: read every input signal **before the first `await`** of the fetch, or changes to it will not refetch.
 
 ## Availability
 
@@ -10,19 +10,20 @@ Load remote data with `Resource.make`: it runs an async function inside an effec
 | `View.Suspense` | `xote` | 7.2.0 (new) | — | No |
 | `View.ErrorBoundary` | `xote` | 7.2.0 (new) | — | No |
 | `Effect.run` with cleanup (manual fetching before 7.2.0) | `xote`, `xote/effect` | stable (all 7.x) | — | No |
+| `Async` (`make`, `NotReady`, `isPending`, `mutate`) — **experimental**, API may change in a minor release | `xote`, `xote/async` | unreleased | — | No |
 | `SSRState` (`sync`, `signal`, `generateScript`, `clear`, `Codec`) | `xote`, `xote/ssr-state` | 7.0.0 | — | No |
 
 Before 7.2.0, implement fetching with `Effect.run` plus a status signal and a stale flag (pattern below); `Resource` is not available.
 
 ## Rules
 
-1. `Resource.make(fetch)` starts the first fetch immediately (in an effect). The returned value is a `Signal.t<Resource.state<'a>>`; read it with `Signal.get` (tracked) or `Signal.peek`.
+1. `Resource.make(fetch)` starts the first fetch immediately. The returned value is a `Signal.t<Resource.state<'a>>`; read it with `Signal.get` (tracked) or `Signal.peek`.
 2. The fetch's **dependencies** are the signals it reads (tracked) synchronously, i.e. before its first `await`. A change to any of them starts a new fetch. Reads after an `await` are not tracked.
 3. Only the latest fetch can settle the state. A response from an earlier fetch that arrives late is discarded. Earlier requests are not aborted; they run to completion in the background (there is no `AbortSignal` integration).
 4. State transitions: first fetch → `Pending`; success → `Ready(v)`; a later fetch while a value exists → `Refreshing(previous)`; a fetch that throws or rejects → `Failed(exn)`; a fetch after `Failed` → `Pending`.
 5. `Resource.refetch(r)` fetches again with the same dependencies (state `Refreshing(v)`, or `Pending` after a failure). It does nothing for a resource created during a server render.
 6. `Resource.mutate(r, v)` sets `Ready(v)` immediately and drops any fetch in flight. The next dependency change or `refetch` fetches again.
-7. A resource created in a component body is owned by that component: removing the component disposes the resource and ignores its in-flight fetch. A resource created at module level has no owner and lives for the lifetime of the page (or server process).
+7. A resource created in a component body is owned by that component: removing the component drops its in-flight fetch, freezes its state and stops it fetching. A resource created at module level has no owner and lives for the lifetime of the page (or server process).
 8. A resource created under a `View.Suspense` makes that suspense show its `fallback` until the resource's **first** fetch settles. Later refetches (`Refreshing`) never bring the fallback back.
 9. During a server render (`SSR.renderToString`/`renderDocument`) a resource created by the render does not fetch and stays `Pending`. A resource created outside a render (module level) in a server process does fetch, and its state is shared by every request that process serves.
 10. To send a failure to the nearest `View.ErrorBoundary`, throw it where the state is read in a reactive leaf: `| Failed(exn) => throw(exn)`.
@@ -36,10 +37,23 @@ Before 7.2.0, implement fetching with `Effect.run` plus a status signal and a st
 | Show data with loading/error states | `Resource.make` |
 | Refetch when inputs change, ignore stale responses | `Resource.make` (built in) |
 | Wait for several loads before showing a region | `Resource` under `View.Suspense` |
+| One view needs several results as one state | `Resource.map2` / `map3` / `all` (unreleased: added after 7.2.0) |
+| A request needs another request's result | `Resource.chain` (unreleased: added after 7.2.0) |
 | Optimistic update after a write | `Resource.mutate` then `Resource.refetch` |
 | Fire-and-forget request (analytics, autosave) whose result is not shown | `Effect.run` |
 | Polling, websockets, subscriptions | `Effect.run` with cleanup |
 | Before 7.2.0 (no `Resource`) | `Effect.run` + status signal + stale flag |
+| Values derived through several steps, or requests that depend on each other, with `View.Suspense` and `View.ErrorBoundary` as the loading and error UI | `Async.make` (**experimental**; see "Resource or Async?" in `/docs/learn/async-values`) |
+
+### Async (experimental)
+
+`Async.make(fetch)` returns a `Signal.t<'a>` of the value itself. Full rules, API and patterns: `/docs/learn/async-values`. Rules that differ from `Resource`:
+
+- A read before the first value throws `Async.NotReady`: read it only in JSX, `View.tracked`, a `Computed` or an `Effect`. A read in a component body `let` is an error; `Signal.peek` in an event handler throws.
+- Loading is waited on: reactive leaves render once the value arrives, and a `View.Suspense` waits for values **read** below it (no `hold`). A rejected fetch throws at the read and goes to the nearest `View.ErrorBoundary`.
+- Derive with a `Computed`; for a dependent request, read the other async value inside `fetch` before the first `await`.
+- No `refetch`: read a counter signal in `fetch` and bump it. `Async.mutate(value, next)` sets the value and drops the fetch in flight. `Async.isPending(fn)` reports a load or reload in flight.
+- With nothing reading it, an async value is lazy: it fetches again at the next read, not on the dependency change.
 
 ## API
 
@@ -132,7 +146,15 @@ let addTodo = async (todo: todo) => {
 }
 ```
 
-**Parallel requests** — Use when: one view needs several results. Either combine in one resource (one state for all):
+**Parallel requests** — Use when: one view needs several results. Either combine separate resources into one state with `Resource.map2` (each keeps its own `refetch`/`mutate`; unreleased, added after 7.2.0):
+
+```rescript
+let user = Resource.make(() => loadUser("ada"))
+let todos = Resource.make(() => loadTodos(~page=1))
+let both = Resource.map2(user, todos, (user, todos) => (user, todos))
+```
+
+or fetch both in one resource (one state, one `refetch` for both):
 
 ```rescript
 let both = Resource.make(() => Promise.all2((loadUser("ada"), loadTodos(~page=1))))
@@ -145,6 +167,13 @@ or create one resource per component and wrap the region in `View.Suspense`, whi
   <Profile id="ada" />
   <TodoPages />
 </View.Suspense>
+```
+
+**Dependent requests** — Use when: a request needs another request's result. `Resource.chain` (unreleased, added after 7.2.0) fetches once the source has a value, again each time that value changes (by `===`), and never while it is only refreshing:
+
+```rescript
+let user = Resource.make(() => loadUser("ada"))
+let todos = user->Resource.chain(user => loadTodos(~owner=user.id, ~page=1))
 ```
 
 **Route failures to an error boundary** — Use when: a failure should replace a whole region with a retryable panel.
@@ -303,7 +332,8 @@ asyncTest("a later dependency change wins", async () => {
 
 ## Related
 
-- `/docs/learn/async-data` — `Resource` and `View.Suspense` reference.
+- `/docs/learn/resources` — `Resource` and `View.Suspense` reference.
+- `/docs/learn/async-values` — `Async` (experimental) reference, and when to use it instead of `Resource`.
 - `/docs/learn/lifecycle` — `View.ErrorBoundary`.
 - `/docs/learn/effects` — cleanups, ownership, manual fetching.
 - `/docs/advanced/ssr` — `SSRState`, rendering and hydration.

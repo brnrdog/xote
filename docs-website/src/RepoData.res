@@ -32,11 +32,105 @@ type release = {
 }
 
 let sourceUrl = "https://github.com/brnrdog/xote/blob/main/docs/CHANGELOG.md"
-let latestVersion = "7.1.0"
-let latestReleaseDate = "2026-08-23"
-let latestReleaseFormattedDate = "Aug 23, 2026"
+let latestVersion = "7.2.0"
+let latestReleaseDate = "2026-11-02"
+let latestReleaseFormattedDate = "Nov 2, 2026"
 
 let releases: array<release> = [
+  {
+    version: "7.2.0",
+    url: "https://github.com/brnrdog/xote/compare/v7.1.0...v7.2.0",
+    date: "2026-11-02",
+    formattedDate: "Nov 2, 2026",
+    id: "release-7-2-0-2026-11-02",
+    sections: [
+      {
+        title: "Bug Fixes",
+        changes: [
+          {
+            scope: Some("context"),
+            text: [
+              View.text("keep effects and boundaries to their own subtree")
+            ],
+            refs: [{label: "cf2cec7", url: "https://github.com/brnrdog/xote/commit/cf2cec73f384ae51ef3505677572d2a919ba82b7"}],
+          }
+        ],
+      },
+      {
+        title: "Features",
+        changes: [
+          {
+            scope: None,
+            text: [
+              View.text("add devtools for xote apps")
+            ],
+            refs: [{label: "8fc5cd1", url: "https://github.com/brnrdog/xote/commit/8fc5cd178e621bbd3eca326ba6d4ec3fe8269661"}],
+          },
+          {
+            scope: None,
+            text: [
+              View.text("add Resource and View.Suspense")
+            ],
+            refs: [{label: "#173", url: "https://github.com/brnrdog/xote/issues/173"}, {label: "32ce93e", url: "https://github.com/brnrdog/xote/commit/32ce93e2eafbcbc3d33aab70d096b4a2242c0b33"}],
+          },
+          {
+            scope: Some("context"),
+            text: [
+              View.text("add Context for values scoped to a subtree")
+            ],
+            refs: [{label: "edd5192", url: "https://github.com/brnrdog/xote/commit/edd5192d6ca89b5e76a62de60ba2cb94d77bc0b6"}],
+          },
+          {
+            scope: Some("view"),
+            text: [
+              View.text("add element refs, onMount and onCleanup")
+            ],
+            refs: [{label: "#170", url: "https://github.com/brnrdog/xote/issues/170"}, {label: "80e91d1", url: "https://github.com/brnrdog/xote/commit/80e91d107480f4a1f152dd52ebe671199bc1a496"}],
+          },
+          {
+            scope: Some("view"),
+            text: [
+              View.text("add View.ErrorBoundary")
+            ],
+            refs: [{label: "689bf18", url: "https://github.com/brnrdog/xote/commit/689bf18fe8567ce3ede2b4e33fc12c8dc81d7317"}],
+          },
+          {
+            scope: Some("view"),
+            text: [
+              View.text("add View.Portal")
+            ],
+            refs: [{label: "#174", url: "https://github.com/brnrdog/xote/issues/174"}, {label: "49979eb", url: "https://github.com/brnrdog/xote/commit/49979eb3a4d7b395395a8985ff80c8591aaa50d6"}],
+          }
+        ],
+      },
+      {
+        title: "Performance Improvements",
+        changes: [
+          {
+            scope: Some("jsx"),
+            text: [
+              View.text("walk only the props an element was given")
+            ],
+            refs: [{label: "d956450", url: "https://github.com/brnrdog/xote/commit/d956450659b54d9b93f9a96a1db8898a6fafeee4"}],
+          },
+          {
+            scope: Some("render"),
+            text: [
+              View.text("own state per region and clone repeated shapes")
+            ],
+            refs: [{label: "9622940", url: "https://github.com/brnrdog/xote/commit/9622940525fe26b778d189eeb2c0faa426d09662"}],
+          },
+          {
+            scope: Some("render"),
+            text: [
+              View.text("update reactive text in place")
+            ],
+            refs: [{label: "19ceee2", url: "https://github.com/brnrdog/xote/commit/19ceee29320a4fcf0309ab90dc67e0e39323b6da"}],
+          }
+        ],
+      }
+    ],
+  },
   {
     version: "7.1.0",
     url: "https://github.com/brnrdog/xote/compare/v7.0.0...v7.1.0",
