@@ -144,18 +144,6 @@ module Hero = {
 
 // ---- Examples: three small programs, each running live next to its code ----
 
-let counterCode = `open Xote
-
-@xote.component
-let make = () => {
-  let count = Signal.make(0)
-  let doubled = Computed.make(() => Signal.get(count) * 2)
-
-  <button onClick={_ => Signal.update(count, n => n + 1)}>
-    {"Doubled: " ++ Int.toString(Signal.get(doubled))}
-  </button>
-}`
-
 let todosCode = `type todo = {id: string, text: string, done: Signal.t<bool>}
 
 let todos = Signal.make([
@@ -202,40 +190,32 @@ let make = () =>
     {Signal.get(status)}
   </div>`
 
-let asyncCode = `let userId = Signal.make(1)
-
-// A signal of the user itself: fetches again when userId changes
-let user = Async.make(() => Api.getUser(Signal.get(userId)))
-
-module Profile = {
+let asyncCode = `module Readout = {
   @xote.component
-  let make = () =>
-    <div class={Async.isPending(() => Signal.get(user)) ? "dimmed" : ""}>
-      <strong> {Signal.get(user).name} </strong>
-      {Signal.get(user).role}
+  let make = (~weather: Signal.t<Weather.reading>) =>
+    <div class={Async.isPending(() => Signal.get(weather)) ? "dimmed" : ""}>
+      <strong> {Signal.get(weather)->Weather.summary} </strong>
+      {Signal.get(weather)->Weather.details}
     </div>
 }
 
 @xote.component
-let make = () =>
-  <View.Suspense fallback={<p> {"Loading…"} </p>}>
-    <Profile />
-  </View.Suspense>`
+let make = () => {
+  let city = Signal.make(Weather.sanFrancisco)
 
-module CounterDemo = {
-  @xote.component
-  let make = () => {
-    let count = Signal.make(0)
-    let doubled = Computed.make(() => Signal.get(count) * 2)
+  // A signal of the weather itself: fetches again when city changes
+  let weather = Async.make(() => Weather.get(Signal.get(city)))
 
-    <div class="demo-counter">
-      <button type_="button" class="btn-pill btn-soft btn-lg" onClick={_ => Signal.update(count, n => n + 1)}>
-        {"Doubled: " ++ Int.toString(Signal.get(doubled))}
-      </button>
-      <span class="demo-meta"> {"count = " ++ Int.toString(Signal.get(count))} </span>
-    </div>
-  }
-}
+  <div>
+    <Weather.Picker city />
+    <View.ErrorBoundary
+      fallback={(_error, _reset) => <p> {"Couldn’t load the weather."} </p>}>
+      <View.Suspense fallback={<p> {"Loading…"} </p>}>
+        <Readout weather />
+      </View.Suspense>
+    </View.ErrorBoundary>
+  </div>
+}`
 
 module TodosDemo = {
   type todo = {id: string, text: string, done: Signal.t<bool>}
@@ -353,56 +333,36 @@ module AutosaveDemo = {
 }
 
 module AsyncDemo = {
-  type person = {name: string, role: string}
-
-  let people = [
-    {name: "Ada Lovelace", role: "Analyst"},
-    {name: "Alan Turing", role: "Codebreaker"},
-    {name: "Grace Hopper", role: "Compiler author"},
-  ]
-
-  // Stands in for a request: resolves after a short delay.
-  let getUser = (id: int): promise<person> =>
-    Promise.make((resolve, _) => {
-      let _ = setTimeout(() => resolve(people->Array.getUnsafe(id - 1)), 700)
-    })
-
-  module Profile = {
+  module Readout = {
     @xote.component
-    let make = (~user: Signal.t<person>) => {
+    let make = (~weather: Signal.t<Weather.reading>) =>
       <div
-        class={Async.isPending(() => Signal.get(user)) ? "demo-profile dimmed" : "demo-profile"}>
-        <strong class="demo-profile-name"> {Signal.get(user).name} </strong>
-        <span class="demo-meta"> {Signal.get(user).role} </span>
+        class={Async.isPending(() => Signal.get(weather)) ? "demo-profile dimmed" : "demo-profile"}>
+        <strong class="demo-profile-name"> {Signal.get(weather)->Weather.summary} </strong>
+        <span class="demo-meta"> {Signal.get(weather)->Weather.details} </span>
       </div>
-    }
   }
 
   @xote.component
   let make = () => {
-    let userId = Signal.make(1)
-    let user = Async.make(() => getUser(Signal.get(userId)))
-
-    let pick = id =>
-      <button
-        type_="button"
-        class={Signal.get(userId) == id ? "demo-chip active" : "demo-chip"}
-        onClick={_ => Signal.set(userId, id)}>
-        {"User " ++ Int.toString(id)}
-      </button>
+    let city = Signal.make(Weather.sanFrancisco)
+    let weather = Async.make(() => Weather.get(Signal.get(city)))
 
     <div class="demo-async">
-      <div class="demo-row"> {pick(1)} {pick(2)} {pick(3)} </div>
-      <View.Suspense
-        fallback={<div class="demo-profile demo-profile-loading">
-          <span class="demo-dot saving" />
-          <span class="demo-meta"> {"Loading…"} </span>
-        </div>}>
-        <Profile user />
-      </View.Suspense>
-      <span class="demo-meta">
-        {Async.isPending(() => Signal.get(user)) ? "fetching…" : "ready"}
-      </span>
+      <Weather.Picker city />
+      <View.ErrorBoundary
+        fallback={(_error, _reset) =>
+          <div class="demo-profile demo-profile-loading">
+            <span class="demo-meta"> {"Couldn’t load the weather."} </span>
+          </div>}>
+        <View.Suspense
+          fallback={<div class="demo-profile demo-profile-loading">
+            <span class="demo-dot saving" />
+            <span class="demo-meta"> {"Loading…"} </span>
+          </div>}>
+          <Readout weather />
+        </View.Suspense>
+      </View.ErrorBoundary>
     </div>
   }
 }
@@ -412,37 +372,30 @@ type example = {
   label: string,
   file: string,
   code: string,
-  caption: string,
+  caption: option<string>,
 }
 
 let examples = [
-  {
-    id: "counter",
-    label: "Counter",
-    file: "Counter.res",
-    code: counterCode,
-    caption: "Click it: only the button’s text changes.",
-  },
   {
     id: "todos",
     label: "Todo list",
     file: "Todos.res",
     code: todosCode,
-    caption: "Each todo owns a signal, so ticking one updates that item alone.",
+    caption: None,
+  },
+  {
+    id: "async",
+    label: "Async values",
+    file: "WeatherCard.res",
+    code: asyncCode,
+    caption: Some("Experimental · live weather from Open-Meteo"),
   },
   {
     id: "autosave",
     label: "Auto-save",
     file: "Autosave.res",
     code: autosaveCode,
-    caption: "Each keystroke re-runs the effect; its cleanup cancels the pending save.",
-  },
-  {
-    id: "async",
-    label: "Async values",
-    file: "Profile.res",
-    code: asyncCode,
-    caption: "Experimental. Suspense covers the first load; switching users keeps the last one, dimmed, until the next arrives.",
+    caption: None,
   },
 ]
 
@@ -450,7 +403,7 @@ module Examples = {
   type props = {}
 
   let make = (_props: props) => {
-    let selected = Signal.make("counter")
+    let selected = Signal.make("todos")
 
     let tab = (example: example) =>
       View.element(
@@ -502,15 +455,21 @@ module Examples = {
               {View.signalFragment(
                 Computed.make(() =>
                   switch Signal.get(selected) {
-                  | "todos" => [<TodosDemo />]
-                  | "autosave" => [<AutosaveDemo />]
                   | "async" => [<AsyncDemo />]
-                  | _ => [<CounterDemo />]
+                  | "autosave" => [<AutosaveDemo />]
+                  | _ => [<TodosDemo />]
                   }
                 ),
               )}
             </div>
-            <p class="examples-caption"> {View.signalText(() => Signal.get(current).caption)} </p>
+            {View.signalFragment(
+              Computed.make(() =>
+                switch Signal.get(current).caption {
+                | Some(caption) => [<p class="examples-caption"> {View.text(caption)} </p>]
+                | None => []
+                }
+              ),
+            )}
           </div>
         </div>
       </div>
