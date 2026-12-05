@@ -708,6 +708,17 @@ pre code {
   background: var(--soft-2);
   color: var(--ink);
 }
+/* "New" beside a tab's label, as in the docs sidebar. */
+.examples-new {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--signal-text) 16%, transparent);
+  color: var(--signal-text);
+  font: 600 10px/16px var(--font-body);
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+}
 .examples-file {
   margin-left: auto;
   padding: 0 12px;

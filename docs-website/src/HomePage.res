@@ -471,6 +471,8 @@ type example = {
   file: string,
   code: string,
   caption: option<string>,
+  // The release that brought it, badged on its tab.
+  newIn: option<string>,
 }
 
 let examples = [
@@ -480,6 +482,7 @@ let examples = [
     file: "Stopwatch.res",
     code: stopwatchCode,
     caption: None,
+    newIn: None,
   },
   {
     id: "computed",
@@ -487,6 +490,7 @@ let examples = [
     file: "SplitBill.res",
     code: billCode,
     caption: None,
+    newIn: None,
   },
   {
     id: "keyed-lists",
@@ -494,6 +498,7 @@ let examples = [
     file: "Leaderboard.res",
     code: leaderboardCode,
     caption: None,
+    newIn: None,
   },
   {
     id: "async",
@@ -501,6 +506,7 @@ let examples = [
     file: "WeatherCard.res",
     code: asyncCode,
     caption: Some("Experimental · live weather from Open-Meteo"),
+    newIn: Some(NewBadge.next),
   },
 ]
 
@@ -532,7 +538,13 @@ module Examples = {
             },
           ),
         ],
-        ~children=[View.text(example.label)],
+        ~children=switch example.newIn {
+        | Some(version) => [
+            View.text(example.label),
+            <span class="examples-new"> {View.text("New in " ++ version)} </span>,
+          ]
+        | None => [View.text(example.label)]
+        },
         (),
       )
 

@@ -286,13 +286,14 @@ function mdxToMarkdown(source) {
       }
       continue
     }
-    // The "New in 7.2" badge becomes text.
-    if (/^\s*<New \/>\s*$/.test(line)) {
-      out.push('**New in 7.2.**')
+    // The "New in 7.2" badge becomes text; <New version="7.3" /> names its own.
+    const alone = /^\s*<New(?: version="([^"]+)")? \/>\s*$/.exec(line)
+    if (alone) {
+      out.push(`**New in ${alone[1] ?? '7.2'}.**`)
       continue
     }
     if (/^(import|export) /.test(line) || /^\s*<[A-Z][\w.]*[^>]*\/>\s*$/.test(line)) continue
-    out.push(line.replace(/\s*<New \/>/g, ' (new in 7.2)'))
+    out.push(line.replace(/\s*<New(?: version="([^"]+)")? \/>/g, (_, v) => ` (new in ${v ?? '7.2'})`))
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
