@@ -129,7 +129,7 @@ Effect.run(() => {
 })
 ```
 
-For data loading prefer `Resource` (7.2.0, `/docs/learn/async-data`), which implements this guard.
+For data loading prefer `Resource` (7.2.0, `/docs/learn/resources`), which implements this guard.
 
 ## Anti-patterns
 
@@ -261,7 +261,7 @@ Signal.set(n, 2) // no run
 
 - `/docs/learn/computeds` — use instead of effects that only derive values.
 - `/docs/learn/lifecycle` — `View.onMount`, `View.onCleanup`, error boundaries (7.2.0).
-- `/docs/learn/async-data` — `Resource` for data loading with built-in staleness handling.
+- `/docs/learn/resources` — `Resource` for data loading with built-in staleness handling.
 - `/docs/advanced/batching` — how several writes collapse into one effect run.
 - `/docs/advanced/ssr` — server rendering, `SSRContext.isClient`.
 - `/docs/api/effect` — full reference from `src/Effect.resi`.

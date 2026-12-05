@@ -51,6 +51,13 @@ pre code {
   background: var(--signal);
   color: var(--on-hue);
 }
+/* On a lime surface the lime selection would vanish: select in ink. */
+.home-hero ::selection,
+.home-cta ::selection,
+.home-pane-accent ::selection {
+  background: #0b0d0c;
+  color: #c8f53c;
+}
 
 :where(
   a[href],
@@ -594,16 +601,6 @@ pre code {
   gap: 12px;
   padding-top: 4px;
 }
-.hero-next {
-  display: block;
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 20px 32px 28px;
-  font: 400 12px/16px var(--font-mono);
-  color: var(--on-hue);
-}
-
 /* ---- Section heading ---- */
 .home-section {
   max-width: 1280px;
@@ -665,7 +662,25 @@ pre code {
   color: var(--ink-muted);
 }
 
-/* ---- Examples ---- */
+/* ---- Examples: the panel's top edge rises into the hero ---- */
+.home-hero {
+  padding-bottom: var(--examples-rise);
+}
+.home-examples {
+  position: relative;
+  z-index: 2;
+  margin-top: calc(-1 * var(--examples-rise));
+  padding-top: 0;
+}
+:root {
+  --examples-rise: 88px;
+}
+@media (max-width: 760px) {
+  :root {
+    --examples-rise: 56px;
+  }
+}
+
 .examples-panel {
   border-radius: var(--r-xl);
   background: var(--surface);
@@ -706,16 +721,27 @@ pre code {
   gap: 8px;
   padding: 8px;
   min-height: 460px;
+  container: examples-body / inline-size;
+}
+/* The code and the demo wrap onto two rows below their combined basis
+   (520px + 320px + the 8px gap): then the demo comes first. */
+@container examples-body (width < 848px) {
+  .examples-demo {
+    order: -1;
+  }
 }
 .examples-code {
   flex: 3 1 520px;
   min-width: 0;
   border-radius: var(--r-lg);
   background: var(--sunken);
-  overflow-x: auto;
+  overflow: auto;
+  /* Long examples (the full weather demo) scroll instead of growing the
+     panel: the body's min-height (460px) less its padding (2 × 8px). */
+  max-height: 444px;
 }
 .examples-pre,
-.triad-code {
+.core-code {
   margin: 0;
   padding: 24px 0;
   border: 0;
@@ -724,11 +750,11 @@ pre code {
   color: var(--ink);
 }
 .examples-pre .syntax-line,
-.triad-code .syntax-line {
+.core-code .syntax-line {
   padding: 0 24px;
 }
 .examples-pre .syntax-line-number,
-.triad-code .syntax-line-number {
+.core-code .syntax-line-number {
   display: none;
 }
 .examples-demo {
@@ -741,6 +767,8 @@ pre code {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  /* Each demo is centered across the pane, at its own maximum width. */
+  align-items: center;
   gap: 16px;
   padding: 28px 32px 32px;
 }
@@ -754,26 +782,297 @@ pre code {
 }
 
 /* Live demos */
-.demo-counter {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding-top: 8px;
-}
 .demo-meta {
   font: 400 12px/16px var(--font-mono);
   color: var(--ink-faint);
 }
-.demo-todos,
-.demo-autosave {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 .demo-row {
   display: flex;
   gap: 8px;
+}
+/* The stopwatch: a dial whose arc sweeps once a minute, from --ms. */
+.demo-stopwatch {
+  --dial-accent: var(--signal);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 320px;
+  width: 100%;
+}
+[data-theme="light"] .demo-stopwatch {
+  --dial-accent: #8fbf00;
+}
+.demo-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.demo-dial {
+  --sweep: calc(mod(var(--ms, 0), 60000) / 60000 * 360deg);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--soft-2);
+}
+/* The arc, on a track around the edge. */
+.demo-dial::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: conic-gradient(var(--dial-accent) var(--sweep), var(--soft-2) 0);
+  -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(farthest-side, #0000 calc(100% - 7px), #000 calc(100% - 6px));
+}
+/* Sixty ticks inside the track, and a dot at the tip of the arc. */
+.demo-dial::after {
+  content: "";
+  position: absolute;
+  inset: 20px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--ink-faint) 0 0.7deg, #0000 0.7deg 6deg);
+  -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 8px), #000 calc(100% - 7px));
+  mask: radial-gradient(farthest-side, #0000 calc(100% - 8px), #000 calc(100% - 7px));
+  opacity: 0.45;
+}
+.demo-clock-time {
+  font: 600 34px/1 var(--font-mono);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.demo-clock .demo-meta {
+  margin: 0;
+}
+.demo-stopwatch-toggle {
+  min-width: 120px;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--signal);
+  color: #0b0d0c;
+  font: 600 15px/20px var(--font-body);
+}
+.demo-stopwatch-toggle:hover {
+  filter: brightness(1.05);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 30%, transparent);
+}
+/* The bill splitter, printed as a receipt: paper, monospace, dotted rules
+   and a torn bottom edge. */
+/* Two more sheets under the receipt, each torn and tilted its own way. */
+.demo-receipt-stack {
+  --tear: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 300px;
+  margin: 10px 0 0;
+  /* One shadow for the whole stack: a mask would cut off each sheet's own. */
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.4));
+}
+.demo-receipt-stack::before,
+.demo-receipt-stack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-mask: var(--tear);
+  mask: var(--tear);
+}
+.demo-receipt-stack::before {
+  background: #e6e2d3;
+  transform: translate(10px, 6px) rotate(4.5deg);
+}
+.demo-receipt-stack::after {
+  background: #dcd7c6;
+  transform: translate(-6px, 10px) rotate(-7deg);
+}
+.demo-bill {
+  --paper: #f5f3ea;
+  --paper-ink: #1c1e1a;
+  --paper-faint: #77796f;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 22px 22px 34px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-family: var(--font-mono);
+  transform: rotate(-3deg);
+  /* The torn edge: a zigzag cut along the bottom. */
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+.demo-bill::before {
+  content: "SPLIT THE BILL";
+  margin-bottom: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--paper-faint);
+  text-align: center;
+  font: 600 13px/18px var(--font-mono);
+  letter-spacing: 0.24em;
+}
+.demo-stepper {
+  display: grid;
+  grid-template-columns: 1fr 26px 48px 26px;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 0;
+  border-bottom: 1px dotted var(--paper-faint);
+}
+.demo-stepper:has(+ .demo-bill-result) {
+  border-bottom: 0;
+}
+.demo-bill .demo-meta {
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+}
+.demo-stepper button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--paper-ink);
+  border-radius: 50%;
+  font: 500 15px/1 var(--font-mono);
+  color: var(--paper-ink);
+  background: transparent;
+}
+.demo-stepper button:hover {
+  background: var(--paper-ink);
+  color: var(--paper);
+}
+.demo-stepper strong {
+  text-align: center;
+  font: 600 16px/22px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.demo-bill-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--paper-faint);
+}
+.demo-bill-result strong {
+  font: 700 26px/1.1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-ink);
+}
+.demo-board {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 340px;
+  width: 100%;
+}
+.demo-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+}
+.demo-board-list li {
+  --medal: var(--ink-faint);
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 12px 12px;
+  border-radius: 16px;
+  background: var(--soft);
+  overflow: hidden;
+  counter-increment: rank;
+}
+/* Rank by position, so the medals follow whoever is in front. */
+.demo-board-list li::before {
+  content: counter(rank);
+  font: 700 15px/20px var(--font-mono);
+  color: var(--medal);
+}
+.demo-board-list li:nth-child(1) {
+  --medal: var(--signal-text);
+  background: linear-gradient(90deg, rgba(200, 245, 60, 0.14), var(--soft) 70%);
+  box-shadow: inset 0 0 0 1px rgba(200, 245, 60, 0.35);
+}
+.demo-board-list li:nth-child(2) {
+  --medal: #d6dbe0;
+}
+.demo-board-list li:nth-child(3) {
+  --medal: #d9a066;
+}
+/* The score bar: as long as the score, from --score set on the row. */
+.demo-board-list li::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  bottom: 5px;
+  height: 3px;
+  width: calc(min(var(--score) * 4%, 100%) - 24px);
+  border-radius: 2px;
+  background: var(--signal);
+  opacity: 0.7;
+  transition: width 0.25s ease;
+}
+/* The light theme: medals and bars dark enough to read on white. */
+[data-theme="light"] .demo-board-list li:nth-child(1) {
+  box-shadow: inset 0 0 0 1px rgba(61, 87, 0, 0.3);
+}
+[data-theme="light"] .demo-board-list li:nth-child(2) {
+  --medal: #7d8794;
+}
+[data-theme="light"] .demo-board-list li:nth-child(3) {
+  --medal: #b06a2c;
+}
+[data-theme="light"] .demo-board-list li::after {
+  background: #8fbf00;
+  opacity: 1;
+}
+.demo-board-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--soft-2);
+  box-shadow: inset 0 0 0 2px var(--medal);
+  font: 700 14px/1 var(--font-body);
+  color: var(--ink);
+}
+.demo-board-name {
+  font: 600 15px/20px var(--font-body);
+  color: var(--ink);
+}
+.demo-board-list .demo-chip {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.demo-board-list .demo-chip:hover {
+  color: var(--paper-ink, #0b0d0c);
+  background: var(--signal);
+}
+.demo-board .demo-meta {
+  margin: 0;
+}
+.demo-cities {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.demo-cities .demo-chip {
+  white-space: nowrap;
 }
 .demo-input {
   flex: 1 1 auto;
@@ -789,8 +1088,7 @@ pre code {
 .demo-input::placeholder {
   color: var(--ink-faint);
 }
-.demo-list,
-.demo-saves {
+.demo-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -798,38 +1096,8 @@ pre code {
   flex-direction: column;
   gap: 2px;
 }
-.demo-list li,
-.demo-saves li {
+.demo-list li {
   margin: 0;
-}
-.demo-todo {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 8px;
-  border-radius: 12px;
-  font: 400 14px/20px var(--font-body);
-  color: var(--ink);
-  text-align: left;
-}
-.demo-todo:hover {
-  background: var(--soft);
-}
-.demo-todo-box {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 6px;
-  border: 1.5px solid var(--line-strong);
-}
-.demo-todo.done {
-  color: var(--ink-faint);
-  text-decoration: line-through;
-}
-.demo-todo.done .demo-todo-box {
-  background: var(--signal);
-  border-color: var(--signal);
 }
 .demo-label {
   font: 500 13px/18px var(--font-body);
@@ -856,10 +1124,50 @@ pre code {
 .demo-dot.saved {
   background: var(--signal);
 }
-.demo-saves {
-  gap: 6px;
-  font: 400 12px/16px var(--font-mono);
-  color: var(--ink-faint);
+.demo-async {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 380px;
+}
+.demo-chip {
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  font: 500 13px/18px var(--font-body);
+  color: var(--ink-muted);
+  background: var(--soft);
+}
+.demo-chip:hover {
+  color: var(--ink);
+}
+.demo-chip.active {
+  background: var(--soft-2);
+  color: var(--ink);
+}
+.demo-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 72px;
+  justify-content: center;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--soft);
+  transition: opacity 0.15s ease;
+}
+.demo-profile.dimmed {
+  opacity: 0.45;
+}
+.demo-profile-loading {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.demo-profile-name {
+  font: 600 17px/24px var(--font-body);
+  color: var(--ink);
 }
 @keyframes demo-blink {
   50% {
@@ -909,7 +1217,32 @@ pre code {
   }
 }
 
-.triad {
+/* The async values pane: the same shape on the accent colour. Ink (and
+   the legacy text and syntax names styles.css still reads) is redefined
+   inside it, so text, icons, code and links all turn dark. */
+.home-pane-accent .home-pane-inner,
+[data-theme="light"] .home-pane-accent .home-pane-inner {
+  --ink: #0b0d0c;
+  --ink-muted: #2e3a12;
+  --ink-faint: #46561c;
+  --line-strong: #46561c;
+  --signal-text: #0b0d0c;
+  --text: #0b0d0c;
+  --text-muted: #2e3a12;
+  --text-faint: #46561c;
+  --syntax-warm: #46561c;
+  --syntax-warm-soft: #2e3a12;
+  --syntax-warm-deep: #0b0d0c;
+  color: var(--ink);
+  background: #c8f53c;
+}
+[data-theme="light"] .home-pane-accent .home-pane-inner {
+  box-shadow:
+    0 1px 2px rgba(11, 13, 12, 0.04),
+    0 30px 80px rgba(61, 87, 0, 0.18);
+}
+
+.core {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -917,49 +1250,52 @@ pre code {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 48px 40px;
 }
-.triad-item {
+.core-item {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   margin: 0;
 }
-.triad-row {
+.core-row {
   display: flex;
   align-items: center;
   gap: 16px;
   margin-bottom: 16px;
 }
-.triad-node {
+.core-node {
   flex: none;
 }
-.triad-node-ring {
+.core-node-ring {
   fill: none;
   stroke: var(--line-strong);
   stroke-width: 1;
 }
-.triad-signal-ring {
+.core-signal-ring {
   fill: none;
   stroke: var(--signal-text);
   stroke-width: 3;
 }
-.triad-signal-dot {
+.core-dashed {
+  stroke-dasharray: 6 5;
+}
+.core-signal-dot {
   fill: var(--signal-text);
 }
-.triad-shape {
+.core-shape {
   fill: none;
   stroke: var(--ink-muted);
   stroke-width: 3;
   stroke-linejoin: round;
 }
-.triad-link {
+.core-link {
   flex: 1 1 auto;
   height: 0;
   position: relative;
   margin-right: -28px;
   border-top: 2px dotted var(--line-strong);
 }
-.triad-link::after {
+.core-link::after {
   content: "";
   position: absolute;
   right: 0;
@@ -968,27 +1304,27 @@ pre code {
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
 }
-.triad-role {
+.core-role {
   font: 500 12px/16px var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-faint);
 }
-.triad-name {
+.core-name {
   margin: 0;
   font-size: 36px;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.03em;
 }
-.triad-item p {
+.core-item p {
   margin: 0;
   max-width: 340px;
   font-size: 16px;
   line-height: 26px;
   color: var(--ink-muted);
 }
-.triad-code {
+.core-code {
   margin-top: 8px;
   padding: 0;
   font-size: 13px;
@@ -996,14 +1332,14 @@ pre code {
   color: var(--ink-muted);
   overflow-x: auto;
 }
-.triad-code .syntax-line {
+.core-code .syntax-line {
   padding: 0;
 }
 @media (max-width: 860px) {
-  .triad {
+  .core {
     grid-template-columns: 1fr;
   }
-  .triad-link {
+  .core-link {
     display: none;
   }
 }
@@ -1653,7 +1989,7 @@ code,
 pre,
 kbd,
 .examples-pre,
-.triad-code,
+.core-code,
 .docs-layout.is-agent .docs-main {
   font-variant-ligatures: none;
   font-feature-settings: "liga" 0, "calt" 0;
