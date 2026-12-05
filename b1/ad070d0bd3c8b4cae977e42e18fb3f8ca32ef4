@@ -1,0 +1,39 @@
+AGENTS.md
+  s_58d8e07a7d8bd9::t_f21efc690acf49 109,163,699
+docs-website/src/docs/ApiAsyncDoc.mdx
+  s_58d8e07a7d8bd9::t_2ccd6b81751993 3,37
+docs-website/src/docs/ApiViewDoc.mdx
+  s_58d8e07a7d8bd9::t_b50a501afc052f 396
+docs-website/src/docs/AsyncDoc.mdx
+  s_58d8e07a7d8bd9::t_d1f114bbb147e3 1,44,74,184,186,196
+docs-website/src/docs/agent/AsyncDoc.mdx
+  s_58d8e07a7d8bd9::t_6b01924c18ddab 3,15,23,25,29,39,45,107-108
+src/Async.res
+  s_58d8e07a7d8bd9::t_db8626e5787e65 4-9,13-14,19-36
+src/Async.resi
+  s_58d8e07a7d8bd9::t_272229ef4f48d9 4-6,51-52
+src/View.res
+  s_58d8e07a7d8bd9::t_301ac273cd8b9a 271-272,283-285,288-294,305,310
+src/View.resi
+  s_58d8e07a7d8bd9::t_d49bb95de5c4a9 1009-1010,1048-1050
+tests/Async_test.res
+  s_58d8e07a7d8bd9::t_188407f902f85a 278-368
+src/RuntimeRetry.res
+  s_58d8e07a7d8bd9::t_dacb9ffacd5db8 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b1ad070d0bd3c8b4cae977e42e18fb3f8ca32ef4",
+  "prompts": {},
+  "sessions": {
+    "s_58d8e07a7d8bd9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21526e70-fc86-46ef-8f70-9d49db60a4da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
