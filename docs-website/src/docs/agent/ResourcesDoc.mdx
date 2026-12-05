@@ -1,6 +1,6 @@
 ## Summary
 
-A resource (`Resource.make`) is a signal of the loading state of an async function: `Signal.t<Resource.state<'a>>`. The fetch runs inside an effect, so every signal it reads (tracked) **before its first `await`** is a dependency, and a change to any dependency starts a new fetch. Only the latest fetch can settle the state; an earlier one that resolves late is ignored. `View.Suspense` shows a fallback until the resources created below it (or held below it with `Resource.hold`) settle once, and `View.Suspense.pending()` reports refetches it does not cover; a `Failed` state can be thrown to a `View.ErrorBoundary`. The rule that matters most: read every input signal before the first `await`, or changes to it will not refetch.
+A resource (`Resource.make`) is a signal of the loading state of an async function: `Signal.t<Resource.state<'a>>`. The fetch runs as an async value (rescript-signals' `Signals.Async`), so every signal it reads (tracked) **before its first `await`** is a dependency, and a change to any dependency starts a new fetch. Only the latest fetch can settle the state; an earlier one that resolves late is ignored. `View.Suspense` shows a fallback until the resources created below it (or held below it with `Resource.hold`) settle once, and `View.Suspense.pending()` reports refetches it does not cover; a `Failed` state can be thrown to a `View.ErrorBoundary`. The rule that matters most: read every input signal before the first `await`, or changes to it will not refetch.
 
 ## Availability
 
@@ -9,19 +9,19 @@ A resource (`Resource.make`) is a signal of the loading state of an async functi
 | Modules | `Resource`, `View.Suspense` (plus `View.ErrorBoundary` for failures) |
 | Import / entry | `xote` (with `-open Xote`), or `xote/resource` for `Resource` alone |
 | First stable version | 7.2.0 (new) |
-| Status | new in 7.2.0 (`Resource`, `View.Suspense` and `View.ErrorBoundary` all first appear in 7.2.0). `Resource.hold`, `View.Suspense.pending`, `Resource.map`/`map2`/`map3`/`all` and `Resource.chain` are unreleased: added after 7.2.0. `Async` is unreleased and needs rescript-signals 4 |
+| Status | new in 7.2.0 (`Resource`, `View.Suspense` and `View.ErrorBoundary` all first appear in 7.2.0). `Resource.hold`, `View.Suspense.pending`, `Resource.map`/`map2`/`map3`/`all` and `Resource.chain` are unreleased: added after 7.2.0. `Async` has its own page (`/docs/learn/async-values`) |
 | PPX required | No. `Resource` and `View.Suspense` work with `@jsx.component`; examples use `@xote.component` |
 
 ## Rules
 
-1. `Resource.make(fetch)` creates the state signal with value `Pending` and immediately runs `fetch` inside an effect (unless a server render is in progress, see rule 13).
+1. `Resource.make(fetch)` creates the state signal with value `Pending` and immediately runs `fetch` (unless a server render is in progress, see rule 13).
 2. The dependencies of a resource are exactly the signals read (tracked) while `fetch()` runs synchronously, that is, up to its first `await`. Reads after an `await` are not dependencies.
-3. When a dependency changes, the effect re-runs: the state moves to `Refreshing(previousValue)` if it held a value (`Ready` or `Refreshing`), otherwise to `Pending` (from `Pending` or `Failed`), and `fetch` is called again.
-4. Each fetch gets a version number. A fetch settles the state only if no later fetch, `mutate` or disposal has happened since it started. Late results of superseded fetches are dropped silently.
+3. When a dependency changes, the fetch runs again at once, whether or not anything reads the resource: the state moves to `Refreshing(previousValue)` if it held a value (`Ready` or `Refreshing`), otherwise to `Pending` (from `Pending` or `Failed`), and `fetch` is called again.
+4. Only the latest fetch counts: a fetch settles the state only if no later fetch, `mutate` or disposal has happened since it started. Late results of superseded fetches are dropped silently.
 5. A fetch that returns a rejected promise, or throws synchronously, settles as `Failed(exn)`. A failure that happens while rendering the settled value is not a fetch failure and does not produce `Failed`.
 6. `Resource.refetch(r)` re-runs the fetch with the same dependencies (same transitions as rule 3). It is a no-op for a resource created during a server render.
 7. `Resource.mutate(r, v)` sets `Ready(v)` immediately and invalidates any fetch in flight (its result is dropped). The next dependency change or `refetch` fetches again.
-8. A resource created while a component renders is owned by that component: disposing the component drops the fetch in flight (its result is ignored) and, if a `View.Suspense` was waiting for it, ends that wait.
+8. A resource created while a component renders is owned by that component: disposing the component drops the fetch in flight (its result is ignored), freezes the state as it is, and stops the resource for good (dependency changes, `refetch` and `mutate` do nothing more). If a `View.Suspense` was waiting for it, that wait ends.
 9. A resource created outside any render (module level, event handler) has no owner and lives for the rest of the program.
 10. A resource suspends the nearest `View.Suspense` above the component that **created** it, regardless of where its state is read.
 11. A resource counts toward its suspense only once: the suspense waits until the first settle (`Ready`, `Failed`, or `mutate`). Later fetches show as `Refreshing` and never bring the fallback back.
@@ -35,16 +35,9 @@ A resource (`Resource.make`) is a signal of the loading state of an async functi
 19. A derived resource calls `f` again only when a source's **value** changes (by `===`). A source that only starts or stops refreshing keeps the derived value the same object. An `f` that throws makes the derived resource `Failed(exn)`. Its readers wake only when the state's case or value changes.
 20. A derived resource does not suspend anything by being created (it fetches nothing). Its sources suspend where they were created; `Resource.hold(derived)` makes a suspense wait until every source has a value or one failed. It stays attached to its sources only while something reads it, like any computed.
 21. `Resource.refetch(derived)` refetches every resource it derives from, each once even when reached through several paths. `Resource.mutate(derived, v)` does nothing.
-22. `Resource.chain(source, fetch)` runs `fetch(value)` each time `source` settles as `Ready(value)` (and once, at creation, if `source` is already `Refreshing(value)`). It never fetches while `source` is `Pending`, `Failed` or only refreshing. Signals `fetch` reads before its first `await` are dependencies too, and only its latest call can settle the chain.
+22. `Resource.chain(source, fetch)` runs `fetch(value)` once `source` has a value (`Ready(value)`, or `Refreshing(value)` at creation), and again each time that value changes (a different value by `===`, whether from a fetch or `mutate`). It never fetches while `source` is `Pending` or `Failed`, nor because `source` only starts or stops refreshing. Signals `fetch` reads before its first `await` are dependencies too, and only its latest call can settle the chain.
 23. A chain's state: `Pending` / `Failed(e)` while `source` is; otherwise its own fetch state, with `Ready(v)` shown as `Refreshing(v)` while `source` refreshes. Created under a `View.Suspense`, a chain makes it wait until it first leaves `Pending` (which needs the source too), and counts toward `View.Suspense.pending()` while it is loading.
 24. `Resource.refetch(chain)` runs the chain's own fetch again with the source's current value and does not refetch the source. `Resource.mutate(chain, v)` sets the chain's own value and drops its fetch in flight.
-25. `Async.make(fetch)` (unreleased; rescript-signals 3.3) returns a `Signal.t<'a>` of the value itself, not a state. `fetch` runs at creation and again when a signal it read before its first `await` changes; only the latest fetch settles the value; while a later fetch is in flight, reads return the previous value. A rejected fetch makes reads throw the failure until a dependency changes and a fetch succeeds.
-26. Until the first value, a read throws `Async.NotReady`. It is never a failure in Xote: a reactive leaf (JSX child or attribute), `View.tracked` block, `Show`/`For`/list or `Effect` that reads it waits and renders once the value arrives; a `Computed` holds it and recomputes then; `View.ErrorBoundary` lets it pass.
-27. An effect (including the effect behind every reactive leaf and block) created under a `View.Suspense` whose run ends in `NotReady` makes that suspense wait — fallback shown, refs and `onMount` held — and counts toward `View.Suspense.pending()`, until a run gets past it or the effect is disposed. Each time the value is missing again (after a failure, while refetching) it waits again.
-28. A read of a value not ready yet in a component body (an eager `let`) is an error: the body runs once and untracked, so it would never see the value arrive. Read it in JSX, a `View.tracked` block, a `Computed` or an `Effect`.
-29. During a server render `Async.make` starts no fetch and the value is never ready: text renders empty, attributes are omitted, lists and blocks render nothing. On the client, hydration fetches and fills them in.
-30. `Async.isPending(fn)` is `true` while `fn` read something still loading (a first load or a fetch again, directly or through a computed). Its reads are tracked, so a leaf that asks updates when the answer changes.
-31. `Async.mutate(value, next)` sets the value as if a fetch had settled with `next`: readers see it, a held failure is cleared, and the fetch in flight is dropped when it lands. It does nothing to a signal that is not an async value.
 
 ### State machine
 
@@ -58,7 +51,9 @@ A resource (`Resource.make`) is a signal of the loading state of an async functi
 | `Refreshing(v)` | fetch rejects `e` | `Failed(e)` (the previous value is not kept) |
 | `Failed(e)` | dependency change or `refetch` | `Pending`, fetch starts |
 | any | `mutate(r, w)` | `Ready(w)`, in-flight fetch dropped |
-| any | owner disposed | unchanged; in-flight fetch dropped |
+| any | owner disposed | unchanged for good; in-flight fetch dropped, no further fetches |
+
+`Async` (experimental), the read-based alternative, has its own page: `/docs/learn/async-values`, including "Resource or Async?".
 
 ## API
 
@@ -76,9 +71,6 @@ A resource (`Resource.make`) is a signal of the loading state of an async functi
 | `Resource.map3` | `(t<'a>, t<'b>, t<'c>, ('a, 'b, 'c) => 'd) => t<'d>` | Derived from three resources. |
 | `Resource.all` | `array<t<'a>> => t<array<'a>>` | Derived array of every value, in order. |
 | `Resource.chain` | `(t<'a>, 'a => promise<'b>) => t<'b>` | Fetches with the source's value once it has one (rules 22–24). |
-| `Async.make` | `(unit => promise<'a>, ~name: string=?) => Signal.t<'a>` | A signal of the value; reads throw `Async.NotReady` until it first arrives (rules 25–29). |
-| `Async.NotReady` | `exception` | Thrown by a read of a value not there yet; Xote waits on it, never shows it as a failure. |
-| `Async.isPending` | `(unit => 'a) => bool` | Whether `fn` read anything still loading (rule 30). |
 | `Resource.hold` | `t<'a> => unit` | In a component body: makes the nearest `View.Suspense` wait for this resource until it first leaves `Pending` (rule 15). |
 | `View.Suspense` | props `fallback?: node`, `children?: node` | Shows `fallback` until every resource created (or held) below has settled once. |
 | `View.Suspense.pending` | `unit => Signal.t<bool>` | In a component body: `true` while a resource counting toward the nearest suspense is fetching, refetches included (rule 16). |
@@ -288,7 +280,8 @@ Symptom: a resource with no owner per click; nothing disposes them, and nothing 
 - `View.Suspense` renders its children immediately, inside a wrapper `div` with `display: none` while waiting and `display: contents` after; their refs and `View.onMount` callbacks are held until the children are shown. CSS child selectors see these wrappers.
 - `View.ErrorBoundary` also renders a `<div style="display: contents">` around its subtree.
 - `Resource.mutate` on a derived resource (`map`, `map2`, `map3`, `all`) is a silent no-op: the type allows the call, but a derived value has nothing of its own to set. Mutate a source.
-- A source that settles to a structurally equal but new value (a new object from a refetch) counts as a new value: a derived resource calls `f` again, and a chain fetches again.
+- A source that settles to a structurally equal but new value (a new object from a refetch) counts as a new value: a derived resource calls `f` again, and a chain fetches again. A source that settles to the *same* value (`===`, for example a cached object) does neither.
+- After its source fails and recovers, a chain is `Pending` until its own fetch with the recovered value settles; it does not show its previous value as `Refreshing`.
 - Cancellation: there is none. A superseded fetch keeps running; only its result is ignored. Pass an `AbortController` signal yourself if the request must be aborted.
 - Ownership: a resource created in a component that is later removed stops affecting state; a resource at module level keeps re-fetching on dependency changes forever.
 
@@ -313,3 +306,4 @@ Symptom: a resource with no owner per click; nothing disposes them, and nothing 
 - `/docs/guides/fetching-data` — recipes: search as you type, refetch on route change.
 - `/docs/advanced/ssr` — transferring loaded data with `SSRState`.
 - `/docs/learn/signals` — reading a resource is reading a signal.
+- `/docs/learn/async-values` — `Async` (experimental), and when to use it instead of `Resource`.

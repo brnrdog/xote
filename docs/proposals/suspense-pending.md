@@ -93,6 +93,11 @@ module Toolbar = {
 
 **Mechanics**
 
+> **Implementation note.** Since `Resource` was rebuilt on rescript-signals'
+> `Async` (`f6e2aca`), `start` and `finish` are driven by one effect per
+> resource that follows its state, not by a fetch effect and `settle`. The
+> counting rules below are unchanged.
+
 - `RuntimeContext.suspense` gains a second counter, `inFlight: Signal.t<int>`,
   next to `pending`. `pending` keeps its meaning (resources with no value yet);
   `inFlight` counts fetches in flight.

@@ -120,6 +120,13 @@ value and leaves the source alone; `mutate(chain, v)` sets its own value.
 
 ### Changes to `Resource.make`
 
+> **Superseded.** `Resource` was later rebuilt on rescript-signals' `Async`
+> (`f6e2aca`): there is no fetch effect, `makeWith` or `run` returning `None`
+> any more, and `chain` fetches when its source's *value* changes (`===`), not
+> on every `Ready`. This section and the `chain` mechanics above record the
+> first implementation; current behaviour is in `src/Resource.resi` and
+> [`AGENTS.md`](../../AGENTS.md).
+
 `make` became `makeWith(~suspends=true, () => Some(fetch()))`. To let `run`
 return `None` without side effects, the fetch effect now calls `run` *before*
 it starts a new version and sets the loading state, where it used to call the

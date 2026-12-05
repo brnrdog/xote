@@ -4,6 +4,7 @@
 @module("./docs/ApiEffectDoc.mdx") external apiEffectDoc: Mdx.document = "default"
 @module("./docs/ApiSignalDoc.mdx") external apiSignalDoc: Mdx.document = "default"
 @module("./docs/ApiViewDoc.mdx") external apiViewDoc: Mdx.document = "default"
+@module("./docs/AsyncDoc.mdx") external asyncDoc: Mdx.document = "default"
 @module("./docs/BatchingDoc.mdx") external batchingDoc: Mdx.document = "default"
 @module("./docs/ChangelogDoc.mdx") external changelogDoc: Mdx.document = "default"
 @module("./docs/ComponentsDoc.mdx") external componentsDoc: Mdx.document = "default"
@@ -33,6 +34,7 @@
 @module("./docs/TechnicalOverviewDoc.mdx") external technicalOverviewDoc: Mdx.document = "default"
 @module("./docs/ThinkingInSignalsDoc.mdx") external thinkingInSignalsDoc: Mdx.document = "default"
 @module("./docs/TutorialDoc.mdx") external tutorialDoc: Mdx.document = "default"
+@module("./docs/agent/AsyncDoc.mdx") external asyncDocAgent: Mdx.document = "default"
 @module("./docs/agent/BatchingDoc.mdx") external batchingDocAgent: Mdx.document = "default"
 @module("./docs/agent/ComponentsDoc.mdx") external componentsDocAgent: Mdx.document = "default"
 @module("./docs/agent/ComputedDoc.mdx") external computedDocAgent: Mdx.document = "default"
@@ -614,6 +616,42 @@ let sections: array<section> = [
         agent: Some({moduleName: "Xote.Resource", boundary: "src/Resource.resi", entry: "xote/resource", api: None, apiPath: None}),
       },
       {
+        title: "Async values",
+        pageTitle: "Async values",
+        path: "/docs/learn/async-values",
+        section: "Learn",
+        lead: "Experimental: async values you read like any signal, with Suspense and error boundaries handling loading and failures.",
+        document: Some(asyncDoc),
+        headings: [
+          {text: "Create and read an async value", id: "create-and-read-an-async-value", level: 2},
+          {text: "Loading and errors", id: "loading-and-errors", level: 2},
+          {text: "Derive with plain code", id: "derive-with-plain-code", level: 2},
+          {text: "Show that it is refreshing", id: "show-that-it-is-refreshing", level: 2},
+          {text: "Refetch and set the value", id: "refetch-and-set-the-value", level: 2},
+          {text: "Where to read it", id: "where-to-read-it", level: 2},
+          {text: "Server rendering", id: "server-rendering", level: 2},
+          {text: "Resource or Async?", id: "resource-or-async", level: 2},
+        ],
+        agentDocument: Some(asyncDocAgent),
+        agentHeadings: [
+          {text: "Summary", id: "agent-summary", level: 2},
+          {text: "Availability", id: "agent-availability", level: 2},
+          {text: "Rules", id: "agent-rules", level: 2},
+          {text: "Resource or Async?", id: "agent-resource-or-async", level: 2},
+          {text: "API", id: "agent-api", level: 2},
+          {text: "Patterns", id: "agent-patterns", level: 2},
+          {text: "Anti-patterns", id: "agent-anti-patterns", level: 2},
+          {text: "Edge cases", id: "agent-edge-cases", level: 2},
+          {text: "SSR and hydration", id: "agent-ssr-and-hydration", level: 2},
+          {text: "Verify", id: "agent-verify", level: 2},
+          {text: "Related", id: "agent-related", level: 2},
+        ],
+        agentOnly: false,
+        isNew: true,
+        customToc: false,
+        agent: Some({moduleName: "Xote.Async", boundary: "src/Async.resi", entry: "xote · xote/async", api: None, apiPath: None}),
+      },
+      {
         title: "Routing",
         pageTitle: "Routing",
         path: "/docs/learn/routing",
@@ -713,6 +751,7 @@ let sections: array<section> = [
           {text: "Availability", id: "agent-availability", level: 2},
           {text: "Rules", id: "agent-rules", level: 2},
           {text: "Effect or resource?", id: "agent-effect-or-resource", level: 3},
+          {text: "Async (experimental)", id: "agent-async-experimental", level: 3},
           {text: "API", id: "agent-api", level: 2},
           {text: "Patterns", id: "agent-patterns", level: 2},
           {text: "Anti-patterns", id: "agent-anti-patterns", level: 2},

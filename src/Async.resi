@@ -1,6 +1,10 @@
 /***
 Async values: signals whose value comes from a promise.
 
+**Experimental.** The API may change in a minor release. For most data
+loading, `Resource` is the stable choice; see "Resource or Async?" on the
+Async values page (`/docs/learn/async-values#resource-or-async`).
+
 `Async.make(fetch)` is a computed whose function returns a promise. What
 `fetch` reads before its first `await` is its dependencies, and a change to
 one fetches again. Only the latest fetch settles the value.
