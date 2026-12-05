@@ -19,6 +19,8 @@ let themeLambda = Signal.make("light")
 let themeDirect = Signal.make("light")
 let themeThunked = Signal.make("light")
 let open_ = Signal.make(false)
+let pendingUser = Signal.make("ada")
+let pendingLambda = Signal.make("ada")
 
 /* --- reach: JSX one container down from the binding ----------------------
 
@@ -46,6 +48,14 @@ let cellsInTuple = (
    binding's own body is the `Array.map` call, not JSX. */
 let rowsFromLambda = xs =>
   Array.map(xs, x => <li class={Signal.get(themeLambda)}> {View.text(x)} </li>)
+
+/* `Async.isPending(fn)` runs `fn` at once, tracked: the call is a read even
+   though its reads sit inside a lambda. */
+let pendingClass = <p class={Async.isPending(() => Signal.get(pendingUser)) ? "dimmed" : ""} />
+
+/* A lambda that only *reads* inside (an event handler) stays untouched. */
+let pendingInHandler =
+  <button onClick={_ => Signal.set(pendingLambda, Signal.get(pendingLambda))}> {"go"} </button>
 
 /* --- control: the binding that already worked ---------------------------- */
 

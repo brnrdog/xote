@@ -120,6 +120,13 @@ value and leaves the source alone; `mutate(chain, v)` sets its own value.
 
 ### Changes to `Resource.make`
 
+> **Superseded.** `Resource` was later rebuilt on rescript-signals' `Async`
+> (`f6e2aca`): there is no fetch effect, `makeWith` or `run` returning `None`
+> any more, and `chain` fetches when its source's *value* changes (`===`), not
+> on every `Ready`. This section and the `chain` mechanics above record the
+> first implementation; current behaviour is in `src/Resource.resi` and
+> [`AGENTS.md`](../../AGENTS.md).
+
 `make` became `makeWith(~suspends=true, () => Some(fetch()))`. To let `run`
 return `None` without side effects, the fetch effect now calls `run` *before*
 it starts a new version and sets the loading state, where it used to call the
@@ -167,7 +174,6 @@ settles as `Failed` through the same version.
 ## Later steps
 
 Step 3 — async computeds in `rescript-signals`, read-based suspension and a
-read-based `isPending` — is unchanged: see
-[`suspense-pending.md`](./suspense-pending.md#later-steps). This step makes it
-less urgent: most of what a page derives from resources can now be expressed
-without it.
+read-based `isPending` — is built: see [`async-values.md`](./async-values.md).
+`Resource` and its derived forms stay: they keep loading and failure as values
+a view matches on, where `Async` makes them reads that wait or throw.

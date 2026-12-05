@@ -23,7 +23,7 @@
   "dependencies": {
     "highlight.js": "^11.11.1",
     "posthog-js": "^1.372.1",
-    "rescript-signals": "^3.2.0",
+    "rescript-signals": "^3.3.0",
     "xote": "file:.."
   },
   "devDependencies": {

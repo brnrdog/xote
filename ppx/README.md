@@ -265,6 +265,7 @@ shadowing it with a non-alias removes it) recognises all of these:
 |---|---|---|
 | Direct | `Signal.get(sig)` / `X.Signal.get(sig)` | literal match |
 | Through the wrapper | `MaybeSignal.get(v)`, `Prop.get(v)` | same — reading a `MaybeSignal` subscribes exactly like `Signal.get` |
+| Pending check | `Async.isPending(() => Signal.get(user))` | `isPending` runs its function at once and tracks it, so the call counts although its reads sit inside a lambda |
 | Pipe | `sig->Signal.get` | desugars to `Signal.get(sig)` before the PPX |
 | Value alias | `let g = Signal.get` … `g(sig)` | binding tracked in scope |
 | Module alias | `module S = Signal` … `S.get(sig)` | binding tracked in scope |

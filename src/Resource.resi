@@ -6,7 +6,7 @@ provide. Read it with `Signal.get` like any other signal, in a reactive leaf,
 a `View.tracked` block, a computed or an effect, and it updates as the fetch
 settles.
 
-The fetch runs in an effect. The signals it reads *before its first `await`*
+The fetch runs at once. The signals it reads *before its first `await`*
 are its dependencies, and a change to any of them fetches again. Only the
 latest fetch can settle the state: an earlier one that finishes late is
 ignored. A fetch that throws or rejects settles as `Failed`.
@@ -260,8 +260,9 @@ let all: array<t<'a>> => t<array<'a>>
 /**
 A resource whose fetch needs another resource's value.
 
-`fetch` runs with the source's value each time the source settles with one,
-and not while the source has none or is only refreshing. Like the fetch of
+`fetch` runs with the source's value once it has one, and again each time
+that value changes (a different value, by `===`), never while the source has
+none or because it only starts or stops refreshing. Like the fetch of
 `make`, the signals it reads before its first `await` are dependencies too,
 and only its latest call can settle the chain.
 
@@ -269,7 +270,9 @@ Seen from outside, the chain is loading while either fetch is: `Pending` or
 `Failed` while the source is, its own state otherwise, shown as `Refreshing`
 while the source refreshes. Created under a `View.Suspense`, it makes that
 suspense wait until it first has a value or fails — which, since it cannot
-fetch before its source loads, waits for the source as well.
+fetch before its source loads, waits for the source as well. After the
+source fails and recovers, the chain is `Pending` until its own fetch with
+the recovered value settles.
 
 ## Examples
 
