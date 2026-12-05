@@ -1,8 +1,22 @@
 // The fruit search from the Fetching data guide, written with an async value.
 
 let fruits = [
-  "Apple", "Apricot", "Banana", "Blackberry", "Blueberry", "Cherry", "Grape", "Lemon",
-  "Lime", "Mango", "Orange", "Peach", "Pear", "Plum", "Raspberry", "Strawberry",
+  "Apple",
+  "Apricot",
+  "Banana",
+  "Blackberry",
+  "Blueberry",
+  "Cherry",
+  "Grape",
+  "Lemon",
+  "Lime",
+  "Mango",
+  "Orange",
+  "Peach",
+  "Pear",
+  "Plum",
+  "Raspberry",
+  "Strawberry",
 ]
 
 // A pretend server: answers after 400ms.
@@ -23,7 +37,8 @@ module Results = {
       <ul
         class={Async.isPending(() => Signal.get(results))
           ? "fetch-demo-list is-stale"
-          : "fetch-demo-list"}>
+          : "fetch-demo-list"}
+      >
         {items->Array.map(fruit => <li> {fruit} </li>)->View.fragment}
       </ul>
     }
