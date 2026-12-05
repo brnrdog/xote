@@ -138,7 +138,6 @@ module Hero = {
           <InstallCopy />
         </div>
       </div>
-      <a class="hero-next" href="#examples"> {View.text("↓ See it in code")} </a>
     </section>
   }
 }
@@ -402,14 +401,7 @@ module Examples = {
       examples->Array.find(e => e.id == id)->Option.getOr(examples->Array.getUnsafe(0))
     })
 
-    <section id="examples" class="home-section" ariaLabel="Examples">
-      <SectionHead
-        label="Examples"
-        title="See some examples."
-        titleMuted="Then try it yourself."
-        body="Have a quick look at how small applications written in Xote look. Then try it yourself in the playground."
-        link=("/docs/learn/signals", "All examples")
-      />
+    <section id="examples" class="home-section home-examples" ariaLabel="Examples">
       <div class="examples-panel">
         <div class="examples-tabs" role="tablist" ariaLabel="Examples">
           {View.fragment(examples->Array.map(tab))}
@@ -445,16 +437,16 @@ module Examples = {
 
 // ---- How it works + why it matters, sharing one ring background ----
 
-let triadSignalCode = `let count = Signal.make(0)`
-let triadComputedCode = `let doubled = Computed.make(() =>
+let coreSignalCode = `let count = Signal.make(0)`
+let coreComputedCode = `let doubled = Computed.make(() =>
   Signal.get(count) * 2
 )`
-let triadEffectCode = `Effect.run(() => {
+let coreEffectCode = `Effect.run(() => {
   Console.log(Signal.get(doubled))
   None
 })`
 
-module TriadItem = {
+module CoreItem = {
   type props = {
     role: string,
     name: string,
@@ -465,22 +457,22 @@ module TriadItem = {
   }
 
   let make = (props: props) => {
-    <li class="triad-item">
-      <div class="triad-row">
+    <li class="core-item">
+      <div class="core-row">
         {props.icon}
-        {props.linked ? <span class="triad-link" ariaHidden=true /> : View.fragment([])}
+        {props.linked ? <span class="core-link" ariaHidden=true /> : View.fragment([])}
       </div>
-      <span class="triad-role"> {View.text(props.role)} </span>
-      <h3 class="triad-name"> {View.text(props.name)} </h3>
+      <span class="core-role"> {View.text(props.role)} </span>
+      <h3 class="core-name"> {View.text(props.name)} </h3>
       <p> {View.text(props.description)} </p>
-      <pre class="triad-code"> {SyntaxHighlight.highlight(props.code)} </pre>
+      <pre class="core-code"> {SyntaxHighlight.highlight(props.code)} </pre>
     </li>
   }
 }
 
-let triadIcon = children =>
-  <svg class="triad-node" width="64" height="64" viewBox="0 0 64 64" ariaHidden=true>
-    <circle class="triad-node-ring" cx="32" cy="32" r="30" />
+let coreIcon = children =>
+  <svg class="core-node" width="64" height="64" viewBox="0 0 64 64" ariaHidden=true>
+    <circle class="core-node-ring" cx="32" cy="32" r="30" />
     {children}
   </svg>
 
@@ -492,40 +484,40 @@ module HowItWorks = {
       <div class="home-pane-inner">
         <SectionHead
           label="How it works"
-          title="Meet the triad."
-          titleMuted="The core of everything in Xote."
+          title="Three building blocks."
+          titleMuted="Everything in Xote starts here."
           body="Signals hold state, computed values derive from it, and effects carry changes out to the page. That’s everything you need before you build."
           link=("/docs/learn/signals", "Read the guide")
         />
-        <ol class="triad">
-          <TriadItem
+        <ol class="core">
+          <CoreItem
             role="01 · Source"
             name="Signal"
             description="Holds a value and tells whoever reads it when it changes."
-            code=triadSignalCode
+            code=coreSignalCode
             linked=true
-            icon={triadIcon(
+            icon={coreIcon(
               View.fragment([
-                <circle class="triad-signal-ring" cx="32" cy="32" r="19" />,
-                <circle class="triad-signal-dot" cx="32" cy="32" r="9" />,
+                <circle class="core-signal-ring" cx="32" cy="32" r="19" />,
+                <circle class="core-signal-dot" cx="32" cy="32" r="9" />,
               ]),
             )}
           />
-          <TriadItem
+          <CoreItem
             role="02 · Derived"
             name="Computed"
             description="Derives a value from other signals and keeps it current on its own."
-            code=triadComputedCode
+            code=coreComputedCode
             linked=true
-            icon={triadIcon(<circle class="triad-shape" cx="32" cy="32" r="15" />)}
+            icon={coreIcon(<circle class="core-shape" cx="32" cy="32" r="15" />)}
           />
-          <TriadItem
+          <CoreItem
             role="03 · Reaction"
             name="Effect"
             description="Runs whenever what it reads changes: update the page, save, log."
-            code=triadEffectCode
+            code=coreEffectCode
             linked=false
-            icon={triadIcon(<path class="triad-shape" d="M32 17 L47 32 L32 47 L17 32 Z" />)}
+            icon={coreIcon(<path class="core-shape" d="M32 17 L47 32 L32 47 L17 32 Z" />)}
           />
         </ol>
       </div>
