@@ -311,7 +311,7 @@ module Suspense: {
 }
 ```
 
-Shows `fallback` until every `Resource` created below it, or held below it with `Resource.hold`, has loaded once. The children render hidden meanwhile, and their refs and `onMount` callbacks wait until they are shown. `View.Suspense.pending()`, called in a component body below it, returns a signal that is `true` while any of those resources is fetching, refetches included. See [Resources](/docs/learn/async-data#show-that-something-is-refreshing).
+Shows `fallback` until every `Resource` created below it, or held below it with `Resource.hold`, has loaded once, and every [async value](/docs/learn/async-values) read below it has its first value. The children render hidden meanwhile, and their refs and `onMount` callbacks wait until they are shown. `View.Suspense.pending()`, called in a component body below it, returns a signal that is `true` while any of those resources is fetching, refetches included, and while an async value read below it has no value yet. An async value fetching again keeps its previous value and does not count; ask [`Async.isPending`](/docs/api/async#async-ispending) for that. See [Resources](/docs/learn/resources#show-that-something-is-refreshing) and [Async values](/docs/learn/async-values#loading-and-errors).
 
 <a id="view-ref" />
 

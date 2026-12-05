@@ -892,7 +892,8 @@ module Value: {
 }
 
 /**
-Shows `fallback` until every `Resource` created below it has loaded once.
+Shows `fallback` until every `Resource` created below it has loaded once, and
+every async value (`Async.make`) read below it has its first value.
 
 The children render straight away, hidden while the suspense waits, so the
 resources they create start fetching at once and their state survives the
@@ -908,7 +909,9 @@ subtree that is ready stays hidden while an outer suspense still waits.
 
 `View.Suspense.pending()` tells a component below a suspense whether anything
 it waits on is fetching, first load or refresh, so the page can show that it
-is refreshing without matching on each resource.
+is refreshing without matching on each resource. An async value counts only
+until its first value arrives: fetching again, it keeps its previous value, and
+`Async.isPending` is what reports that.
 
 On the server nothing is awaited, so the fallback is what renders; hydration
 renders the children on the client.
