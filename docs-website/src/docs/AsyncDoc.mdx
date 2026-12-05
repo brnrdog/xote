@@ -89,6 +89,78 @@ Read an async value where Xote can wait for it: JSX, a `View.tracked` block, a `
 
 An async value with nothing reading it is lazy: it fetches again when it is next read, not as soon as a dependency changes.
 
+## Example: fruit search
+
+The search from [Fetching data](/docs/guides/fetching-data#try-it), written with an async value. There is no state to match: `Results` reads the fruit list itself, `View.Suspense` covers the first search, and `Async.isPending` dims the list while a new one runs. A failed search would go to the nearest `View.ErrorBoundary`.
+
+<DocsExamplePanel
+      filename="FruitSearch.res"
+      code={`let fruits = [
+  "Apple", "Apricot", "Banana", "Blackberry", "Blueberry", "Cherry", "Grape", "Lemon",
+  "Lime", "Mango", "Orange", "Peach", "Pear", "Plum", "Raspberry", "Strawberry",
+]
+
+// A pretend server: answers after 400ms.
+let searchFruits = (query: string): promise<array<string>> =>
+  Promise.make((resolve, _reject) => {
+    let _ = setTimeout(() => {
+      let q = query->String.toLowerCase
+      resolve(fruits->Array.filter(fruit => fruit->String.toLowerCase->String.includes(q)))
+    }, 400)
+  })
+
+module Results = {
+  @xote.component
+  let make = (~results: Signal.t<array<string>>) =>
+    switch Signal.get(results) {
+    | [] => <p class="fetch-demo-status"> {"No fruit matches."} </p>
+    | items =>
+      <ul
+        class={Async.isPending(() => Signal.get(results))
+          ? "fetch-demo-list is-stale"
+          : "fetch-demo-list"}>
+        {items->Array.map(fruit => <li> {fruit} </li>)->View.fragment}
+      </ul>
+    }
+}
+
+@xote.component
+let make = () => {
+  let text = Signal.make("")
+  let query = Signal.make("")
+
+  // Search only after a 300ms pause in typing.
+  Effect.run(() => {
+    let next = Signal.get(text)
+    let id = setTimeout(() => Signal.set(query, next), 300)
+    Some(() => clearTimeout(id))
+  })
+
+  let results = Async.make(() => searchFruits(Signal.get(query)))
+
+  let onInput = (event: Dom.event) => {
+    let target: {"value": string} = (event->Obj.magic)["target"]
+    Signal.set(text, target["value"])
+  }
+
+  <div class="fetch-demo">
+    <input
+      type_="search"
+      class="fetch-demo-input"
+      placeholder="Search fruit"
+      value={Signal.get(text)}
+      onInput
+    />
+    <View.Suspense fallback={<p class="fetch-demo-status"> {"Searching..."} </p>}>
+      <Results results />
+    </View.Suspense>
+  </div>
+}`}
+      caption="The same debounced search, with Async in place of Resource."
+    >
+      <AsyncSearchDemo />
+    </DocsExamplePanel>
+
 ## Server rendering
 
 During a server render no fetch starts and the value is never ready: the server renders what does not depend on it, and the client fetches once it hydrates. To ship data in the HTML, load it on the server into a signal and hand it over with [`SSRState`](/docs/advanced/ssr).
@@ -113,3 +185,11 @@ Both load data, and `Resource` is built on the same engine as `Async`. They diff
 **Use `Async`** when values are derived through several steps or requests depend on each other, and a `Suspense` fallback plus an error boundary are the loading and error UI you want. It saves the matching and the combinators, at the cost of reads that can throw.
 
 Pick one per piece of data. A resource read inside an `Async` fetch gives you its state, not its value.
+
+## Tips
+
+- Create an async value where it belongs, in a component or at module level, and read it in JSX, a `Computed` or an `Effect`; never in a component body `let`.
+- Put a `View.Suspense` and a `View.ErrorBoundary` above what reads async values. Without a suspense, a leaf just stays empty until its value arrives.
+- Use `Async.isPending` to show a search or refresh in progress; the suspense fallback covers only a value that has none yet.
+- In event handlers, check `Async.isPending` before you `Signal.peek` a value that may not have arrived, or catch `Async.NotReady`.
+- When a view shows loading and errors inline, or you want `refetch`, use a [resource](/docs/learn/async-data) instead.

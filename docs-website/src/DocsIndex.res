@@ -629,8 +629,10 @@ let sections: array<section> = [
           {text: "Show that it is refreshing", id: "show-that-it-is-refreshing", level: 2},
           {text: "Refetch and set the value", id: "refetch-and-set-the-value", level: 2},
           {text: "Where to read it", id: "where-to-read-it", level: 2},
+          {text: "Example: fruit search", id: "example-fruit-search", level: 2},
           {text: "Server rendering", id: "server-rendering", level: 2},
           {text: "Resource or Async?", id: "resource-or-async", level: 2},
+          {text: "Tips", id: "tips", level: 2},
         ],
         agentDocument: Some(asyncDocAgent),
         agentHeadings: [

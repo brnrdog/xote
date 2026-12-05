@@ -202,6 +202,26 @@ let make = () =>
     {Signal.get(status)}
   </div>`
 
+let asyncCode = `let userId = Signal.make(1)
+
+// A signal of the user itself: fetches again when userId changes
+let user = Async.make(() => Api.getUser(Signal.get(userId)))
+
+module Profile = {
+  @xote.component
+  let make = () =>
+    <div class={Async.isPending(() => Signal.get(user)) ? "dimmed" : ""}>
+      <strong> {Signal.get(user).name} </strong>
+      {Signal.get(user).role}
+    </div>
+}
+
+@xote.component
+let make = () =>
+  <View.Suspense fallback={<p> {"Loading…"} </p>}>
+    <Profile />
+  </View.Suspense>`
+
 module CounterDemo = {
   @xote.component
   let make = () => {
@@ -332,6 +352,61 @@ module AutosaveDemo = {
   }
 }
 
+module AsyncDemo = {
+  type person = {name: string, role: string}
+
+  let people = [
+    {name: "Ada Lovelace", role: "Analyst"},
+    {name: "Alan Turing", role: "Codebreaker"},
+    {name: "Grace Hopper", role: "Compiler author"},
+  ]
+
+  // Stands in for a request: resolves after a short delay.
+  let getUser = (id: int): promise<person> =>
+    Promise.make((resolve, _) => {
+      let _ = setTimeout(() => resolve(people->Array.getUnsafe(id - 1)), 700)
+    })
+
+  module Profile = {
+    @xote.component
+    let make = (~user: Signal.t<person>) => {
+      <div
+        class={Async.isPending(() => Signal.get(user)) ? "demo-profile dimmed" : "demo-profile"}>
+        <strong class="demo-profile-name"> {Signal.get(user).name} </strong>
+        <span class="demo-meta"> {Signal.get(user).role} </span>
+      </div>
+    }
+  }
+
+  @xote.component
+  let make = () => {
+    let userId = Signal.make(1)
+    let user = Async.make(() => getUser(Signal.get(userId)))
+
+    let pick = id =>
+      <button
+        type_="button"
+        class={Signal.get(userId) == id ? "demo-chip active" : "demo-chip"}
+        onClick={_ => Signal.set(userId, id)}>
+        {"User " ++ Int.toString(id)}
+      </button>
+
+    <div class="demo-async">
+      <div class="demo-row"> {pick(1)} {pick(2)} {pick(3)} </div>
+      <View.Suspense
+        fallback={<div class="demo-profile demo-profile-loading">
+          <span class="demo-dot saving" />
+          <span class="demo-meta"> {"Loading…"} </span>
+        </div>}>
+        <Profile user />
+      </View.Suspense>
+      <span class="demo-meta">
+        {Async.isPending(() => Signal.get(user)) ? "fetching…" : "ready"}
+      </span>
+    </div>
+  }
+}
+
 type example = {
   id: string,
   label: string,
@@ -361,6 +436,13 @@ let examples = [
     file: "Autosave.res",
     code: autosaveCode,
     caption: "Each keystroke re-runs the effect; its cleanup cancels the pending save.",
+  },
+  {
+    id: "async",
+    label: "Async values",
+    file: "Profile.res",
+    code: asyncCode,
+    caption: "Experimental. Suspense covers the first load; switching users keeps the last one, dimmed, until the next arrives.",
   },
 ]
 
@@ -422,6 +504,7 @@ module Examples = {
                   switch Signal.get(selected) {
                   | "todos" => [<TodosDemo />]
                   | "autosave" => [<AutosaveDemo />]
+                  | "async" => [<AsyncDemo />]
                   | _ => [<CounterDemo />]
                   }
                 ),
