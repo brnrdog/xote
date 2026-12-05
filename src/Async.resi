@@ -1,9 +1,9 @@
 /***
 Async values: signals whose value comes from a promise.
 
-**Experimental.** The API may change in a minor release. For most data
-loading, `Resource` is the stable choice; see "Resource or Async?" on the
-Async values page (`/docs/learn/async-values#resource-or-async`).
+**Experimental.** The API may change in a minor release. `Resource` is the
+stable choice today; see "Resource or Async?" on the Async values page
+(`/docs/learn/async-values#resource-or-async`).
 
 `Async.make(fetch)` is a computed whose function returns a promise. What
 `fetch` reads before its first `await` is its dependencies, and a change to
@@ -48,7 +48,8 @@ Creates an async value. `fetch` runs at once, and again when a signal it read
 before its first `await` changes. While a later fetch is in flight, a read
 returns the previous value. A fetch that rejects is a failure: reads throw it,
 so a reactive leaf hands it to the nearest `View.ErrorBoundary`, until a
-dependency changes and a fetch succeeds.
+dependency changes and a fetch succeeds. The boundary's retry fetches again a
+value whose failure it caught.
 
 During a server render no fetch starts, and the value is never ready: the
 server renders what does not depend on it, or a `View.Suspense` fallback.

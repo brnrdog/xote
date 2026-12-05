@@ -268,7 +268,8 @@ module Value = {
    a failure during the first render falls back synchronously, inside
    `RuntimeContext.renderBoundary`; one from a later update is reported through
    the signal, and the region swaps the subtree for the fallback. `reset`
-   renders the subtree afresh. */
+   fetches again the async values the failure came from, and renders the
+   subtree afresh. */
 module ErrorBoundary = {
   type props = {
     fallback: (exn, unit => unit) => node,
@@ -279,8 +280,18 @@ module ErrorBoundary = {
   let make = (props: props): node => {
     let failure: Signal.t<option<exn>> = Signal.make(None)
     let attempt = Signal.make(0)
+    /* The failure the fallback is showing, so `reset` can fetch again the
+       async values it came from (see `RuntimeRetry`). */
+    let caught: ref<option<exn>> = ref(None)
     let reset = () =>
       Signal.batch(() => {
+        switch caught.contents {
+        | Some(exn) => {
+            caught := None
+            RuntimeRetry.retry(exn)
+          }
+        | None => ()
+        }
         Signal.set(failure, None)
         Signal.update(attempt, n => n + 1)
       })
@@ -291,10 +302,12 @@ module ErrorBoundary = {
       }
     let boundary: RuntimeContext.boundary = {
       fallback: exn => {
+        caught := Some(exn)
         notify(exn)
         props.fallback(exn, reset)
       },
       report: exn => {
+        caught := Some(exn)
         notify(exn)
         Signal.set(failure, Some(exn))
       },

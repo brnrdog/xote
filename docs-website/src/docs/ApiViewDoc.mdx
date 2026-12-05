@@ -393,7 +393,7 @@ module ErrorBoundary: {
 }
 ```
 
-Catches what its subtree throws while rendering or updating and renders `fallback` instead. `fallback` receives the failure and a `reset` function that renders the subtree again; `onError` is called with every failure caught.
+Catches what its subtree throws while rendering or updating and renders `fallback` instead. `fallback` receives the failure and a `reset` function that fetches again the async values whose failure was caught and renders the subtree again; `onError` is called with every failure caught.
 
 <a id="view-element" />
 
