@@ -1,0 +1,153 @@
+.gitattributes
+  s_58d8e07a7d8bd9::t_55f4ff6f614ce5 6,10-12
+.github/workflows/ci.yml
+  s_58d8e07a7d8bd9::t_5903b2a3c985c3 67-71
+.gitignore
+  s_58d8e07a7d8bd9::t_fb40576a157ce9 34-37
+AGENTS.md
+  s_58d8e07a7d8bd9::t_2fc5bcc7594ce9 32-36,61,75,83,130-131,133,694-696,750-751
+benchmarks/package-lock.json
+  s_58d8e07a7d8bd9::t_78ea833e8a11f4 15,337-339,347-349,364-366,381-383,398-400,415-417,432-434,449-451,456-458,469-471,476-478,489-491,496-498,509-511,516-518,529-531,536-538,549-551,556-558,569-571,586-588,603-605,1435-1437,1526-1528,1546,1548,1578-1580,1584,1594-1608,1679-1681,1737-1739,1745-1746
+benchmarks/package.json
+  s_58d8e07a7d8bd9::t_058b1c98a29bb6 19
+docs-website/DEVTOOLS.md
+  s_58d8e07a7d8bd9::t_c3a217184802c5 1-46
+docs-website/package-lock.json
+  s_58d8e07a7d8bd9::t_6a1c54a7f0e746 13,26,28,31,42,2979-2981,3029-3031
+docs-website/package.json
+  s_58d8e07a7d8bd9::t_eaa2f470442da6 12-13,26
+docs-website/rescript.json
+  s_58d8e07a7d8bd9::t_c4e8b285db98d7 22
+docs-website/server.mjs
+  s_58d8e07a7d8bd9::t_cac0dc87d2bbb9 9-12,84-87,136
+docs-website/src/devtools.js
+  s_58d8e07a7d8bd9::t_d9d0f5db2bb2df 1-26
+docs-website/yarn.lock
+  s_58d8e07a7d8bd9::t_06c0e4bb8af3a9 5-26,68-74,92-96,102-111,117-131,137-200,215-221,594-603,609-648,1422-1430,1470-1472,1524-1528,1621-1623,1627
+docs/CHANGELOG.md
+  s_58d8e07a7d8bd9::t_3d46531c29a754 1-24
+entries/devtools.mjs
+  s_58d8e07a7d8bd9::t_fd3b05c8825903 1-6
+lens/README.md
+  s_58d8e07a7d8bd9::t_47d858ca7c85e1 1-93
+lens/bin/xote-lens.mjs
+  s_58d8e07a7d8bd9::t_c6d53c8404dbf0 1-151
+lens/package.json
+  s_58d8e07a7d8bd9::t_0fa0a966ee3c84 1-34
+lens/src/api.mjs
+  s_58d8e07a7d8bd9::t_95feb388e11ac0 1-170
+lens/src/check.mjs
+  s_58d8e07a7d8bd9::t_a81d9bd9178e9f 1-140
+lens/src/expand.mjs
+  s_58d8e07a7d8bd9::t_a388c9f0119e76 1-38
+lens/src/format.mjs
+  s_58d8e07a7d8bd9::t_b2b8265b7bb1ad 1-181
+lens/src/index.mjs
+  s_58d8e07a7d8bd9::t_dd3e5bc349f8a1 1-10
+lens/src/markup.mjs
+  s_58d8e07a7d8bd9::t_9e3a81242cb3f7 1-134
+lens/src/mcp.mjs
+  s_58d8e07a7d8bd9::t_148fbfc45651f8 1-205
+lens/src/project.mjs
+  s_58d8e07a7d8bd9::t_68284d10f76b71 1-118
+lens/src/server.mjs
+  s_58d8e07a7d8bd9::t_0376d733524792 1-46
+lens/src/session.mjs
+  s_58d8e07a7d8bd9::t_3a9450de558f40 1-337
+lens/src/worker.mjs
+  s_58d8e07a7d8bd9::t_37169f3c1f1414 1-25
+lens/test/fixture/package.json
+  s_58d8e07a7d8bd9::t_f68f86bab8109b 1-5
+lens/test/fixture/rescript.json
+  s_58d8e07a7d8bd9::t_e91d7532e83030 1-10
+lens/test/fixture/setup.sh
+  s_58d8e07a7d8bd9::t_353d2d6dd68572 1-21
+lens/test/fixture/src/Counter.res
+  s_58d8e07a7d8bd9::t_1be20af8f6a971 1-18
+lens/test/fixture/src/Greeting.res
+  s_58d8e07a7d8bd9::t_2eee362f9fd3da 1-10
+lens/test/fixture/src/Leaky.res
+  s_58d8e07a7d8bd9::t_d8fe66c855b212 1-22
+lens/test/fixture/src/Stateful.res
+  s_58d8e07a7d8bd9::t_2b21c73b9e3c28 1-28
+lens/test/fixture/src/Todos.res
+  s_58d8e07a7d8bd9::t_3bc5514deec063 1-38
+lens/test/run.mjs
+  s_58d8e07a7d8bd9::t_894dd8bd52a3a8 1-296
+package-lock.json
+  s_58d8e07a7d8bd9::t_5eff51dc0d0edf 13,23,28,298-300,305,310-312,321-323,349-352,354,435-437,442-445,452-453,613-615,754-756,771-773,788-790,805-807,822-824,839-841,846-848,859-861,866-868,879-881,886-888,899-901,906-908,919-921,926-928,939-941,946-948,959-961,976-978,986-988,995-997,1012-1014,1931-1933,2199-2201,2208,3495-3497,3501-3502,3519-3521,3525,4081-4083,5697-5699,5703-5704,5707,8020-8022,8050-8052,8510-8512,8526-8528,8532,8542-8556,8973-8975,9502-9504,9733-9735,9740-9742,9759
+package.json
+  s_58d8e07a7d8bd9::t_05ce9fafbea04a 48-52,77-78,120-121,172,177,181
+ppx/README.md
+  s_58d8e07a7d8bd9::t_9dec33a4262859 375-396
+ppx/example/package.json
+  s_58d8e07a7d8bd9::t_6ac9ce3f38a500 8-9
+ppx/example/rescript.json
+  s_58d8e07a7d8bd9::t_80805a51e4ef54 9
+ppx/example/sitemap.mjs
+  s_58d8e07a7d8bd9::t_28bd9410c996df 1-49
+ppx/ppx.ml
+  s_58d8e07a7d8bd9::t_61b9cd25067fe7 369-455,458-459,543-549,559-568,583,619-622,650,713,741-745,748-749,760-766,779-780,783,833-841,962-966,1022-1024
+rescript.json
+  s_58d8e07a7d8bd9::t_7185b19d6ff46c 25-27
+scripts/bundle-size-report.mjs
+  s_58d8e07a7d8bd9::t_43e9f6d3cde794 58-65,99-103,213-214
+src/Context.resi
+  s_58d8e07a7d8bd9::t_ac6bd3e30a464e 34-38,80,84,86,108,140-146
+src/Devtools.res
+  s_58d8e07a7d8bd9::t_32e3f4d147828b 1-767
+src/Devtools.resi
+  s_58d8e07a7d8bd9::t_99ca1af9dd9534 1-191
+src/DevtoolsPanel.res
+  s_58d8e07a7d8bd9::t_d2f9ca9dd541f0 1-1353
+src/DevtoolsPanel.resi
+  s_58d8e07a7d8bd9::t_681901b230a291 1-27
+src/Hydration.res
+  s_58d8e07a7d8bd9::t_7cfd98d389b1fe 140-142,281-283,319-321
+src/RuntimeContext.res
+  s_58d8e07a7d8bd9::t_4206e42375f755 184-189,256-258,290-292
+src/RuntimeDevtools.res
+  s_58d8e07a7d8bd9::t_3c485edc5eb7ea 1-47
+src/RuntimeOwner.res
+  s_58d8e07a7d8bd9::t_90c981f1e23d4e 56-58
+src/RuntimeRender.res
+  s_58d8e07a7d8bd9::t_a43bc63ec29184 197-198,203-204,222,230,310-311,317-319,344,381,386-393,397-409,534-536,561-563,592-594,601-603,619-621,627-629,656-659,664-666,687-689
+src/SSRState.res
+  s_58d8e07a7d8bd9::t_97449d7209df77 217-227
+src/View.res
+  s_58d8e07a7d8bd9::t_d522093ecbe68c 710-712
+src/View.resi
+  s_58d8e07a7d8bd9::t_20c70e8254bc3d 531,586,593,661,980,983,988-997
+tests/AsyncTests.res
+  s_58d8e07a7d8bd9::t_7450ad7910cdd0 5
+tests/DevtoolsPanel_test.res
+  s_58d8e07a7d8bd9::t_43a6f1e3e7bb25 1-187
+tests/Devtools_test.res
+  s_58d8e07a7d8bd9::t_70a0bf0682ea76 1-332
+tests/PublicExports_test.mjs
+  s_58d8e07a7d8bd9::t_b01df7f79311d8 37-38
+tests/Tests.res
+  s_58d8e07a7d8bd9::t_de64f9cdda81e2 22
+tests/__snapshots__/public-exports.json
+  s_58d8e07a7d8bd9::t_dc32cedbdfba2b 173-197
+tests/consumer/allowed/DocumentedApi.res
+  s_58d8e07a7d8bd9::t_e9f8cfbdb2ca74 275-291
+vite.subpath.config.js
+  s_58d8e07a7d8bd9::t_692498b23fab1d 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8670fbdf8c4203a359ba33514d8c953562880022",
+  "prompts": {},
+  "sessions": {
+    "s_58d8e07a7d8bd9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21526e70-fc86-46ef-8f70-9d49db60a4da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
