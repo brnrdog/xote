@@ -1,0 +1,115 @@
+> **Experimental:** `Async` is new, and its API may change in a minor release. [`Resource`](/docs/learn/async-data) remains the stable way to load data. [Resource or Async?](#resource-or-async) below compares the two.
+
+`Resource` keeps loading in a state you match on. `Async.make` takes the other road: an async value is a plain `Signal.t` of the value itself, so it is read like any signal, and Xote waits for it where it is read.
+
+## Create and read an async value
+
+```rescript
+let userId = Signal.make("1")
+let user = Async.make(() => Api.getUser(Signal.get(userId)))
+
+module UserName = {
+  @xote.component
+  let make = () => <h2> {Signal.get(user).name} </h2>
+}
+```
+
+What the function reads before its first `await` is its dependencies, as with `Resource.make`, and only the latest fetch settles the value. Until the first value arrives, a read throws `Async.NotReady`. Xote treats that as "not yet", never as a failure: a JSX child or attribute, a `View.tracked` block, a list or a `Show` that reads the value renders once it is there, and a `Computed` that reads it waits along with it.
+
+## Loading and errors
+
+Wrap what reads async values in a [`View.Suspense`](/docs/learn/async-data#suspense) for the loading state, and in a [`View.ErrorBoundary`](/docs/learn/lifecycle) for failures:
+
+```rescript
+module Profile = {
+  @xote.component
+  let make = (~id: string) => {
+    let user = Async.make(() => loadUser(id))
+    <div class="profile">
+      <h2> {Signal.get(user).name} </h2>
+      <p> {Signal.get(user).email} </p>
+    </div>
+  }
+}
+
+<View.ErrorBoundary fallback={(_error, retry) => <button onClick={_ => retry()}> {"Retry"} </button>}>
+  <View.Suspense fallback={<p> {"Loading profile..."} </p>}>
+    <Profile id="1" />
+  </View.Suspense>
+</View.ErrorBoundary>
+```
+
+- The fallback shows until every value read below the suspense has arrived, and `View.Suspense.pending()` is `true` meanwhile. The suspense waits for what is *read* below it, wherever the value was created, so there is nothing like `Resource.hold` to remember.
+- A fetch that rejects is a failure: reads throw it, and it goes to the nearest error boundary. `NotReady` never does.
+
+Creating the value in a component body is fine. Reading it there is not; see [Where to read it](#where-to-read-it).
+
+## Derive with plain code
+
+A `Computed` over an async value is "not ready" while the value is, and recomputes when it arrives, so derived data needs no special functions. A fetch that reads another async value waits for it:
+
+```rescript
+let user = Async.make(() => loadUser(id))
+let todos = Async.make(() => loadTodos(~owner=Signal.get(user).id, ~page=1))
+let summary = Computed.make(() =>
+  `${Signal.get(user).name} has ${Int.toString(Array.length(Signal.get(todos)))} todos`
+)
+```
+
+`todos` reads `user` before its request, so it waits for the user and fetches again when the user's id changes; `summary` combines both. This is what `Resource.map2` and `Resource.chain` do for resources. Fetches that read nothing from each other start at once.
+
+## Show that it is refreshing
+
+While a later fetch is in flight, reads return the previous value. `Async.isPending(() => Signal.get(user))` tells whether anything it read is still loading, so a view can dim itself:
+
+```rescript
+<section class={Async.isPending(() => Signal.get(posts)) ? "dimmed" : ""}>
+  ...
+</section>
+```
+
+## Refetch and set the value
+
+There is no `refetch`: read a signal in the fetch and change it to fetch again. `Async.mutate` sets the value by hand, for an optimistic update, and drops the fetch in flight:
+
+```rescript
+let reload = Signal.make(0)
+let todos = Async.make(() => {
+  let _ = Signal.get(reload)
+  Api.getTodos()
+})
+
+let refresh = () => Signal.update(reload, n => n + 1)
+let add = todo => Async.mutate(todos, [...Signal.peek(todos), todo])
+```
+
+## Where to read it
+
+Read an async value where Xote can wait for it: JSX, a `View.tracked` block, a `Computed` or an `Effect`. A component body runs once and untracked, so a `let` there that reads a value not ready yet is an error that says so. In an event handler, `Signal.peek` throws `Async.NotReady` before the first value, so check with `Async.isPending` or catch it.
+
+An async value with nothing reading it is lazy: it fetches again when it is next read, not as soon as a dependency changes.
+
+## Server rendering
+
+During a server render no fetch starts and the value is never ready: the server renders what does not depend on it, and the client fetches once it hydrates. To ship data in the HTML, load it on the server into a signal and hand it over with [`SSRState`](/docs/advanced/ssr).
+
+## Resource or Async?
+
+Both load data, and `Resource` is built on the same engine as `Async`. They differ in what a read gives you:
+
+| | `Resource` | `Async` (experimental) |
+| --- | --- | --- |
+| Reading it gives | a state: `Pending`, `Ready`, `Refreshing` or `Failed` | the value itself |
+| Loading | a state you match on | waited on where it is read, and by `Suspense` |
+| Failure | a `Failed` state; throw it to reach a boundary | thrown to the nearest error boundary |
+| Combining | `map`, `map2`, `map3`, `all` | plain code |
+| Data that needs other data | `Resource.chain` | read the other value in the fetch |
+| `Suspense` waits for | resources created below it, or held with `hold` | values read below it |
+| Fetch again | `Resource.refetch` | change a signal the fetch reads |
+| Set by hand | `Resource.mutate` | `Async.mutate` |
+
+**Use `Resource`** when the view shows loading and errors inline (a spinner in a card, a retry button next to a message), when you want `refetch`, or when you read the data in event handlers. It is stable, and it is the default.
+
+**Use `Async`** when values are derived through several steps or requests depend on each other, and a `Suspense` fallback plus an error boundary are the loading and error UI you want. It saves the matching and the combinators, at the cost of reads that can throw.
+
+Pick one per piece of data. A resource read inside an `Async` fetch gives you its state, not its value.

@@ -143,6 +143,14 @@ export const sections = [
         agent: { module: 'Xote.Resource', boundary: 'src/Resource.resi', entry: 'xote/resource' },
       },
       {
+        title: 'Async values',
+        path: '/docs/learn/async-values',
+        isNew: true,
+        file: 'AsyncDoc',
+        lead: 'Experimental: async values you read like any signal, with Suspense and error boundaries handling loading and failures.',
+        agent: { module: 'Xote.Async', boundary: 'src/Async.resi', entry: 'xote · xote/async' },
+      },
+      {
         title: 'Routing',
         path: '/docs/learn/routing',
         file: 'RouterDoc',
