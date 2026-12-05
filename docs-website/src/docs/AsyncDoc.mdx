@@ -1,4 +1,4 @@
-> **Experimental:** `Async` is new, and its API may change in a minor release. [`Resource`](/docs/learn/resources) remains the stable way to load data. [Resource or Async?](#resource-or-async) below compares the two.
+> **Experimental:** `Async` is new, and its API may change in a minor release. It is where data loading in Xote is heading; [`Resource`](/docs/learn/resources) remains the stable way today. [Resource or Async?](#resource-or-async) below compares the two.
 
 `Resource` keeps loading in a state you match on. `Async.make` takes the other road: an async value is a plain `Signal.t` of the value itself, so it is read like any signal, and Xote waits for it where it is read.
 
@@ -41,6 +41,7 @@ module Profile = {
 
 - The fallback shows until every value read below the suspense has arrived, and `View.Suspense.pending()` is `true` meanwhile. The suspense waits for what is *read* below it, wherever the value was created, so there is nothing like `Resource.hold` to remember.
 - A fetch that rejects is a failure: reads throw it, and it goes to the nearest error boundary. `NotReady` never does.
+- The boundary's `retry` fetches again every value whose failure it caught, then renders its children afresh, so the retry button above works wherever `user` was created.
 
 Creating the value in a component body is fine. Reading it there is not; see [Where to read it](#where-to-read-it).
 
@@ -70,7 +71,7 @@ While a later fetch is in flight, reads return the previous value. `Async.isPend
 
 ## Refetch and set the value
 
-There is no `refetch`: read a signal in the fetch and change it to fetch again. `Async.mutate` sets the value by hand, for an optimistic update, and drops the fetch in flight:
+There is no `refetch`: read a signal in the fetch and change it to fetch again. (After a failure you don't need one: the error boundary's `retry` fetches again.) `Async.mutate` sets the value by hand, for an optimistic update, and drops the fetch in flight:
 
 ```rescript
 let reload = Signal.make(0)
@@ -180,9 +181,9 @@ Both load data, and `Resource` is built on the same engine as `Async`. They diff
 | Fetch again | `Resource.refetch` | change a signal the fetch reads |
 | Set by hand | `Resource.mutate` | `Async.mutate` |
 
-**Use `Resource`** when the view shows loading and errors inline (a spinner in a card, a retry button next to a message), when you want `refetch`, or when you read the data in event handlers. It is stable, and it is the default.
+**Use `Async`** for new code that can live with an experimental API. Loading and errors go where you put a `Suspense` and an error boundary, as close to the data as you like: a spinner inside one card, a retry button next to one message. It saves the matching and the combinators, at the cost of reads that can throw.
 
-**Use `Async`** when values are derived through several steps or requests depend on each other, and a `Suspense` fallback plus an error boundary are the loading and error UI you want. It saves the matching and the combinators, at the cost of reads that can throw.
+**Use `Resource`** when you need a stable API today, when you would rather match on `Pending` and `Failed` in the view itself than place boundaries, or when you read the data in event handlers, where a resource gives a state instead of throwing `Async.NotReady`.
 
 Pick one per piece of data. A resource read inside an `Async` fetch gives you its state, not its value.
 
@@ -192,5 +193,5 @@ Pick one per piece of data. A resource read inside an `Async` fetch gives you it
 - Put a `View.Suspense` and a `View.ErrorBoundary` above what reads async values. Without a suspense, a leaf just stays empty until its value arrives.
 - Use `Async.isPending` to show a search or refresh in progress; the suspense fallback covers only a value that has none yet.
 - In event handlers, check `Async.isPending` before you `Signal.peek` a value that may not have arrived, or catch `Async.NotReady`.
-- When a view shows loading and errors inline, or you want `refetch`, use a [resource](/docs/learn/resources) instead.
+- Put the boundaries close to what they cover: a `View.Suspense` and a `View.ErrorBoundary` around one card show its loading and its failure inside it, with a retry that fetches that card's data again.
 - Every function and its exact signature is in the [Async API](/docs/api/async) reference.

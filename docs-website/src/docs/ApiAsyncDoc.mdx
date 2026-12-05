@@ -1,6 +1,6 @@
 This page lists the supported API for the `Async` module.
 
-> **Experimental:** `Async` is new, and its API may change in a minor release. For most data loading, [`Resource`](/docs/learn/resources) is the stable choice. [Resource or Async?](/docs/learn/async-values#resource-or-async) compares the two.
+> **Experimental:** `Async` is new, and its API may change in a minor release. It is where data loading in Xote is heading; [`Resource`](/docs/learn/resources) is the stable choice today. [Resource or Async?](/docs/learn/async-values#resource-or-async) compares the two.
 
 ## Async
 
@@ -34,7 +34,7 @@ let make: (
 Create an async value. The fetch runs at once, and again when a signal it read before its first `await` changes. Only the latest fetch settles the value; one that lands late is ignored.
 
 - While a later fetch is in flight, a read returns the previous value. [`Async.isPending`](#async-ispending) reports it.
-- A fetch that rejects is a failure: reads throw it, so a reactive leaf hands it to the nearest `View.ErrorBoundary`, until a dependency changes and a fetch succeeds.
+- A fetch that rejects is a failure: reads throw it, so a reactive leaf hands it to the nearest `View.ErrorBoundary`, until a dependency changes and a fetch succeeds. The boundary's retry fetches again a value whose failure it caught.
 - During a server render no fetch starts and the value is never ready. The server renders what does not depend on it, or a `View.Suspense` fallback, and the client fetches once it hydrates.
 
 <a id="async-ispending" />

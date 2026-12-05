@@ -254,6 +254,177 @@ let suite = Zekr.asyncSuite(
         assertEqual(Array.length(caught), 1),
       ])
     }),
+    asyncTest("a failed fetch below a suspense reaches the error boundary above it", async () => {
+      let {container} = Dom.render("")
+      let fetch = deferred()
+      let user: Signal.t<string> = Async.make(() => fetch.promise)
+      let _ = mountTo(
+        <View.ErrorBoundary fallback={(_, _) => <p class="error" />}>
+          <View.Suspense fallback={<p class="fallback" />}>
+            <span class="name"> {View.signalText(() => Signal.get(user))} </span>
+          </View.Suspense>
+        </View.ErrorBoundary>,
+        container,
+      )
+      let whileLoading = has(container, ".fallback")
+      fetch.reject(Offline("down"))
+      await settle()
+      combineResults([
+        assertTrue(whileLoading),
+        assertTrue(has(container, ".error")),
+        assertFalse(has(container, ".fallback")),
+      ])
+    }),
+    asyncTest("a boundary's retry fetches a failed value again and renders it", async () => {
+      let {container} = Dom.render("")
+      let (user, fetches) = controlled()
+      let retry = ref(() => ())
+      let _ = mountTo(
+        <View.ErrorBoundary
+          fallback={(_, reset) => {
+            retry := reset
+            <p class="error" />
+          }}>
+          <View.Suspense fallback={<p class="fallback" />}>
+            <span class="name"> {View.signalText(() => Signal.get(user))} </span>
+          </View.Suspense>
+        </View.ErrorBoundary>,
+        container,
+      )
+      (fetches->Array.getUnsafe(0)).reject(Offline("down"))
+      await settle()
+      let failed = has(container, ".error")
+      retry.contents()
+      await settle()
+      let fetchesAfterRetry = Array.length(fetches)
+      let loading = has(container, ".fallback")
+      resolveNth(fetches, 1, "ada")
+      await settle()
+      combineResults([
+        assertTrue(failed),
+        assertEqual(fetchesAfterRetry, 2),
+        assertTrue(loading),
+        assertFalse(has(container, ".error")),
+        assertEqual(text(container, ".name"), Some("ada")),
+      ])
+    }),
+    asyncTest("a retry fetches again after a JavaScript error, read through a computed", async () => {
+      let {container} = Dom.render("")
+      let (user, fetches) = controlled()
+      let greeting = Computed.make(() => "Hi " ++ Signal.get(user))
+      let retry = ref(() => ())
+      let _ = mountTo(
+        <View.ErrorBoundary
+          fallback={(_, reset) => {
+            retry := reset
+            <p class="error" />
+          }}>
+          <span class="name"> {View.signalText(() => Signal.get(greeting))} </span>
+        </View.ErrorBoundary>,
+        container,
+      )
+      (fetches->Array.getUnsafe(0)).reject(%raw(`new TypeError("Failed to fetch")`))
+      await settle()
+      let failed = has(container, ".error")
+      retry.contents()
+      resolveNth(fetches, 1, "ada")
+      await settle()
+      combineResults([
+        assertTrue(failed),
+        assertEqual(Array.length(fetches), 2),
+        assertEqual(text(container, ".name"), Some("Hi ada")),
+      ])
+    }),
+    asyncTest("a retry leaves alone a failed value whose failure the boundary did not catch", async () => {
+      let {container} = Dom.render("")
+      let (user, fetches) = controlled()
+      let (other, otherFetches) = controlled()
+      let retry = ref(() => ())
+      let _ = mountTo(
+        <div>
+          <View.ErrorBoundary fallback={(_, _) => <p class="other-error" />}>
+            <span> {View.signalText(() => Signal.get(other))} </span>
+          </View.ErrorBoundary>
+          <View.ErrorBoundary
+            fallback={(_, reset) => {
+              retry := reset
+              <p class="error" />
+            }}>
+            <span class="name"> {View.signalText(() => Signal.get(user))} </span>
+          </View.ErrorBoundary>
+        </div>,
+        container,
+      )
+      (otherFetches->Array.getUnsafe(0)).reject(Offline("other"))
+      (fetches->Array.getUnsafe(0)).reject(Offline("down"))
+      await settle()
+      retry.contents()
+      await settle()
+      combineResults([
+        assertEqual(Array.length(fetches), 2),
+        assertEqual(Array.length(otherFetches), 1),
+        assertTrue(has(container, ".other-error")),
+      ])
+    }),
+    asyncTest("a failed fetch reaches the boundary when isPending is read in an attribute", async () => {
+      let {container} = Dom.render("")
+      let fetch = deferred()
+      let user: Signal.t<string> = Async.make(() => fetch.promise)
+      let _ = mountTo(
+        <View.ErrorBoundary fallback={(_, _) => <p class="error" />}>
+          <View.Suspense fallback={<p class="fallback" />}>
+            <div class={() => Async.isPending(() => Signal.get(user)) ? "dimmed" : ""}>
+              <span class="name"> {View.signalText(() => Signal.get(user))} </span>
+            </div>
+          </View.Suspense>
+        </View.ErrorBoundary>,
+        container,
+      )
+      let whileLoading = has(container, ".fallback")
+      fetch.reject(%raw(`new TypeError("Failed to fetch")`))
+      await settle()
+      combineResults([
+        assertTrue(whileLoading),
+        assertTrue(has(container, ".error")),
+        assertFalse(has(container, ".fallback")),
+      ])
+    }),
+    asyncTest("a failure thrown outside any boundary does not stop a boundary from catching it", async () => {
+      let {container} = Dom.render("")
+      let fetch = deferred()
+      let user: Signal.t<string> = Async.make(() => fetch.promise)
+      let _ = mountTo(
+        <div>
+          <View.ErrorBoundary fallback={(_, _) => <p class="error" />}>
+            <View.Suspense fallback={<p class="fallback" />}>
+              <span class="name"> {View.signalText(() => Signal.get(user))} </span>
+            </View.Suspense>
+          </View.ErrorBoundary>
+          <span class="status">
+            {View.signalText(() => Async.isPending(() => Signal.get(user)) ? "fetching" : "ready")}
+          </span>
+        </div>,
+        container,
+      )
+      let whileLoading = has(container, ".fallback")
+      /* The status leaf has no boundary, so the failure also escapes, as an
+         unhandled rejection of the settling fetch. */
+      let escaped = await Resource_test.catchingRejections(async () => {
+        fetch.reject(Offline("down"))
+        await settle()
+      })
+      let caught = has(container, ".error")
+      let stillWaiting = has(container, ".fallback")
+      /* Recover, so nothing failing is left queued for the tests after this
+         one, whatever the scheduler did with the failure. */
+      Async.mutate(user, "ada")
+      combineResults([
+        assertTrue(whileLoading),
+        assertTrue(caught),
+        assertFalse(stillWaiting),
+        assertEqual(Array.length(escaped), 1),
+      ])
+    }),
     asyncTest("a component body that reads a value not ready yet is an error", async () => {
       let {container} = Dom.render("")
       let (user, _) = controlled()
