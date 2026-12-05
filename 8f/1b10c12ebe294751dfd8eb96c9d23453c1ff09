@@ -1,0 +1,43 @@
+docs-website/scripts/generate-home-samples.mjs
+  s_58d8e07a7d8bd9::t_7d25e41d9f440c 25,30-45,69-72
+docs-website/src/HomePage.res
+  s_58d8e07a7d8bd9::t_4f648bbd8a4592 145-176,178-184,186-208,213-221,223-228,230-242,245-246,248-263,265,268,270,278,285,288,290,296-311,315-325,328-338,340-358,361,363-388,391-408,411-428,434,446,461,478-495,511,563-564,566,676-740,746,815
+docs-website/src/SyntaxHighlight.res
+  s_744377319da8fc::t_1fc77680b60633 54,99-100,102,105-108,120-145,150
+docs-website/src/demos/Money.res
+  s_744377319da8fc::t_d25fc17ca4b676 1-4
+docs-website/src/demos/Players.res
+  s_744377319da8fc::t_7b2bb896d76e97 1-8
+docs-website/src/demos/Time.res
+  s_744377319da8fc::t_64a87a2366fc2a 1-7
+docs-website/src/demos/Weather.res
+  s_58d8e07a7d8bd9::t_e4a0bf6c896fc6 10-13,16-19,21-22
+docs-website/src/site.css
+  s_58d8e07a7d8bd9::t_d2227aa073169e 54-60,724-731,770-771,789-795,798-801,803-971,973-980,982-1068,1072,1091,1099,1131-1132,1220-1244,1279-1281
+docs-website/src/demos/AsyncSearchDemo.res
+  s_58d8e07a7d8bd9::t_73918201e6d654 4-19,40-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8f1b10c12ebe294751dfd8eb96c9d23453c1ff09",
+  "prompts": {},
+  "sessions": {
+    "s_58d8e07a7d8bd9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21526e70-fc86-46ef-8f70-9d49db60a4da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    },
+    "s_744377319da8fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ba8c5762-d5c8-4a1a-b6c2-d87a6c747607",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
