@@ -125,7 +125,7 @@ ${headings}
 ${agentHeadings}
         ],
         agentOnly: ${page.agentOnly ? 'true' : 'false'},
-        isNew: ${page.isNew ? 'true' : 'false'},
+        newIn: ${option(page.newIn && str(page.newIn))},
         customToc: ${page.customToc ? 'true' : 'false'},
         agent: ${option(agent)},
       },`
@@ -172,7 +172,8 @@ type page = {
   agentDocument: option<Mdx.document>,
   agentHeadings: array<heading>,
   agentOnly: bool,
-  isNew: bool,
+  // The release that brought the page's feature, when it is recent.
+  newIn: option<string>,
   customToc: bool,
   agent: option<agentFacts>,
 }

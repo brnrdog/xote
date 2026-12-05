@@ -38,9 +38,10 @@ module Sidebar = {
                 Router.link(
                   ~to=item.path,
                   ~attrs=[View.attr("class", className)],
-                  ~children=item.isNew
-                    ? [View.text(item.title), <span class="sidebar-new"> {View.text("New")} </span>]
-                    : [View.text(item.title)],
+                  ~children=switch item.newIn {
+                  | Some(_) => [View.text(item.title), <span class="sidebar-new"> {View.text("New")} </span>]
+                  | None => [View.text(item.title)]
+                  },
                   (),
                 )
               }),
@@ -446,7 +447,10 @@ let make = (props: props) => {
           <h1 class="docs-page-title">
             <span class="agent-only agent-hash" ariaHidden=true> {View.text("# ")} </span>
             {View.text(page.pageTitle)}
-            {page.isNew ? <NewBadge /> : View.fragment([])}
+            {switch page.newIn {
+            | Some(version) => <NewBadge version />
+            | None => View.fragment([])
+            }}
           </h1>
           {page.lead == ""
             ? View.fragment([])

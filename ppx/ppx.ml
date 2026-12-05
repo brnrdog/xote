@@ -177,6 +177,18 @@ let is_reactive_call (env : env) (e : expression) : bool =
     List.mem (m ^ "." ^ f) env.qfuncs
   | _ -> false
 
+(* `Async.isPending(fn)` runs `fn` at once and tracks what it reads, so the call
+   itself is a read, although those reads sit inside a lambda. Without this,
+   `class={Async.isPending(() => Signal.get(user)) ? "dimmed" : ""}` compiles
+   to a one-shot value that never leaves its first answer. *)
+let is_tracking_call (e : expression) : bool =
+  match e.pexp_desc with
+  | Pexp_apply ({ pexp_desc = Pexp_ident { txt = Longident.Ldot (m, "isPending"); _ }; _ }, _) ->
+    (match m with
+     | Longident.Lident "Async" | Longident.Ldot (_, "Async") -> true
+     | _ -> false)
+  | _ -> false
+
 (* An *eager* read: a `Signal.get` (or reactive-helper call) that runs when this
    expression is evaluated, not one deferred inside a nested lambda. Reads inside
    `() => …`, `Computed.make(() => …)`, `Prop.reactive(Computed.make(() => …))`,
@@ -187,7 +199,7 @@ let rec reads_signal_eager (env : env) (e : expression) : bool =
   | Pexp_fun _ -> false
   | Pexp_construct ({ txt = Longident.Lident "Function$"; _ }, Some _) -> false
   | _ ->
-    is_reactive_call env e || is_read_fn env e
+    is_tracking_call e || is_reactive_call env e || is_read_fn env e
     || List.exists (reads_signal_eager env) (sub_exprs e)
 
 (* Does `e` denote a function whose body eagerly reads a signal? Strip the

@@ -17,8 +17,9 @@
  *   lead       one sentence under the title, also the meta description
  *   aliases    older URLs that redirect here
  *   agentOnly  listed in the sidebar only in the agent layer
- *   isNew      the page covers a feature new in the upcoming release; badged
- *              in the sidebar and on the page title (see NewBadge.res)
+ *   newIn      the release that brought the page's feature, as '7.3'; the
+ *              page is badged "New" in the sidebar and "New in 7.3" on its
+ *              title (see NewBadge.res). Drop it once the release is old news.
  *   agent      facts shown in the agent layer: module, boundary (.resi),
  *              entry (import path) and api (an API reference MDX file
  *              appended to the page in the agent layer)
@@ -26,6 +27,7 @@
 
 const signalFacts = { module: 'Xote.Signal', boundary: 'src/Signal.resi', entry: 'xote · xote/signal' }
 const computedFacts = { module: 'Xote.Computed', boundary: 'src/Computed.resi', entry: 'xote · xote/computed' }
+const asyncFacts = { module: 'Xote.Async', boundary: 'src/Async.resi', entry: 'xote · xote/async' }
 const effectFacts = { module: 'Xote.Effect', boundary: 'src/Effect.resi', entry: 'xote · xote/effect' }
 const viewFacts = { module: 'Xote.View', boundary: 'src/View.resi', entry: 'xote · xote/view' }
 
@@ -119,7 +121,7 @@ export const sections = [
       {
         title: 'Refs and lifecycle',
         path: '/docs/learn/lifecycle',
-        isNew: true,
+        newIn: '7.2',
         file: 'LifecycleDoc',
         lead: 'Reach the real DOM, run code on mount and cleanup, render elsewhere, and recover from errors.',
         agent: { ...viewFacts, api: 'ApiViewDoc' },
@@ -127,20 +129,28 @@ export const sections = [
       {
         title: 'Context',
         path: '/docs/learn/context',
-        isNew: true,
+        newIn: '7.2',
         file: 'ContextDoc',
         lead: 'Make a value available to everything a component renders, scoped to that component.',
         aliases: ['/docs/core-concepts/context'],
         agent: { module: 'Xote.Context', boundary: 'src/Context.resi', entry: 'xote · xote/context' },
       },
       {
-        title: 'Async data',
-        path: '/docs/learn/async-data',
-        isNew: true,
+        title: 'Resources',
+        path: '/docs/learn/resources',
+        newIn: '7.2',
         file: 'ResourcesDoc',
-        lead: 'Turn asynchronous work into signals, and show a fallback while it loads.',
-        aliases: ['/docs/core-concepts/resources'],
+        lead: 'Load data into a signal of its loading state, and show a fallback while it loads.',
+        aliases: ['/docs/core-concepts/resources', '/docs/learn/async-data'],
         agent: { module: 'Xote.Resource', boundary: 'src/Resource.resi', entry: 'xote/resource' },
+      },
+      {
+        title: 'Async values',
+        path: '/docs/learn/async-values',
+        newIn: '7.3',
+        file: 'AsyncDoc',
+        lead: 'Experimental: async values you read like any signal, with Suspense and error boundaries handling loading and failures.',
+        agent: { ...asyncFacts, api: 'ApiAsyncDoc' },
       },
       {
         title: 'Routing',
@@ -164,7 +174,7 @@ export const sections = [
       {
         title: 'Fetching data',
         path: '/docs/guides/fetching-data',
-        isNew: true,
+        newIn: '7.2',
         file: 'GuideFetchingDataDoc',
         lead: 'Load data, show loading and error states, refetch when inputs change, and search as people type.',
       },
@@ -258,6 +268,14 @@ export const sections = [
         file: 'ApiViewDoc',
         lead: 'Reference for UI nodes, JSX primitives, lists, attributes, and mounting.',
         agent: viewFacts,
+      },
+      {
+        title: 'Async API',
+        path: '/docs/api/async',
+        newIn: '7.3',
+        file: 'ApiAsyncDoc',
+        lead: 'Reference for async values: signals whose value comes from a promise. Experimental.',
+        agent: asyncFacts,
       },
       {
         title: 'Glossary',
