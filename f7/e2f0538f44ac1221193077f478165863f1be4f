@@ -1,0 +1,19 @@
+src/DevtoolsPanel.res
+  s_4e61bfee682d5e::t_3df90185d5342f 18-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7e2f0538f44ac1221193077f478165863f1be4f",
+  "prompts": {},
+  "sessions": {
+    "s_4e61bfee682d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_4e61bfee682d5e",
+        "model": "unknown"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
