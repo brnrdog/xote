@@ -15,7 +15,7 @@ let user = Resource.make(async () => {
 })
 ```
 
-The function runs in an effect. The signals it reads **before its first `await`** are its dependencies: change `userId` and the resource fetches again. Reads after an `await` aren't tracked.
+The function runs at once. The signals it reads **before its first `await`** are its dependencies: change `userId` and the resource fetches again. Reads after an `await` aren't tracked.
 
 ## Read its state
 
@@ -68,7 +68,7 @@ When a fetch needs another resource's value, use `Resource.chain`:
 let posts = user->Resource.chain(user => Api.getPosts(user.id))
 ```
 
-The posts are fetched once the user has loaded, and again each time the user loads anew, but not while the user is only refreshing. Until then, the chain is `Pending` (or `Failed` if the user failed), and while the user refreshes it shows `Refreshing` with the posts it has.
+The posts are fetched once the user has loaded, and again each time the user's value changes, but not while the user is only refreshing. Until then, the chain is `Pending` (or `Failed` if the user failed), and while the user refreshes it shows `Refreshing` with the posts it has.
 
 `Resource.refetch` on a combined resource fetches every resource it combines; on a chain it runs the chain's own fetch again. `Resource.mutate` sets a chain's value, but does nothing on a combined resource: set the resources it combines instead.
 
@@ -139,6 +139,10 @@ module Toolbar = {
 ```
 
 Only the nearest suspense counts: a resource below a nested `Suspense` counts toward that one. Call `pending()` in a component body; called anywhere else it can't tell which suspense it's under, and logs a warning in development. Outside any suspense it is always `false`.
+
+## Async values
+
+`Async` (experimental) is the read-based alternative to `Resource`: an async value is a signal of the value itself, and Xote waits for it where it is read. It has its own page, [Async values](/docs/learn/async-values), which also covers [when to use it instead of a resource](/docs/learn/async-values#resource-or-async).
 
 ## Server rendering
 

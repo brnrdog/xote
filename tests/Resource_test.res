@@ -199,6 +199,43 @@ let suite = Zekr.asyncSuite(
         assertEqual(describe(Signal.peek(resource)), "ready:three"),
       ])
     }),
+    asyncTest("a dependency change fetches again at once, with nothing reading the resource", async () => {
+      let id = Signal.make("1")
+      let inputs = []
+      let _resource = Resource.make(() => {
+        inputs->Array.push(Signal.get(id))->ignore
+        Promise.resolve("user")
+      })
+      await settle()
+      Signal.set(id, "2")
+      assertEqual(inputs, ["1", "2"])
+    }),
+    asyncTest("released with its component, a resource drops its fetch and fetches no more", async () => {
+      let id = Signal.make("1")
+      let fetches = ref(0)
+      let pending = deferred()
+      let owner = RuntimeOwner.createOwner()
+      let resource = RuntimeOwner.runWithOwner(owner, () =>
+        Resource.make(() => {
+          let _ = Signal.get(id)
+          fetches := fetches.contents + 1
+          pending.promise
+        })
+      )
+      RuntimeOwner.disposeOwner(owner)
+      pending.resolve("late")
+      await settle()
+      let afterSettle = describe(Signal.peek(resource))
+      Signal.set(id, "2")
+      Resource.refetch(resource)
+      let _ = Signal.peek(resource)
+      await settle()
+      combineResults([
+        assertEqual(afterSettle, "pending"),
+        assertEqual(describe(Signal.peek(resource)), "pending"),
+        assertEqual(fetches.contents, 1),
+      ])
+    }),
     asyncTest("a failed fetch settles as Failed, and refetch tries again", async () => {
       let attempts = ref(0)
       let resource = Resource.make(() => {

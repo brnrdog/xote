@@ -83,6 +83,17 @@ has('directly-bound JSX stays reactive', golden,
   'The case that always worked. If this breaks, the fix regressed the base case ' +
   'rather than extending it.');
 
+has('Async.isPending in an attribute is a tracked read', golden,
+  'class: () => {\n    if (Async$Xote.isPending(() => Signal$Xote.get(pendingUser)))',
+  '`Async.isPending(fn)` runs `fn` at once and tracks it, so the call is a read ' +
+  'even though `Signal.get` sits inside its lambda. Without the thunk the class ' +
+  'keeps its first answer for ever.');
+
+lacks('a handler that reads inside its lambda is not thunked', golden,
+  'onClick: () =>',
+  'An event handler reads signals inside a lambda too, but nothing runs it ' +
+  'eagerly; only Async.isPending makes a lambda\'s reads count.');
+
 console.log('\nnegative controls: what must NOT be rewritten');
 
 has('a static attribute stays a plain string', golden,

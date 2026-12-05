@@ -1,4 +1,4 @@
-These recipes cover the data loading most screens need: a first load, loading and error states, refetching when something changes, search as you type, and saving changes. They all build on [resources](/docs/learn/async-data), so read that page first if `Resource.make` is new to you.
+These recipes cover the data loading most screens need: a first load, loading and error states, refetching when something changes, search as you type, and saving changes. They all build on [resources](/docs/learn/async-data), so read that page first if `Resource.make` is new to you. For the experimental, read-based alternative, see [Async values](/docs/learn/async-values).
 
 ## Try it
 
@@ -215,7 +215,7 @@ Both requests start at once. Each keeps its own `refetch` and `mutate`, which a 
 
 ## Load data that needs other data
 
-When one request needs the result of another, chain them with `Resource.chain`. The second fetch waits for the first and runs again whenever the first loads anew:
+When one request needs the result of another, chain them with `Resource.chain`. The second fetch waits for the first and runs again whenever the first's value changes:
 
 ```rescript
 let user = Resource.make(() => loadUser(id))

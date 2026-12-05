@@ -1,9 +1,13 @@
 /* Asynchronous values as signals.
 
-   A resource is a `Signal.t<state<'a>>` that a fetch keeps up to date: the fetch
-   runs in an effect, so the signals it reads before its first `await` are its
-   dependencies and a change to any of them fetches again. Only the latest fetch
-   may settle the state; an earlier one that settles late is ignored.
+   A resource is a `Signal.t<state<'a>>` view of an async value
+   (rescript-signals' `Async`): the async value runs the fetch, so the signals
+   it reads before its first `await` are its dependencies and a change to any
+   of them fetches again, and only the latest fetch settles it. The view reads
+   its value as `Ready`, or `Refreshing` while a later fetch is in flight, its
+   `NotReady` as `Pending` and its failure as `Failed`. An effect per resource
+   keeps the async value attached, so it fetches again as soon as a dependency
+   changes whether or not anything reads it, and drives the suspense.
 
    A resource created under a `View.Suspense` holds that suspense until its
    first fetch settles, through `RuntimeLifecycle.suspend`. Later fetches never
@@ -38,10 +42,13 @@ let isLoading = (state: state<'a>): bool =>
 /* What `refetch` and `mutate` reach a resource's fetch through, keyed by its
    signal. */
 type controller = {
+  /* The async value the resource is a view of (rescript-signals' `Async`):
+     it runs the fetch, keeps only the latest one, and holds the value or the
+     failure. */
+  async: Obj.t,
+  /* Read by the fetch, so bumping it fetches again with the same
+     dependencies. */
   trigger: Signal.t<int>,
-  /* Bumped by every fetch, by `mutate` and on disposal: a settling fetch that
-     no longer holds the current version is ignored. */
-  mutable version: int,
   /* Ends the wait of the suspense the resource was created under. */
   resume: unit => unit,
   /* This resource's share of that suspense's fetches in flight. */
@@ -59,77 +66,76 @@ type link =
 
 let links: WeakMap.t<Obj.t, link> = WeakMap.make()
 
-/* The machinery behind `make` and `chain`. `run` is called in the fetch
-   effect, so the signals it reads before returning are dependencies; it
-   returns the fetch to start, or `None` when there is nothing to fetch yet —
-   then nothing changes: no new version, no loading state, and a fetch already
-   in flight goes on. A resource that `suspends` makes the nearest suspense
-   wait for its first settle and counts its fetches toward it; one that does
-   not leaves both to whoever wraps it. */
-let makeWith = (~suspends: bool, run: unit => option<promise<'a>>): t<'a> => {
-  let state: t<'a> = Signal.make(Pending)
+/* The state of an async value: its value, `Refreshing` while a later fetch is
+   in flight; `Pending` while it has none yet; `Failed` with what its fetch
+   threw. Tracked like any read. */
+let stateOf = (value: Signal.t<'a>): state<'a> =>
+  switch Signal.get(value) {
+  | current =>
+    Signals.Async.isPending(() => Signal.get(value)) ? Refreshing(current) : Ready(current)
+  | exception Signals.Async.NotReady => Pending
+  | exception exn => Failed(exn)
+  }
+
+/* The machinery behind `make` and `chain`: an async value running `fetch`
+   (whose reads before its first `await` are its dependencies, like any async
+   value's), seen through `stateOf`. `fetch` is handed how many times
+   `refetch` has asked for a new fetch. A resource that `suspends` makes the
+   nearest suspense wait for its first value or failure and counts its fetches
+   toward it; one that does not leaves both to whoever wraps it. */
+let makeAsync = (~suspends: bool, fetch: int => promise<'a>): t<'a> =>
   /* On the server nothing awaits the fetch, so none is started. */
-  if !RuntimeLifecycle.serverRendering() {
+  if RuntimeLifecycle.serverRendering() {
+    Signal.make(Pending)
+  } else {
+    let trigger = Signal.make(0)
+    let value: Signal.t<'a> = Obj.magic(
+      Signals.Async.make(() => fetch(Signal.get(trigger))),
+    )
+    /* While the resource is alive it shows the async value's state. Once the
+       component that created it is released it keeps the state it had: a
+       fetch in flight is dropped when it lands, and since nothing reads the
+       async value any more it fetches nothing again. */
+    let alive = Signal.make(true)
+    let final = ref(Pending)
+    let state = Computed.make(() => Signal.get(alive) ? stateOf(value) : final.contents)
     let controller = {
-      trigger: Signal.make(0),
-      version: 0,
+      async: Obj.magic(value),
+      trigger,
       resume: suspends ? RuntimeLifecycle.suspend() : () => (),
       flight: suspends ? RuntimeLifecycle.flight() : RuntimeLifecycle.noFlight,
     }
     controllers->WeakMap.set(Obj.magic(state), controller)->ignore
-    /* Released with the component that created it: whatever is in flight is
-       dropped, and a suspense still waiting for it stops waiting. */
+    /* Released with the component that created it: a suspense still waiting
+       for it stops waiting. */
     RuntimeOwner.track(RuntimeOwner.addDisposer, () => {
-      controller.version = controller.version + 1
+      final := Signal.peek(state)
+      Signal.set(alive, false)
       controller.resume()
       controller.flight.finish()
     })
-
+    /* Keeps the async value attached, so a dependency change fetches again at
+       once whether or not anything else reads the resource, and follows its
+       state for the suspense: the wait ends when it first leaves `Pending`,
+       and the fetches in flight are counted while it is loading. Released
+       with the component, like the resource. */
     Effect.run(() => {
-      let _ = Signal.get(controller.trigger)
-      /* Starts a fetch: a new version, and the loading state. Returns how the
-         fetch settles. */
-      let begin = () => {
-        controller.version = controller.version + 1
-        let version = controller.version
-        /* A fetch that replaces one still in flight keeps the count where it
-           is: only the latest fetch settling ends it. */
-        controller.flight.start()
-        Signal.set(
-          state,
-          switch Signal.peek(state) {
-          | Ready(value) | Refreshing(value) => Refreshing(value)
-          | Pending | Failed(_) => Pending
-          },
-        )
-        next =>
-          if version == controller.version {
-            Signal.set(state, next)
-            controller.resume()
-            controller.flight.finish()
-          }
+      let state = Signal.get(state)
+      switch state {
+      | Pending => ()
+      | Ready(_) | Refreshing(_) | Failed(_) => controller.resume()
       }
-      switch run() {
-      | Some(promise) =>
-        let settle = begin()
-        /* The outcome is read first and settled after: a failure in what
-           settling sets off — a view that renders the value — is not the
-           fetch failing, and must not turn into `Failed`. */
-        promise
-        ->Promise.thenResolve(value => Ready(value))
-        ->Promise.catch(exn => Promise.resolve(Failed(exn)))
-        ->Promise.thenResolve(settle)
-        ->ignore
-      | None => ()
-      | exception exn => begin()(Failed(exn))
+      if isLoading(state) {
+        controller.flight.start()
+      } else {
+        controller.flight.finish()
       }
       None
     })
+    state
   }
-  state
-}
 
-let make = (fetch: unit => promise<'a>): t<'a> => makeWith(~suspends=true, () => Some(fetch()))
+let make = (fetch: unit => promise<'a>): t<'a> => makeAsync(~suspends=true, _ => fetch())
 
 /* Make the suspense of the calling component wait for a resource created
    elsewhere. The wait follows the creator's rule: it lasts until the resource
@@ -272,22 +278,19 @@ let all = (resources: array<t<'a>>): t<array<'a>> =>
    suspense it is created under wait — here until it first has a value or
    fails, which takes the source too. */
 let chain = (source: t<'a>, fetch: 'a => promise<'b>): t<'b> => {
-  let started = ref(false)
-  let own = makeWith(~suspends=false, () =>
+  /* The source's value, which changes only when the value does: a source
+     that starts or stops refreshing changes nothing here, so it fetches
+     nothing. While the source has no value, reading this throws what it has
+     instead — `NotReady` or its failure — and the chain's own async value
+     holds that rather than fetching. */
+  let sourceValue = Computed.make(() =>
     switch Signal.get(source) {
-    | Ready(value) => {
-        started := true
-        Some(fetch(value))
-      }
-    /* Created while the source refreshes: what it has is the best there is,
-       until it settles. */
-    | Refreshing(value) if !started.contents => {
-        started := true
-        Some(fetch(value))
-      }
-    | Refreshing(_) | Pending | Failed(_) => None
+    | Ready(value) | Refreshing(value) => value
+    | Pending => throw(Signals.Async.NotReady)
+    | Failed(exn) => throw(exn)
     }
-  )
+  , ~equals=(a, b) => a === b)
+  let own = makeAsync(~suspends=false, _ => fetch(Signal.get(sourceValue)))
   let resource = Computed.make(() =>
     switch (Signal.get(source), Signal.get(own)) {
     | (Pending, _) => Pending
@@ -326,12 +329,9 @@ let refetch = (resource: t<'a>): unit => {
 
 let rec mutate = (resource: t<'a>, value: 'a): unit =>
   switch controllers->WeakMap.get(Obj.magic(resource)) {
-  | Some(controller) => {
-      controller.version = controller.version + 1
-      controller.resume()
-      controller.flight.finish()
-      Signal.set(resource, Ready(value))
-    }
+  /* The async value drops the fetch in flight and settles with `value`; the
+     resource's own effect then ends the suspense's wait and its count. */
+  | Some(controller) => Signals.Async.mutate(Obj.magic(controller.async), value)
   | None =>
     switch links->WeakMap.get(Obj.magic(resource)) {
     | Some(Own(own)) => mutate(Obj.magic(own), value)
