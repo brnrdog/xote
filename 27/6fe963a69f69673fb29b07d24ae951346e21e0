@@ -1,0 +1,35 @@
+docs-website/docs.pages.mjs
+  s_58d8e07a7d8bd9::t_22b843928583bf 20-22,124,132,141,150,177,275
+docs-website/scripts/generate-docs-index.mjs
+  s_58d8e07a7d8bd9::t_abd8cf718909a1 128,175-176
+docs-website/scripts/prerender.mjs
+  s_58d8e07a7d8bd9::t_c63aa07b2f584f 289-292,296
+docs-website/src/DocsIndex.res
+  s_58d8e07a7d8bd9::t_5c14284de96e78 88-89,129,168,206,245,281,312,357,392,428,464,505,542,577,616,654,689,729,768,802,837,870,904,948,983,1019,1054,1088,1111,1135,1195,1220,1269,1320,1367,1391
+docs-website/src/DocsPage.res
+  s_58d8e07a7d8bd9::t_97d4d7dc0050ba 41-44,450-453
+docs-website/src/HomePage.res
+  s_58d8e07a7d8bd9::t_5e3ebf6b651232 474-475,485,493,501,509,541-547
+docs-website/src/NewBadge.res
+  s_58d8e07a7d8bd9::t_149b528ec4d5be 2-4,6,9-11
+docs-website/src/docs/IntroDoc.mdx
+  s_58d8e07a7d8bd9::t_50687902ead299 45
+docs-website/src/site.css
+  s_58d8e07a7d8bd9::t_60d3600c9c2c00 711-721
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "276fe963a69f69673fb29b07d24ae951346e21e0",
+  "prompts": {},
+  "sessions": {
+    "s_58d8e07a7d8bd9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21526e70-fc86-46ef-8f70-9d49db60a4da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
