@@ -1,0 +1,35 @@
+docs-website/src/HomePage.res
+  s_744377319da8fc::t_b9a3627c71c30f 432
+  s_58d8e07a7d8bd9::t_4f648bbd8a4592 149-151,158,161,166,180,215,217-219,223-224,248,267-268,273-274,351-352,358-359,527,529-535
+docs-website/src/site.css
+  s_58d8e07a7d8bd9::t_d2227aa073169e 758-759,760,763,767,771,773,775
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd2387de1f7373e3d6e1b0863ae69198b3da210f",
+  "prompts": {},
+  "humans": {
+    "h_bc861b963b3941": {
+      "author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  },
+  "sessions": {
+    "s_58d8e07a7d8bd9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21526e70-fc86-46ef-8f70-9d49db60a4da",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    },
+    "s_744377319da8fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ba8c5762-d5c8-4a1a-b6c2-d87a6c747607",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
