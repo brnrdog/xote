@@ -15,6 +15,15 @@
    It shows no data the CLI cannot print: it reads `Devtools.snapshot`,
    `Devtools.why`, `Devtools.leaks` and the event stream, like `xote-lens`. */
 
+/* This file is the only place in src/ that uses bare JSX (`<p>...</p>`) rather
+   than calling into `XoteJSX`/`View`/`Html` by name. Because the dependency on
+   `XoteJSX` is then only implicit (inserted by the JSX ppx, not a textual
+   `XoteJSX.` reference), the ReScript build graph never schedules compiling
+   it for a downstream consumer, and `Xote.XoteJSX` fails to resolve at build
+   time. The alias below is a dead import that exists purely to make that
+   dependency explicit again. */
+module ForceXoteJSXDep = XoteJSX
+
 type tab = Graph | Timeline | Scopes | Issues
 
 /* One line of the timeline. `node` is what the line is about, for a link. */
