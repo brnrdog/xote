@@ -7,13 +7,19 @@ type city = {name: string, lat: float, lng: float}
 // one loads keeps its own name.
 type reading = {city: string, temperature: float, windspeed: float, sky: string}
 
+// The city the demo opens on.
+let newYork = {name: "New York", lat: 40.7128, lng: -74.006}
+
+// One or two per continent, in alphabetical order.
 let cities = [
-  {name: "San Francisco", lat: 37.7749, lng: -122.4194},
-  {name: "São Paulo", lat: -23.5505, lng: -46.6333},
-  {name: "London", lat: 51.5074, lng: -0.1278},
   {name: "Amsterdam", lat: 52.3676, lng: 4.9041},
-  {name: "Tokyo", lat: 35.6762, lng: 139.6503},
+  {name: "Cape Town", lat: -33.9249, lng: 18.4241},
+  {name: "London", lat: 51.5074, lng: -0.1278},
+  newYork,
+  {name: "São Paulo", lat: -23.5505, lng: -46.6333},
   {name: "Seoul", lat: 37.5665, lng: 126.978},
+  {name: "Sydney", lat: -33.8688, lng: 151.2093},
+  {name: "Tokyo", lat: 35.6762, lng: 139.6503},
 ]
 
 // The part of Open-Meteo's response the demo reads.
@@ -91,8 +97,6 @@ let summary = (reading: reading) =>
   Float.toFixed(reading.temperature, ~digits=1) ++ " °C · " ++ reading.sky
 let details = (reading: reading) =>
   reading.city ++ " · Wind " ++ Float.toFixed(reading.windspeed, ~digits=0) ++ " km/h"
-
-let sanFrancisco = cities->Array.getUnsafe(0)
 
 module Picker = {
   @xote.component

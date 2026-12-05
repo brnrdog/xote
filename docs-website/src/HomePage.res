@@ -6,8 +6,6 @@ let copyToClipboard = (_text: string) => {
   let _ = %raw(`(() => { try { navigator.clipboard && navigator.clipboard.writeText(_text) } catch (_) {} })()`)
 }
 
-let eventValue = (_evt: Dom.event): string => %raw(`_evt.target.value`)
-let eventKey = (_evt: Dom.event): string => %raw(`_evt.key`)
 
 // "7.2.0-beta.2" -> "Xote 7.2 beta"
 let releaseName = {
@@ -144,56 +142,132 @@ module Hero = {
 
 // ---- Examples: three small programs, each running live next to its code ----
 
-let todosCode = `type todo = {id: string, text: string, done: Signal.t<bool>}
+let stopwatchCode = `module Clock = {
+  @xote.component
+  let make = (~ms: Signal.t<int>, ~renders: ref<int>) => {
+    renders := renders.contents + 1 // counts every run of this body
+    <div>
+      // The dial's sweep follows --ms, in CSS
+      <div class="dial" style={\`--ms: \${Int.toString(Signal.get(ms))}\`}>
+        <strong> {Time.format(Signal.get(ms))} </strong>
+      </div>
+      <p>
+        {\`\${Int.toString(Signal.get(ms) / 10)} updates\`}
+        {\` · rendered \${Int.toString(renders.contents)} time\`}
+      </p>
+    </div>
+  }
+}
 
-let todos = Signal.make([
-  {id: "1", text: "Learn signals", done: Signal.make(true)},
-  {id: "2", text: "Build something small", done: Signal.make(false)},
-])
+@xote.component
+let make = () => {
+  let ms = Signal.make(0)
+  let running = Signal.make(false)
+  let renders = ref(0)
 
-let left = Computed.make(() =>
-  Signal.get(todos)->Array.filter(t => !Signal.get(t.done))->Array.length
+  // Runs again when running changes; its cleanup stops the old timer
+  Effect.run(() =>
+    if Signal.get(running) {
+      let id = setInterval(() => Signal.update(ms, t => t + 10), 10)
+      Some(() => clearInterval(id))
+    } else {
+      None
+    }
+  )
+
+  <div>
+    <Clock ms renders />
+    <button onClick={_ => Signal.update(running, on => !on)}>
+      {Signal.get(running) ? "Pause" : Signal.get(ms) == 0 ? "Start" : "Resume"}
+    </button>
+  </div>
+}`
+
+let billCode = `module Stepper = {
+  @xote.component
+  let make = (~label: string, ~value: Signal.t<int>, ~step: int) => {
+    let change = by => Signal.update(value, n => Math.Int.max(n + by, step))
+    <div>
+      {label}
+      <button onClick={_ => change(-step)}> {"−"} </button>
+      {Int.toString(Signal.get(value))}
+      <button onClick={_ => change(step)}> {"+"} </button>
+    </div>
+  }
+}
+
+let bill = Signal.make(80)
+let tip = Signal.make(15)
+let people = Signal.make(3)
+
+// No dependency lists: a computed tracks what it reads
+let total = Computed.make(() =>
+  Int.toFloat(Signal.get(bill)) *. (1.0 +. Int.toFloat(Signal.get(tip)) /. 100.0)
+)
+let each = Computed.make(() =>
+  Signal.get(total) /. Int.toFloat(Signal.get(people))
 )
 
 @xote.component
 let make = () =>
-  <section>
-    <ul>
-      {View.eachWithKey(todos, t => t.id, t =>
-        <li
-          class={Signal.get(t.done) ? "done" : ""}
-          onClick={_ => Signal.update(t.done, d => !d)}>
-          {View.text(t.text)}
-        </li>
-      )}
-    </ul>
-    {Int.toString(Signal.get(left)) ++ " left"}
-  </section>`
-
-let autosaveCode = `let draft = Signal.make("")
-let status = Signal.make("Idle")
-
-Effect.run(() => {
-  let text = Signal.get(draft)
-  Signal.set(status, "Saving…")
-  let id = setTimeout(() => Signal.set(status, "Saved: " ++ text), 600)
-  Some(() => clearTimeout(id)) // cleanup: runs before the next change
-})
-
-@xote.component
-let make = () =>
   <div>
-    <input
-      value={Signal.get(draft)}
-      onInput={e => Signal.set(draft, targetValue(e))}
-    />
-    {Signal.get(status)}
+    <Stepper label="Bill" value=bill step=5 />
+    <Stepper label="Tip %" value=tip step=5 />
+    <Stepper label="People" value=people step=1 />
+    <p>
+      <strong> {\`\${Money.format(Signal.get(each))} each\`} </strong>
+      {\`of \${Money.format(Signal.get(total))}\`}
+    </p>
   </div>`
 
-let asyncCode = `module Readout = {
+let leaderboardCode = `// Sorted again whenever a score changes
+let ranked = Computed.make(() =>
+  Players.all->Array.toSorted((a, b) =>
+    Int.compare(Signal.get(b.score), Signal.get(a.score))
+  )
+)
+
+let votes = Computed.make(() =>
+  Players.all->Array.reduce(0, (sum, player) => sum + Signal.get(player.score))
+)
+
+// Rendered after the list, so every row has rendered by then
+module Tally = {
+  @xote.component
+  let make = (~renders: ref<int>) =>
+    <p>
+      {\`\${Int.toString(Signal.get(votes))} votes\`}
+      {\` · rows rendered \${Int.toString(renders.contents)} times\`}
+    </p>
+}
+
+@xote.component
+let make = () => {
+  let renders = ref(0)
+  <div>
+    <ol>
+      {View.eachWithKey(ranked, player => player.name, player => {
+        renders := renders.contents + 1 // once per row, not per move
+        // The score bar's length comes from --score, in CSS
+        <li style={\`--score: \${Int.toString(Signal.get(player.score))}\`}>
+          <span class="avatar"> {String.charAt(player.name, 0)} </span>
+          {player.name}
+          <button onClick={_ => Signal.update(player.score, n => n + 1)}>
+            {\`\${Int.toString(Signal.get(player.score))} pts\`}
+          </button>
+        </li>
+      })}
+    </ol>
+    <Tally renders />
+  </div>
+}`
+
+let asyncCode = `module Forecast = {
   @xote.component
   let make = (~weather: Signal.t<Weather.reading>) =>
+    // Dimmed while the next city's weather is on its way
     <div class={Async.isPending(() => Signal.get(weather)) ? "dimmed" : ""}>
+      // Read like any signal: no loading state to match on
       <strong> {Signal.get(weather)->Weather.summary} </strong>
       {Signal.get(weather)->Weather.details}
     </div>
@@ -201,139 +275,163 @@ let asyncCode = `module Readout = {
 
 @xote.component
 let make = () => {
-  let city = Signal.make(Weather.sanFrancisco)
+  let city = Signal.make(Weather.newYork)
 
   // A signal of the weather itself: fetches again when city changes
   let weather = Async.make(() => Weather.get(Signal.get(city)))
 
   <div>
     <Weather.Picker city />
+    // A failed fetch lands here
     <View.ErrorBoundary
       fallback={(_error, _reset) => <p> {"Couldn’t load the weather."} </p>}>
+      // Shown until the first reading arrives
       <View.Suspense fallback={<p> {"Loading…"} </p>}>
-        <Readout weather />
+        <Forecast weather />
       </View.Suspense>
     </View.ErrorBoundary>
   </div>
 }`
 
-module TodosDemo = {
-  type todo = {id: string, text: string, done: Signal.t<bool>}
+module StopwatchDemo = {
+  module Clock = {
+    @xote.component
+    let make = (~ms: Signal.t<int>, ~renders: ref<int>) => {
+      renders := renders.contents + 1
+      <div class="demo-clock">
+        <div class="demo-dial" style={`--ms: ${Int.toString(Signal.get(ms))}`}>
+          <strong class="demo-clock-time"> {Time.format(Signal.get(ms))} </strong>
+        </div>
+        <p class="demo-meta">
+          {`${Int.toString(Signal.get(ms) / 10)} updates`}
+          {` · rendered ${Int.toString(renders.contents)} time`}
+        </p>
+      </div>
+    }
+  }
 
   @xote.component
   let make = () => {
-    let todos = Signal.make([
-      {id: "1", text: "Learn signals", done: Signal.make(true)},
-      {id: "2", text: "Build something small", done: Signal.make(false)},
-      {id: "3", text: "Ship it", done: Signal.make(false)},
-    ])
-    let draft = Signal.make("")
-    let nextId = ref(4)
-    let left = Computed.make(() =>
-      Signal.get(todos)->Array.filter(t => !Signal.get(t.done))->Array.length
+    let ms = Signal.make(0)
+    let running = Signal.make(false)
+    let renders = ref(0)
+
+    Effect.run(() =>
+      if Signal.get(running) {
+        let id = setInterval(() => Signal.update(ms, t => t + 10), 10)
+        Some(() => clearInterval(id))
+      } else {
+        None
+      }
     )
 
-    let add = () => {
-      let text = Signal.peek(draft)->String.trim
-      if text != "" {
-        let id = Int.toString(nextId.contents)
-        nextId := nextId.contents + 1
-        Signal.batch(() => {
-          Signal.update(todos, ts => Array.concat(ts, [{id, text, done: Signal.make(false)}]))
-          Signal.set(draft, "")
-        })
-      }
-    }
-
-    <div class="demo-todos">
-      <div class="demo-row">
-        <input
-          class="demo-input"
-          type_="text"
-          placeholder="Add a task"
-          ariaLabel="New task"
-          value={Signal.get(draft)}
-          onInput={e => Signal.set(draft, eventValue(e))}
-          onKeyDown={e => eventKey(e) == "Enter" ? add() : ()}
-        />
-        <button type_="button" class="btn-pill btn-soft" onClick={_ => add()}>
-          {View.text("Add")}
-        </button>
-      </div>
-      <ul class="demo-list">
-        {View.eachWithKey(todos, t => t.id, t =>
-          <li>
-            <button
-              type_="button"
-              class={Signal.get(t.done) ? "demo-todo done" : "demo-todo"}
-              onClick={_ => Signal.update(t.done, d => !d)}>
-              <span class="demo-todo-box" ariaHidden=true />
-              {View.text(t.text)}
-            </button>
-          </li>
-        )}
-      </ul>
-      <span class="demo-meta">
-        {switch Signal.get(left) {
-        | 1 => "1 left"
-        | n => Int.toString(n) ++ " left"
-        }}
-      </span>
+    <div class="demo-stopwatch">
+      <Clock ms renders />
+      <button
+        type_="button"
+        class="demo-stopwatch-toggle"
+        onClick={_ => Signal.update(running, on => !on)}>
+        {Signal.get(running) ? "Pause" : Signal.get(ms) == 0 ? "Start" : "Resume"}
+      </button>
     </div>
   }
 }
 
-module AutosaveDemo = {
+module BillDemo = {
+  module Stepper = {
+    @xote.component
+    let make = (~label: string, ~value: Signal.t<int>, ~step: int) => {
+      let change = by => Signal.update(value, n => Math.Int.max(n + by, step))
+      <div class="demo-stepper">
+        <span class="demo-meta"> {label} </span>
+        <button
+          type_="button"
+          ariaLabel={`Less ${label}`}
+          onClick={_ => change(-step)}>
+          {"−"}
+        </button>
+        <strong> {Int.toString(Signal.get(value))} </strong>
+        <button
+          type_="button"
+          ariaLabel={`More ${label}`}
+          onClick={_ => change(step)}>
+          {"+"}
+        </button>
+      </div>
+    }
+  }
+
+  let bill = Signal.make(80)
+  let tip = Signal.make(15)
+  let people = Signal.make(3)
+
+  let total = Computed.make(() =>
+    Int.toFloat(Signal.get(bill)) *. (1.0 +. Int.toFloat(Signal.get(tip)) /. 100.0)
+  )
+  let each = Computed.make(() =>
+    Signal.get(total) /. Int.toFloat(Signal.get(people))
+  )
+
+  @xote.component
+  let make = () =>
+    // The stack of paper behind the receipt is decoration, so the sample leaves it out.
+    <div class="demo-receipt-stack">
+    <div class="demo-bill">
+      <Stepper label="Bill" value=bill step=5 />
+      <Stepper label="Tip %" value=tip step=5 />
+      <Stepper label="People" value=people step=1 />
+      <p class="demo-bill-result">
+        <strong> {`${Money.format(Signal.get(each))} each`} </strong>
+        <span class="demo-meta"> {`of ${Money.format(Signal.get(total))}`} </span>
+      </p>
+    </div>
+    </div>
+}
+
+module LeaderboardDemo = {
+  let ranked = Computed.make(() =>
+    Players.all->Array.toSorted((a, b) => Int.compare(Signal.get(b.score), Signal.get(a.score)))
+  )
+
+  let votes = Computed.make(() =>
+    Players.all->Array.reduce(0, (sum, player) => sum + Signal.get(player.score))
+  )
+
+  module Tally = {
+    @xote.component
+    let make = (~renders: ref<int>) =>
+      <p class="demo-meta">
+        {`${Int.toString(Signal.get(votes))} votes`}
+        {` · rows rendered ${Int.toString(renders.contents)} times`}
+      </p>
+  }
+
   @xote.component
   let make = () => {
-    let draft = Signal.make("")
-    let status = Signal.make("Idle")
-    let saving = Signal.make(false)
-    let saves: Signal.t<array<string>> = Signal.make([])
-
-    Effect.run(() => {
-      let text = Signal.get(draft)->String.trim
-      if text == "" {
-        Signal.set(status, "Idle")
-        Signal.set(saving, false)
-        None
-      } else {
-        Signal.set(status, "Saving…")
-        Signal.set(saving, true)
-        let id = setTimeout(() => {
-          Signal.batch(() => {
-            Signal.set(status, "Saved")
-            Signal.set(saving, false)
-            Signal.update(saves, list => Array.concat([text], list)->Array.slice(~start=0, ~end=3))
-          })
-        }, 600)
-        Some(() => clearTimeout(id))
-      }
-    })
-
-    <div class="demo-autosave">
-      <label class="demo-label" for_="demo-autosave-input"> {View.text("Draft")} </label>
-      <input
-        id="demo-autosave-input"
-        class="demo-input"
-        type_="text"
-        placeholder="Write a short note…"
-        value={Signal.get(draft)}
-        onInput={e => Signal.set(draft, eventValue(e))}
-      />
-      <div class="demo-status" role="status">
-        <span class={Signal.get(saving) ? "demo-dot saving" : Signal.get(status) == "Saved" ? "demo-dot saved" : "demo-dot"} />
-        {Signal.get(status)}
-      </div>
-      <ul class="demo-saves">
-        {View.each(saves, text => <li> {View.text("“" ++ text ++ "”")} </li>)}
-      </ul>
+    let renders = ref(0)
+    <div class="demo-board">
+      <ol class="demo-board-list">
+        {View.eachWithKey(ranked, player => player.name, player => {
+          renders := renders.contents + 1
+          <li style={`--score: ${Int.toString(Signal.get(player.score))}`}>
+            <span class="demo-board-avatar" ariaHidden=true> {String.charAt(player.name, 0)} </span>
+            <span class="demo-board-name"> {View.text(player.name)} </span>
+            <button
+              type_="button"
+              class="demo-chip"
+              onClick={_ => Signal.update(player.score, n => n + 1)}>
+              {`${Int.toString(Signal.get(player.score))} pts`}
+            </button>
+          </li>
+        })}
+      </ol>
+      <Tally renders />
     </div>
   }
 }
 
 module AsyncDemo = {
-  module Readout = {
+  module Forecast = {
     @xote.component
     let make = (~weather: Signal.t<Weather.reading>) =>
       <div
@@ -345,7 +443,7 @@ module AsyncDemo = {
 
   @xote.component
   let make = () => {
-    let city = Signal.make(Weather.sanFrancisco)
+    let city = Signal.make(Weather.newYork)
     let weather = Async.make(() => Weather.get(Signal.get(city)))
 
     <div class="demo-async">
@@ -360,7 +458,7 @@ module AsyncDemo = {
             <span class="demo-dot saving" />
             <span class="demo-meta"> {"Loading…"} </span>
           </div>}>
-          <Readout weather />
+          <Forecast weather />
         </View.Suspense>
       </View.ErrorBoundary>
     </div>
@@ -377,10 +475,24 @@ type example = {
 
 let examples = [
   {
-    id: "todos",
-    label: "Todo list",
-    file: "Todos.res",
-    code: todosCode,
+    id: "runs-once",
+    label: "Runs once",
+    file: "Stopwatch.res",
+    code: stopwatchCode,
+    caption: None,
+  },
+  {
+    id: "computed",
+    label: "Computed",
+    file: "SplitBill.res",
+    code: billCode,
+    caption: None,
+  },
+  {
+    id: "keyed-lists",
+    label: "Keyed lists",
+    file: "Leaderboard.res",
+    code: leaderboardCode,
     caption: None,
   },
   {
@@ -390,20 +502,13 @@ let examples = [
     code: asyncCode,
     caption: Some("Experimental · live weather from Open-Meteo"),
   },
-  {
-    id: "autosave",
-    label: "Auto-save",
-    file: "Autosave.res",
-    code: autosaveCode,
-    caption: None,
-  },
 ]
 
 module Examples = {
   type props = {}
 
   let make = (_props: props) => {
-    let selected = Signal.make("todos")
+    let selected = Signal.make("runs-once")
 
     let tab = (example: example) =>
       View.element(
@@ -455,9 +560,10 @@ module Examples = {
               {View.signalFragment(
                 Computed.make(() =>
                   switch Signal.get(selected) {
+                  | "computed" => [<BillDemo />]
+                  | "keyed-lists" => [<LeaderboardDemo />]
                   | "async" => [<AsyncDemo />]
-                  | "autosave" => [<AutosaveDemo />]
-                  | _ => [<TodosDemo />]
+                  | _ => [<StopwatchDemo />]
                   }
                 ),
               )}
@@ -567,12 +673,77 @@ module HowItWorks = {
   }
 }
 
+// ---- Async values: the same blocks, for data that arrives later, on a lime pane ----
+
+let loadValueCode = `let weather = Async.make(() =>
+  Weather.get(Signal.get(city))
+)`
+let loadWaitCode = `<View.Suspense fallback={<Spinner />}>
+  <Forecast weather />
+</View.Suspense>`
+let loadFailCode = `<View.ErrorBoundary
+  fallback={(_, _) => {
+    <Offline />
+  }}
+>
+  <Forecast weather />
+</View.ErrorBoundary>`
+
+module AsyncValues = {
+  type props = {}
+
+  let make = (_props: props) => {
+    <section class="home-pane home-pane-accent" ariaLabel="Async values">
+      <div class="home-pane-inner">
+        <SectionHead
+          label="Async values"
+          title="Data that arrives later."
+          titleMuted="Read like any other signal."
+          body="An async value is a signal whose value comes from a promise. Components read it with Signal.get, with no loading state to match on: Suspense covers the wait, an error boundary the failure. Experimental for now."
+          link=("/docs/learn/async-values", "Read the guide")
+        />
+        <ol class="core">
+          <CoreItem
+            role="01 · Fetch"
+            name="Async"
+            description="A signal over a promise. It fetches again when what it reads changes, and only the latest answer lands."
+            code=loadValueCode
+            linked=true
+            icon={coreIcon(
+              View.fragment([
+                <circle class="core-signal-ring core-dashed" cx="32" cy="32" r="19" />,
+                <circle class="core-signal-dot" cx="32" cy="32" r="9" />,
+              ]),
+            )}
+          />
+          <CoreItem
+            role="02 · Wait"
+            name="Suspense"
+            description="Shows a fallback until the first value arrives. Later fetches keep the last value on screen."
+            code=loadWaitCode
+            linked=true
+            icon={coreIcon(<path class="core-shape" d="M21 17 H43 L32 32 L43 47 H21 L32 32 Z" />)}
+          />
+          <CoreItem
+            role="03 · Fail"
+            name="ErrorBoundary"
+            description="A fetch that fails lands in the nearest boundary, which renders a fallback and can retry."
+            code=loadFailCode
+            linked=false
+            icon={coreIcon(<path class="core-shape" d="M32 17 L48 45 H16 Z" />)}
+          />
+        </ol>
+      </div>
+    </section>
+  }
+}
+
 type benefit = {title: string, body: string}
 
 let benefits = [
   {title: "Fast by default", body: "No virtual DOM. Updates touch only the nodes that changed."},
   {title: "Sound types", body: "ReScript catches mistakes before they reach the browser."},
-  {title: "Small surface", body: "Sixteen modules you can keep in your head."},
+  {title: "Small surface", body: "Signal, Computed and Effect cover most of an app. The rest can wait."},
   {title: "Full stack", body: "Router, SSR and hydration when you need them."},
 ]
 
@@ -641,6 +812,7 @@ let make = (_props: props) => {
       <Examples />,
       <div class="home-rings-area">
         <HowItWorks />
+        <AsyncValues />
         <WhyItMatters />
       </div>,
       <GetStarted />,
