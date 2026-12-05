@@ -1,0 +1,49 @@
+docs-website/docs.pages.mjs
+  s_744377319da8fc::t_9fa652c42f2a8f 29,138-139,142-143,152,271-278
+docs-website/src/DocsIndex.res
+  s_744377319da8fc::t_8215545217d206 3,581-583,585,655,1198-1222,1412-1413
+docs-website/src/docs/AsyncDoc.mdx
+  s_744377319da8fc::t_24e784438a82d4 1,21,195-196
+docs-website/src/docs/GuideFetchingDataDoc.mdx
+  s_744377319da8fc::t_9130e62e35d107 1,195
+docs-website/src/docs/IntroDoc.mdx
+  s_744377319da8fc::t_bb367b151ebee4 44-45
+docs-website/src/docs/TutorialDoc.mdx
+  s_744377319da8fc::t_9eeec8222c3ff6 345
+docs-website/src/docs/agent/AsyncDoc.mdx
+  s_744377319da8fc::t_4ce89426ce0f62 122
+docs-website/src/docs/agent/EffectsDoc.mdx
+  s_744377319da8fc::t_36991ff632d9bf 132,264
+docs-website/src/docs/agent/GuideFetchingDataDoc.mdx
+  s_744377319da8fc::t_9cf59272acda65 335
+docs-website/src/docs/agent/IntroDoc.mdx
+  s_744377319da8fc::t_9b7c87427a2caa 115-116
+docs-website/src/docs/agent/LifecycleDoc.mdx
+  s_744377319da8fc::t_bf39814267ed8b 262
+docs-website/src/docs/agent/ReactComparisonDoc.mdx
+  s_744377319da8fc::t_b222d457fcb4ac 229
+docs-website/src/docs/agent/SSRDoc.mdx
+  s_744377319da8fc::t_7e7f8ac65ace77 190,203
+docs-website/src/docs/agent/SolidJSComparisonDoc.mdx
+  s_744377319da8fc::t_555e1bb63daff4 212
+docs-website/src/docs/agent/TutorialDoc.mdx
+  s_744377319da8fc::t_5466329b3d5c60 341
+docs-website/src/docs/ApiAsyncDoc.mdx
+  s_744377319da8fc::t_93ce1d4c3ad9dd 1-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a72cffc069a6cd3dbfa1e1a35ebec97462e83c0c",
+  "prompts": {},
+  "sessions": {
+    "s_744377319da8fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ba8c5762-d5c8-4a1a-b6c2-d87a6c747607",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Bernardo Gurgel <brnrdog@hey.com>"
+    }
+  }
+}
