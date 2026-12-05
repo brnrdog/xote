@@ -594,16 +594,6 @@ pre code {
   gap: 12px;
   padding-top: 4px;
 }
-.hero-next {
-  display: block;
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 20px 32px 28px;
-  font: 400 12px/16px var(--font-mono);
-  color: var(--on-hue);
-}
-
 /* ---- Section heading ---- */
 .home-section {
   max-width: 1280px;
@@ -665,7 +655,25 @@ pre code {
   color: var(--ink-muted);
 }
 
-/* ---- Examples ---- */
+/* ---- Examples: the panel's top edge rises into the hero ---- */
+.home-hero {
+  padding-bottom: var(--examples-rise);
+}
+.home-examples {
+  position: relative;
+  z-index: 2;
+  margin-top: calc(-1 * var(--examples-rise));
+  padding-top: 0;
+}
+:root {
+  --examples-rise: 88px;
+}
+@media (max-width: 760px) {
+  :root {
+    --examples-rise: 56px;
+  }
+}
+
 .examples-panel {
   border-radius: var(--r-xl);
   background: var(--surface);
@@ -715,7 +723,7 @@ pre code {
   overflow-x: auto;
 }
 .examples-pre,
-.triad-code {
+.core-code {
   margin: 0;
   padding: 24px 0;
   border: 0;
@@ -724,11 +732,11 @@ pre code {
   color: var(--ink);
 }
 .examples-pre .syntax-line,
-.triad-code .syntax-line {
+.core-code .syntax-line {
   padding: 0 24px;
 }
 .examples-pre .syntax-line-number,
-.triad-code .syntax-line-number {
+.core-code .syntax-line-number {
   display: none;
 }
 .examples-demo {
@@ -909,7 +917,7 @@ pre code {
   }
 }
 
-.triad {
+.core {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -917,49 +925,49 @@ pre code {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 48px 40px;
 }
-.triad-item {
+.core-item {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   margin: 0;
 }
-.triad-row {
+.core-row {
   display: flex;
   align-items: center;
   gap: 16px;
   margin-bottom: 16px;
 }
-.triad-node {
+.core-node {
   flex: none;
 }
-.triad-node-ring {
+.core-node-ring {
   fill: none;
   stroke: var(--line-strong);
   stroke-width: 1;
 }
-.triad-signal-ring {
+.core-signal-ring {
   fill: none;
   stroke: var(--signal-text);
   stroke-width: 3;
 }
-.triad-signal-dot {
+.core-signal-dot {
   fill: var(--signal-text);
 }
-.triad-shape {
+.core-shape {
   fill: none;
   stroke: var(--ink-muted);
   stroke-width: 3;
   stroke-linejoin: round;
 }
-.triad-link {
+.core-link {
   flex: 1 1 auto;
   height: 0;
   position: relative;
   margin-right: -28px;
   border-top: 2px dotted var(--line-strong);
 }
-.triad-link::after {
+.core-link::after {
   content: "";
   position: absolute;
   right: 0;
@@ -968,27 +976,27 @@ pre code {
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
 }
-.triad-role {
+.core-role {
   font: 500 12px/16px var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-faint);
 }
-.triad-name {
+.core-name {
   margin: 0;
   font-size: 36px;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.03em;
 }
-.triad-item p {
+.core-item p {
   margin: 0;
   max-width: 340px;
   font-size: 16px;
   line-height: 26px;
   color: var(--ink-muted);
 }
-.triad-code {
+.core-code {
   margin-top: 8px;
   padding: 0;
   font-size: 13px;
@@ -996,14 +1004,14 @@ pre code {
   color: var(--ink-muted);
   overflow-x: auto;
 }
-.triad-code .syntax-line {
+.core-code .syntax-line {
   padding: 0;
 }
 @media (max-width: 860px) {
-  .triad {
+  .core {
     grid-template-columns: 1fr;
   }
-  .triad-link {
+  .core-link {
     display: none;
   }
 }
@@ -1653,7 +1661,7 @@ code,
 pre,
 kbd,
 .examples-pre,
-.triad-code,
+.core-code,
 .docs-layout.is-agent .docs-main {
   font-variant-ligatures: none;
   font-feature-settings: "liga" 0, "calt" 0;
