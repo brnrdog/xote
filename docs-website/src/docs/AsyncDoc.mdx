@@ -1,4 +1,4 @@
-> **Experimental:** `Async` is new, and its API may change in a minor release. [`Resource`](/docs/learn/async-data) remains the stable way to load data. [Resource or Async?](#resource-or-async) below compares the two.
+> **Experimental:** `Async` is new, and its API may change in a minor release. [`Resource`](/docs/learn/resources) remains the stable way to load data. [Resource or Async?](#resource-or-async) below compares the two.
 
 `Resource` keeps loading in a state you match on. `Async.make` takes the other road: an async value is a plain `Signal.t` of the value itself, so it is read like any signal, and Xote waits for it where it is read.
 
@@ -18,7 +18,7 @@ What the function reads before its first `await` is its dependencies, as with `R
 
 ## Loading and errors
 
-Wrap what reads async values in a [`View.Suspense`](/docs/learn/async-data#suspense) for the loading state, and in a [`View.ErrorBoundary`](/docs/learn/lifecycle) for failures:
+Wrap what reads async values in a [`View.Suspense`](/docs/learn/resources#suspense) for the loading state, and in a [`View.ErrorBoundary`](/docs/learn/lifecycle) for failures:
 
 ```rescript
 module Profile = {
@@ -192,4 +192,5 @@ Pick one per piece of data. A resource read inside an `Async` fetch gives you it
 - Put a `View.Suspense` and a `View.ErrorBoundary` above what reads async values. Without a suspense, a leaf just stays empty until its value arrives.
 - Use `Async.isPending` to show a search or refresh in progress; the suspense fallback covers only a value that has none yet.
 - In event handlers, check `Async.isPending` before you `Signal.peek` a value that may not have arrived, or catch `Async.NotReady`.
-- When a view shows loading and errors inline, or you want `refetch`, use a [resource](/docs/learn/async-data) instead.
+- When a view shows loading and errors inline, or you want `refetch`, use a [resource](/docs/learn/resources) instead.
+- Every function and its exact signature is in the [Async API](/docs/api/async) reference.
