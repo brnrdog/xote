@@ -1,6 +1,6 @@
 ## Summary
 
-`Async` (**experimental**: its API may change in a minor release) makes a promise a node in the reactive graph. `Async.make(fetch)` returns a `Signal.t<'a>` of the value itself, not a loading state: what `fetch` reads before its first `await` is its dependencies, only the latest fetch settles the value, and until the first value a read throws `Async.NotReady`. Xote waits on `NotReady` wherever it is read: reactive leaves render once the value arrives, a `View.Suspense` waits for values read below it, and a failed fetch is thrown to the nearest `View.ErrorBoundary`. `Resource` is the stable alternative that exposes loading as a state; see "Resource or Async?". The rule that matters most: never read an async value in a component body `let`; read it in JSX, `View.tracked`, a `Computed` or an `Effect`.
+`Async` (**experimental**: its API may change in a minor release) makes a promise a node in the reactive graph. `Async.make(fetch)` returns a `Signal.t<'a>` of the value itself, not a loading state: what `fetch` reads before its first `await` is its dependencies, only the latest fetch settles the value, and until the first value a read throws `Async.NotReady`. Xote waits on `NotReady` wherever it is read: reactive leaves render once the value arrives, a `View.Suspense` waits for values read below it, and a failed fetch is thrown to the nearest `View.ErrorBoundary`. `Async` is the direction data loading in Xote is heading; `Resource` is the stable alternative today, which exposes loading as a state; see "Resource or Async?". The rule that matters most: never read an async value in a component body `let`; read it in JSX, `View.tracked`, a `Computed` or an `Effect`.
 
 ## Availability
 
@@ -12,7 +12,7 @@ Needs rescript-signals 3.3 (a dependency of Xote, installed with it). Before it,
 
 ## Rules
 
-1. `Async.make(fetch)` returns a `Signal.t<'a>` of the value itself, not a state. `fetch` runs at creation and again when a signal it read before its first `await` changes; only the latest fetch settles the value; while a later fetch is in flight, reads return the previous value. A rejected fetch makes reads throw the failure until a dependency changes and a fetch succeeds.
+1. `Async.make(fetch)` returns a `Signal.t<'a>` of the value itself, not a state. `fetch` runs at creation and again when a signal it read before its first `await` changes; only the latest fetch settles the value; while a later fetch is in flight, reads return the previous value. A rejected fetch makes reads throw the failure until a dependency changes, or an error boundary's retry fetches again (rule 11), and a fetch succeeds.
 2. Until the first value, a read throws `Async.NotReady`. It is never a failure in Xote: a reactive leaf (JSX child or attribute), `View.tracked` block, `Show`/`For`/list or `Effect` that reads it waits and renders once the value arrives; a `Computed` holds it and recomputes then; `View.ErrorBoundary` lets it pass.
 3. An effect (including the effect behind every reactive leaf and block) created under a `View.Suspense` whose run ends in `NotReady` makes that suspense wait — fallback shown, refs and `onMount` held — and counts toward `View.Suspense.pending()`, until a run gets past it or the effect is disposed. Each time the value is missing again (after a failure, while refetching) it waits again.
 4. A read of a value not ready yet in a component body (an eager `let`) is an error: the body runs once and untracked, so it would never see the value arrive. Read it in JSX, a `View.tracked` block, a `Computed` or an `Effect`.
@@ -20,12 +20,13 @@ Needs rescript-signals 3.3 (a dependency of Xote, installed with it). Before it,
 6. `Async.isPending(fn)` is `true` while `fn` read something still loading (a first load or a fetch again, directly or through a computed). Its reads are tracked, so a leaf that asks updates when the answer changes.
 7. `Async.mutate(value, next)` sets the value as if a fetch had settled with `next`: readers see it, a held failure is cleared, and the fetch in flight is dropped when it lands. It does nothing to a signal that is not an async value.
 8. Derived values are plain code: a `Computed` that reads an async value is not ready while it is, and recomputes when it arrives. A dependent request reads the other async value inside `fetch` before the first `await`; it waits for that value and fetches again when it changes.
-9. There is no `refetch`: read a signal (for example a counter) inside `fetch` and change it to fetch again.
+9. There is no `refetch`: read a signal (for example a counter) inside `fetch` and change it to fetch again. After a failure none is needed (rule 11).
 10. With nothing reading it, an async value is lazy: a dependency change fetches again at the next read, not at once. It has no owner: nothing disposes it when the component that created it is removed; with no readers it is simply not attached.
+11. The second argument of a `View.ErrorBoundary` fallback (`retry`) fetches again every async value whose failure that boundary caught — directly or through a `Computed` that read it — then renders the children afresh. It does not touch failed values the boundary did not catch. The failure is matched by identity, so this holds for failures that are objects (`Error`s, ReScript exceptions); a thrown string or number is only rendered afresh, not fetched again.
 
 ## Resource or Async?
 
-`Resource` is stable and the default. `Async` is **experimental**: use it where its model clearly fits, and expect its API to change in a minor release.
+`Async` is **experimental** — expect its API to change in a minor release — and it is the direction data loading in Xote is heading. `Resource` is the stable choice today.
 
 | | `Resource` | `Async` (experimental) |
 | --- | --- | --- |
@@ -35,12 +36,13 @@ Needs rescript-signals 3.3 (a dependency of Xote, installed with it). Before it,
 | Dependent request | `Resource.chain` | read the other value inside `fetch` before the first `await` |
 | `View.Suspense` waits for | resources created below it, or held with `Resource.hold` | async values read below it, wherever they were created |
 | Refetch | `Resource.refetch` | change a signal `fetch` reads (for example a counter) |
+| Retry after a failure | `Resource.refetch` | the error boundary's `retry` (rule 11) |
 | Set by hand | `Resource.mutate` | `Async.mutate` |
 | Without a reader | fetches again at once on a dependency change | lazy: fetches again at the next read |
 | Read in a component body | allowed (it is a state) | an error before the first value |
 | Released with its component | fetch dropped, state frozen | stays a lazy value; nothing reads it |
 
-Choose `Resource` when the view shows loading and error states inline, needs `refetch`, or when the code reads the data outside reactive contexts (event handlers, component bodies). Choose `Async` when values are derived through several steps or requests depend on each other, and a `View.Suspense` plus a `View.ErrorBoundary` are the loading and error UI. Do not wrap one in the other: `Signal.get(resource)` inside an `Async` fetch returns a state, not a value.
+Choose `Async` for new code that can take an experimental API; for loading and errors shown inline, place a `View.Suspense` and a `View.ErrorBoundary` around just that part of the view. Choose `Resource` when the code must use stable API only, when the view should match on `Pending`/`Failed` itself rather than use boundaries, or when it reads the data outside reactive contexts (event handlers, component bodies). Do not wrap one in the other: `Signal.get(resource)` inside an `Async` fetch returns a state, not a value.
 
 ## API
 
@@ -102,7 +104,8 @@ let add = todo => Async.mutate(todos, [...Signal.peek(todos), todo])
 
 ## Edge cases
 
-- A failed fetch leaves no value: the next fetch reads as `NotReady` until it settles, so a `Suspense` above waits again.
+- A failed fetch leaves no value: the next fetch reads as `NotReady` until it settles, so a `Suspense` above waits again. That includes the fetch a boundary's retry starts.
+- An async value created inside the boundary's children is created anew by a retry anyway; one created outside it (module level, a parent component) is fetched again by the retry (rule 11).
 - `Async.mutate` on a signal that is not an async value does nothing.
 - A superseded fetch keeps running; only its result is ignored. There is no cancellation.
 

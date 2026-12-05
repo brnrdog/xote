@@ -1006,7 +1006,8 @@ region outside the boundary is never claimed, even when a write inside the
 boundary is what re-rendered that region.
 
 `fallback` receives the failure and a `reset` function that renders the subtree
-again from scratch. `onError` is called with every failure the boundary
+again from scratch. Async values (`Async.make`) whose failure the boundary
+caught are fetched again first, wherever they were created. `onError` is called with every failure the boundary
 catches, for logging or reporting. A failure inside `fallback` itself goes to
 the boundary above, if there is one.
 
@@ -1044,7 +1045,9 @@ module ErrorBoundary: {
   /**
   Props of `View.ErrorBoundary`.
 
-  - `fallback` — renders the failure; call the second argument to retry.
+  - `fallback` — renders the failure; call the second argument to retry: it
+    fetches again the async values (`Async.make`) whose failure the boundary
+    caught, and renders the children afresh.
   - `onError` — called with every failure the boundary catches.
   - `children` — the subtree to guard.
   */
