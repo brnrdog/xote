@@ -88,15 +88,18 @@ let suite = Zekr.asyncSuite(
     graphTest("its own nodes stay out of the graph it shows", async () => {
       let _ = Devtools.install()
       let _app = Signal.make(0, ~name="app")
-      let before = Devtools.snapshot().nodes->Array.length
+      /* Compared by id, not by count: nodes left over from earlier tests are
+         held weakly, and may be collected while the panel renders. */
+      let before = Devtools.snapshot().nodes->Array.map(node => node.id)
       let unmount = DevtoolsPanel.mount(~expanded=true, ())
       clickTab("Timeline")
       clickTab("Graph")
       await frame()
-      let after = Devtools.snapshot().nodes->Array.length
+      let added =
+        Devtools.snapshot().nodes->Array.filter(node => !(before->Array.includes(node.id)))
       unmount()
       Devtools.uninstall()
-      assertEqual(after, before)
+      assertEqual(Array.length(added), 0)
     }),
     asyncTest("an idle panel emits nothing of its own", async () =>
       await withPanel(async _ => {
