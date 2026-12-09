@@ -892,7 +892,8 @@ module Value: {
 }
 
 /**
-Shows `fallback` until every `Resource` created below it has loaded once.
+Shows `fallback` until every `Resource` created below it has loaded once, and
+every async value (`Async.make`) read below it has its first value.
 
 The children render straight away, hidden while the suspense waits, so the
 resources they create start fetching at once and their state survives the
@@ -901,8 +902,16 @@ shown. A resource counts once: a later fetch shows as `Resource.Refreshing`
 with the previous value kept, and never brings the fallback back.
 
 A resource suspends the nearest `Suspense` above the component that *created*
-it, wherever it is read. Suspenses nest: the nearest one waits, and an inner
+it, wherever it is read. To make a suspense wait for a resource created
+elsewhere — at module level, or above the suspense — call `Resource.hold` in a
+component below it. Suspenses nest: the nearest one waits, and an inner
 subtree that is ready stays hidden while an outer suspense still waits.
+
+`View.Suspense.pending()` tells a component below a suspense whether anything
+it waits on is fetching, first load or refresh, so the page can show that it
+is refreshing without matching on each resource. An async value counts only
+until its first value arrives: fetching again, it keeps its previous value, and
+`Async.isPending` is what reports that.
 
 On the server nothing is awaited, so the fallback is what renders; hydration
 renders the children on the client.
@@ -947,6 +956,40 @@ module Suspense: {
 
   /** Renders the children, behind the fallback until they are ready. Called for you by `<View.Suspense />`; see the module doc for usage. */
   let make: props => node
+
+  /**
+  Whether a resource the nearest suspense counts has a fetch in flight.
+
+  `true` while any resource created below the nearest `Suspense`, or held below
+  it with `Resource.hold`, is fetching: during its first load, and again during
+  every refetch, which the fallback never covers. Only the nearest suspense
+  counts: a resource below a nested `Suspense` counts toward that one.
+
+  Call it in a component body and keep the signal it returns. It reads which
+  suspense it is under from the render in progress, so called anywhere else it
+  cannot tell, and in development it logs a warning. Outside any `Suspense` it
+  returns a signal that is always `false`.
+
+  ## Examples
+
+  ```rescript
+  module Toolbar = {
+    @xote.component
+    let make = () => {
+      let refreshing = View.Suspense.pending()
+      <div class={Signal.get(refreshing) ? "toolbar dimmed" : "toolbar"}>
+        <ReloadButton />
+      </div>
+    }
+  }
+
+  <View.Suspense fallback={<Spinner />}>
+    <Toolbar />
+    <Results />
+  </View.Suspense>
+  ```
+  */
+  let pending: unit => Signal.t<bool>
 }
 
 /**
@@ -963,7 +1006,8 @@ region outside the boundary is never claimed, even when a write inside the
 boundary is what re-rendered that region.
 
 `fallback` receives the failure and a `reset` function that renders the subtree
-again from scratch. `onError` is called with every failure the boundary
+again from scratch. Async values (`Async.make`) whose failure the boundary
+caught are fetched again first, wherever they were created. `onError` is called with every failure the boundary
 catches, for logging or reporting. A failure inside `fallback` itself goes to
 the boundary above, if there is one.
 
@@ -1001,7 +1045,9 @@ module ErrorBoundary: {
   /**
   Props of `View.ErrorBoundary`.
 
-  - `fallback` — renders the failure; call the second argument to retry.
+  - `fallback` — renders the failure; call the second argument to retry: it
+    fetches again the async values (`Async.make`) whose failure the boundary
+    caught, and renders the children afresh.
   - `onError` — called with every failure the boundary catches.
   - `children` — the subtree to guard.
   */

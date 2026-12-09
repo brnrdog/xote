@@ -1,0 +1,89 @@
+This page lists the supported API for the `Async` module.
+
+> **Experimental:** `Async` is new, and its API may change in a minor release. It is where data loading in Xote is heading; [`Resource`](/docs/learn/resources) is the stable choice today. [Resource or Async?](/docs/learn/async-values#resource-or-async) compares the two.
+
+## Async
+
+<a id="async-module" />
+
+`Async` makes signals whose value comes from a promise. An async value is a plain `Signal.t` of the value itself: read it with `Signal.get` like any signal, and Xote waits for it where it is read.
+
+Until the first fetch settles there is no value, and a read throws [`Async.NotReady`](#async-notready). Read the value where Xote can wait for it: a JSX child or attribute, a `View.tracked` block, a `Computed` or an `Effect`. Under a [`View.Suspense`](/docs/api/view#view-suspense), the fallback shows meanwhile. A component body runs once and untracked, so reading a value there before it is ready is an error.
+
+<a id="async-notready" />
+
+### Async.NotReady
+
+```rescript
+exception NotReady
+```
+
+Thrown by a read of an async value that has no value yet, and by a read of anything computed from one. Xote never treats it as a failure: a reactive leaf or block that runs into it waits for the value, and a `View.ErrorBoundary` lets it pass.
+
+<a id="async-make" />
+
+### Async.make
+
+```rescript
+let make: (
+  unit => promise<'a>,
+  ~name: string=?,
+) => Signal.t<'a>
+```
+
+Create an async value. The fetch runs at once, and again when a signal it read before its first `await` changes. Only the latest fetch settles the value; one that lands late is ignored.
+
+- While a later fetch is in flight, a read returns the previous value. [`Async.isPending`](#async-ispending) reports it.
+- A fetch that rejects is a failure: reads throw it, so a reactive leaf hands it to the nearest `View.ErrorBoundary`, until a dependency changes and a fetch succeeds. The boundary's retry fetches again a value whose failure it caught.
+- During a server render no fetch starts and the value is never ready. The server renders what does not depend on it, or a `View.Suspense` fallback, and the client fetches once it hydrates.
+
+<a id="async-ispending" />
+
+### Async.isPending
+
+```rescript
+let isPending: (unit => 'a) => bool
+```
+
+Whether `fn` read anything still loading: an async value with no fetch settled yet, one fetching again, or a computed that reads one. Reads in `fn` are tracked as usual, so a reactive leaf or effect that asks is told again when the answer changes. A failure other than `NotReady` is thrown.
+
+<a id="async-mutate" />
+
+### Async.mutate
+
+```rescript
+let mutate: (Signal.t<'a>, 'a) => unit
+```
+
+Set an async value by hand, as if its fetch had settled with the given value: readers see it, a failure it held is cleared, and the fetch in flight is ignored when it lands. Use it for optimistic updates. The next change to a dependency fetches again as usual. A signal that is not an async value is left alone.
+
+## Example
+
+```rescript
+open Xote
+
+let query = Signal.make("")
+let results = Async.make(() => Api.search(Signal.get(query)))
+
+module Results = {
+  @xote.component
+  let make = () =>
+    <ul class={Async.isPending(() => Signal.get(results)) ? "list is-stale" : "list"}>
+      {Signal.get(results)->Array.map(item => <li> {item} </li>)->View.fragment}
+    </ul>
+}
+
+let clear = () => Async.mutate(results, [])
+
+let app = () =>
+  <View.Suspense fallback={<p> {"Searching..."} </p>}>
+    <Results />
+  </View.Suspense>
+```
+
+## See Also
+
+- [Async values guide](/docs/learn/async-values)
+- [Resources](/docs/learn/resources)
+- [View API](/docs/api/view)
+- [Signal API](/docs/api/signal)

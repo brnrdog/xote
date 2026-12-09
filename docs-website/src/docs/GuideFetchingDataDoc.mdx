@@ -1,4 +1,4 @@
-These recipes cover the data loading most screens need: a first load, loading and error states, refetching when something changes, search as you type, and saving changes. They all build on [resources](/docs/learn/async-data), so read that page first if `Resource.make` is new to you.
+These recipes cover the data loading most screens need: a first load, loading and error states, refetching when something changes, search as you type, and saving changes. They all build on [resources](/docs/learn/resources), so read that page first if `Resource.make` is new to you. For the experimental, read-based alternative, see [Async values](/docs/learn/async-values).
 
 ## Try it
 
@@ -192,7 +192,7 @@ let addTodo = async (todo: todo) => {
 
 ## Wait for several requests at once
 
-When a screen needs a few resources before it makes sense, wrap it in [`View.Suspense`](/docs/learn/async-data#suspense). The fallback shows until every resource created inside has loaded once:
+When a screen needs a few resources before it makes sense, wrap it in [`View.Suspense`](/docs/learn/resources#suspense). The fallback shows until every resource created inside has loaded once:
 
 ```rescript
 <View.Suspense fallback={<p> {"Loading your dashboard..."} </p>}>
@@ -202,6 +202,27 @@ When a screen needs a few resources before it makes sense, wrap it in [`View.Sus
 ```
 
 Later reloads show as `Refreshing` inside each component and never bring the fallback back.
+
+When one component needs several results at once, combine them into one resource with `Resource.map2` (or `map3`, or `Resource.all` for a list), so it handles one loading state instead of several:
+
+```rescript
+let user = Resource.make(() => loadUser(id))
+let todos = Resource.make(() => loadTodos(~page=1))
+let dashboard = Resource.map2(user, todos, (user, todos) => (user, todos))
+```
+
+Both requests start at once. Each keeps its own `refetch` and `mutate`, which a single `Promise.all` inside one resource would not give you.
+
+## Load data that needs other data
+
+When one request needs the result of another, chain them with `Resource.chain`. The second fetch waits for the first and runs again whenever the first's value changes:
+
+```rescript
+let user = Resource.make(() => loadUser(id))
+let todos = user->Resource.chain(user => loadTodos(~owner=user.id, ~page=1))
+```
+
+`todos` is `Pending` until both have loaded, and `Failed` if either fails.
 
 ## Data in server-rendered pages
 

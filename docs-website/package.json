@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "generate-repo-data": "node scripts/generate-repo-data.cjs",
+    "generate-home-samples": "node scripts/generate-home-samples.mjs",
     "ppx:build": "sh ../ppx/build.sh",
-    "res:build": "npm run ppx:build && npm run generate-repo-data && npm run generate-docs-index && rescript",
+    "res:build": "npm run ppx:build && npm run generate-repo-data && npm run generate-docs-index && npm run generate-home-samples && rescript",
     "res:clean": "rescript clean",
     "res:dev": "rescript -w",
     "dev": "node server.mjs",
@@ -23,7 +24,7 @@
   "dependencies": {
     "highlight.js": "^11.11.1",
     "posthog-js": "^1.372.1",
-    "rescript-signals": "^3.2.0",
+    "rescript-signals": "^3.3.0",
     "xote": "file:.."
   },
   "devDependencies": {

@@ -26,6 +26,7 @@
 
 const signalFacts = { module: 'Xote.Signal', boundary: 'src/Signal.resi', entry: 'xote · xote/signal' }
 const computedFacts = { module: 'Xote.Computed', boundary: 'src/Computed.resi', entry: 'xote · xote/computed' }
+const asyncFacts = { module: 'Xote.Async', boundary: 'src/Async.resi', entry: 'xote · xote/async' }
 const effectFacts = { module: 'Xote.Effect', boundary: 'src/Effect.resi', entry: 'xote · xote/effect' }
 const viewFacts = { module: 'Xote.View', boundary: 'src/View.resi', entry: 'xote · xote/view' }
 
@@ -134,13 +135,21 @@ export const sections = [
         agent: { module: 'Xote.Context', boundary: 'src/Context.resi', entry: 'xote · xote/context' },
       },
       {
-        title: 'Async data',
-        path: '/docs/learn/async-data',
+        title: 'Resources',
+        path: '/docs/learn/resources',
         isNew: true,
         file: 'ResourcesDoc',
-        lead: 'Turn asynchronous work into signals, and show a fallback while it loads.',
-        aliases: ['/docs/core-concepts/resources'],
+        lead: 'Load data into a signal of its loading state, and show a fallback while it loads.',
+        aliases: ['/docs/core-concepts/resources', '/docs/learn/async-data'],
         agent: { module: 'Xote.Resource', boundary: 'src/Resource.resi', entry: 'xote/resource' },
+      },
+      {
+        title: 'Async values',
+        path: '/docs/learn/async-values',
+        isNew: true,
+        file: 'AsyncDoc',
+        lead: 'Experimental: async values you read like any signal, with Suspense and error boundaries handling loading and failures.',
+        agent: { ...asyncFacts, api: 'ApiAsyncDoc' },
       },
       {
         title: 'Routing',
@@ -258,6 +267,14 @@ export const sections = [
         file: 'ApiViewDoc',
         lead: 'Reference for UI nodes, JSX primitives, lists, attributes, and mounting.',
         agent: viewFacts,
+      },
+      {
+        title: 'Async API',
+        path: '/docs/api/async',
+        isNew: true,
+        file: 'ApiAsyncDoc',
+        lead: 'Reference for async values: signals whose value comes from a promise. Experimental.',
+        agent: asyncFacts,
       },
       {
         title: 'Glossary',

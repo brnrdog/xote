@@ -1,0 +1,197 @@
+> **Experimental:** `Async` is new, and its API may change in a minor release. It is where data loading in Xote is heading; [`Resource`](/docs/learn/resources) remains the stable way today. [Resource or Async?](#resource-or-async) below compares the two.
+
+`Resource` keeps loading in a state you match on. `Async.make` takes the other road: an async value is a plain `Signal.t` of the value itself, so it is read like any signal, and Xote waits for it where it is read.
+
+## Create and read an async value
+
+```rescript
+let userId = Signal.make("1")
+let user = Async.make(() => Api.getUser(Signal.get(userId)))
+
+module UserName = {
+  @xote.component
+  let make = () => <h2> {Signal.get(user).name} </h2>
+}
+```
+
+What the function reads before its first `await` is its dependencies, as with `Resource.make`, and only the latest fetch settles the value. Until the first value arrives, a read throws `Async.NotReady`. Xote treats that as "not yet", never as a failure: a JSX child or attribute, a `View.tracked` block, a list or a `Show` that reads the value renders once it is there, and a `Computed` that reads it waits along with it.
+
+## Loading and errors
+
+Wrap what reads async values in a [`View.Suspense`](/docs/learn/resources#suspense) for the loading state, and in a [`View.ErrorBoundary`](/docs/learn/lifecycle) for failures:
+
+```rescript
+module Profile = {
+  @xote.component
+  let make = (~id: string) => {
+    let user = Async.make(() => loadUser(id))
+    <div class="profile">
+      <h2> {Signal.get(user).name} </h2>
+      <p> {Signal.get(user).email} </p>
+    </div>
+  }
+}
+
+<View.ErrorBoundary fallback={(_error, retry) => <button onClick={_ => retry()}> {"Retry"} </button>}>
+  <View.Suspense fallback={<p> {"Loading profile..."} </p>}>
+    <Profile id="1" />
+  </View.Suspense>
+</View.ErrorBoundary>
+```
+
+- The fallback shows until every value read below the suspense has arrived, and `View.Suspense.pending()` is `true` meanwhile. The suspense waits for what is *read* below it, wherever the value was created, so there is nothing like `Resource.hold` to remember.
+- A fetch that rejects is a failure: reads throw it, and it goes to the nearest error boundary. `NotReady` never does.
+- The boundary's `retry` fetches again every value whose failure it caught, then renders its children afresh, so the retry button above works wherever `user` was created.
+
+Creating the value in a component body is fine. Reading it there is not; see [Where to read it](#where-to-read-it).
+
+## Derive with plain code
+
+A `Computed` over an async value is "not ready" while the value is, and recomputes when it arrives, so derived data needs no special functions. A fetch that reads another async value waits for it:
+
+```rescript
+let user = Async.make(() => loadUser(id))
+let todos = Async.make(() => loadTodos(~owner=Signal.get(user).id, ~page=1))
+let summary = Computed.make(() =>
+  `${Signal.get(user).name} has ${Int.toString(Array.length(Signal.get(todos)))} todos`
+)
+```
+
+`todos` reads `user` before its request, so it waits for the user and fetches again when the user's id changes; `summary` combines both. This is what `Resource.map2` and `Resource.chain` do for resources. Fetches that read nothing from each other start at once.
+
+## Show that it is refreshing
+
+While a later fetch is in flight, reads return the previous value. `Async.isPending(() => Signal.get(user))` tells whether anything it read is still loading, so a view can dim itself:
+
+```rescript
+<section class={Async.isPending(() => Signal.get(posts)) ? "dimmed" : ""}>
+  ...
+</section>
+```
+
+## Refetch and set the value
+
+There is no `refetch`: read a signal in the fetch and change it to fetch again. (After a failure you don't need one: the error boundary's `retry` fetches again.) `Async.mutate` sets the value by hand, for an optimistic update, and drops the fetch in flight:
+
+```rescript
+let reload = Signal.make(0)
+let todos = Async.make(() => {
+  let _ = Signal.get(reload)
+  Api.getTodos()
+})
+
+let refresh = () => Signal.update(reload, n => n + 1)
+let add = todo => Async.mutate(todos, [...Signal.peek(todos), todo])
+```
+
+## Where to read it
+
+Read an async value where Xote can wait for it: JSX, a `View.tracked` block, a `Computed` or an `Effect`. A component body runs once and untracked, so a `let` there that reads a value not ready yet is an error that says so. In an event handler, `Signal.peek` throws `Async.NotReady` before the first value, so check with `Async.isPending` or catch it.
+
+An async value with nothing reading it is lazy: it fetches again when it is next read, not as soon as a dependency changes.
+
+## Example: fruit search
+
+The search from [Fetching data](/docs/guides/fetching-data#try-it), written with an async value. There is no state to match: `Results` reads the fruit list itself, `View.Suspense` covers the first search, and `Async.isPending` dims the list while a new one runs. A failed search would go to the nearest `View.ErrorBoundary`.
+
+<DocsExamplePanel
+      filename="FruitSearch.res"
+      code={`let fruits = [
+  "Apple", "Apricot", "Banana", "Blackberry", "Blueberry", "Cherry", "Grape", "Lemon",
+  "Lime", "Mango", "Orange", "Peach", "Pear", "Plum", "Raspberry", "Strawberry",
+]
+
+// A pretend server: answers after 400ms.
+let searchFruits = (query: string): promise<array<string>> =>
+  Promise.make((resolve, _reject) => {
+    let _ = setTimeout(() => {
+      let q = query->String.toLowerCase
+      resolve(fruits->Array.filter(fruit => fruit->String.toLowerCase->String.includes(q)))
+    }, 400)
+  })
+
+module Results = {
+  @xote.component
+  let make = (~results: Signal.t<array<string>>) =>
+    switch Signal.get(results) {
+    | [] => <p class="fetch-demo-status"> {"No fruit matches."} </p>
+    | items =>
+      <ul
+        class={Async.isPending(() => Signal.get(results))
+          ? "fetch-demo-list is-stale"
+          : "fetch-demo-list"}>
+        {items->Array.map(fruit => <li> {fruit} </li>)->View.fragment}
+      </ul>
+    }
+}
+
+@xote.component
+let make = () => {
+  let text = Signal.make("")
+  let query = Signal.make("")
+
+  // Search only after a 300ms pause in typing.
+  Effect.run(() => {
+    let next = Signal.get(text)
+    let id = setTimeout(() => Signal.set(query, next), 300)
+    Some(() => clearTimeout(id))
+  })
+
+  let results = Async.make(() => searchFruits(Signal.get(query)))
+
+  let onInput = (event: Dom.event) => {
+    let target: {"value": string} = (event->Obj.magic)["target"]
+    Signal.set(text, target["value"])
+  }
+
+  <div class="fetch-demo">
+    <input
+      type_="search"
+      class="fetch-demo-input"
+      placeholder="Search fruit"
+      value={Signal.get(text)}
+      onInput
+    />
+    <View.Suspense fallback={<p class="fetch-demo-status"> {"Searching..."} </p>}>
+      <Results results />
+    </View.Suspense>
+  </div>
+}`}
+      caption="The same debounced search, with Async in place of Resource."
+    >
+      <AsyncSearchDemo />
+    </DocsExamplePanel>
+
+## Server rendering
+
+During a server render no fetch starts and the value is never ready: the server renders what does not depend on it, and the client fetches once it hydrates. To ship data in the HTML, load it on the server into a signal and hand it over with [`SSRState`](/docs/advanced/ssr).
+
+## Resource or Async?
+
+Both load data, and `Resource` is built on the same engine as `Async`. They differ in what a read gives you:
+
+| | `Resource` | `Async` (experimental) |
+| --- | --- | --- |
+| Reading it gives | a state: `Pending`, `Ready`, `Refreshing` or `Failed` | the value itself |
+| Loading | a state you match on | waited on where it is read, and by `Suspense` |
+| Failure | a `Failed` state; throw it to reach a boundary | thrown to the nearest error boundary |
+| Combining | `map`, `map2`, `map3`, `all` | plain code |
+| Data that needs other data | `Resource.chain` | read the other value in the fetch |
+| `Suspense` waits for | resources created below it, or held with `hold` | values read below it |
+| Fetch again | `Resource.refetch` | change a signal the fetch reads |
+| Set by hand | `Resource.mutate` | `Async.mutate` |
+
+**Use `Async`** for new code that can live with an experimental API. Loading and errors go where you put a `Suspense` and an error boundary, as close to the data as you like: a spinner inside one card, a retry button next to one message. It saves the matching and the combinators, at the cost of reads that can throw.
+
+**Use `Resource`** when you need a stable API today, when you would rather match on `Pending` and `Failed` in the view itself than place boundaries, or when you read the data in event handlers, where a resource gives a state instead of throwing `Async.NotReady`.
+
+Pick one per piece of data. A resource read inside an `Async` fetch gives you its state, not its value.
+
+## Tips
+
+- Create an async value where it belongs, in a component or at module level, and read it in JSX, a `Computed` or an `Effect`; never in a component body `let`.
+- Put a `View.Suspense` and a `View.ErrorBoundary` above what reads async values. Without a suspense, a leaf just stays empty until its value arrives.
+- Use `Async.isPending` to show a search or refresh in progress; the suspense fallback covers only a value that has none yet.
+- In event handlers, check `Async.isPending` before you `Signal.peek` a value that may not have arrived, or catch `Async.NotReady`.
+- Put the boundaries close to what they cover: a `View.Suspense` and a `View.ErrorBoundary` around one card show its loading and its failure inside it, with a retry that fetches that card's data again.
+- Every function and its exact signature is in the [Async API](/docs/api/async) reference.
