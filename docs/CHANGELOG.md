@@ -1,3 +1,10 @@
+## [7.2.1](https://github.com/brnrdog/xote/compare/v7.2.0...v7.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **devtools:** force an explicit XoteJSX dependency in DevtoolsPanel ([#193](https://github.com/brnrdog/xote/issues/193)) ([d788417](https://github.com/brnrdog/xote/commit/d7884176cd744f7aa4bc276e6f1609dac7a59a05))
+
 # [7.2.0](https://github.com/brnrdog/xote/compare/v7.1.0...v7.2.0) (2026-11-02)
 
 
