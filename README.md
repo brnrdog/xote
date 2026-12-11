@@ -11,379 +11,310 @@
 <p>
   <a href="https://www.npmjs.com/package/xote"><img src="https://img.shields.io/npm/v/xote" alt="NPM Version" /></a>
   <a href="https://bundlejs.com/?q=xote"><img src="https://img.shields.io/bundlejs/size/xote?label=gzipped" alt="Bundle size (gzip)" /></a>
+  <a href="https://xote.dev/"><img src="https://img.shields.io/badge/docs-xote.dev-blue" alt="Documentation" /></a>
 </p>
 
-Xote is a lightweight [ReScript](https://rescript-lang.org/) library that combines fine-grained reactivity and a declarative component system for building user interfaces for the web.
+Xote is a small [ReScript](https://rescript-lang.org/) library for building web user interfaces with signals and JSX.
 
-## Getting Started
+You read a signal inside JSX and that one spot on the page stays up to date. Xote has no virtual DOM and doesn't re-run components: when a signal changes, only the text nodes and attributes that read it update.
 
-### Installation
+- **Fine-grained by default.** With `@xote.component`, each signal read in JSX becomes its own reactive leaf. Elements are built once and keep their DOM identity.
+- **Type-safe.** Components, props and state are checked by the ReScript compiler.
+- **Small.** One runtime dependency, [rescript-signals](https://github.com/brnrdog/rescript-signals), and separate entry points so you only ship what you import.
+- **Included.** Context, async resources with Suspense, error boundaries, portals, refs, a router, server rendering with hydration, MDX, and devtools.
+
+📖 **Documentation: [xote.dev](https://xote.dev/)**
+
+## Quick start
+
+Xote needs a ReScript 12 project and a bundler such as Vite. To start from scratch, run `npm create rescript-app@latest` and pick the Vite template.
 
 ```bash
 npm install xote
 ```
 
-Then, add it to your ReScript project's `rescript.json`. You'll need to declare `xote` as a dependency and configure JSX to use Xote's transform:
+Then add these fields to your `rescript.json`:
 
 ```json
 {
   "dependencies": ["xote"],
-  "jsx": {
-    "version": 4,
-    "module": "XoteJSX"
-  },
+  "jsx": { "version": 4, "module": "XoteJSX" },
   "ppx-flags": ["xote/ppx/ppx"],
   "compiler-flags": ["-open Xote"]
 }
 ```
 
-The compiler flag `-open Xote` is optional, it makes the Xote modules available unqualified inside your source files.
+- `"jsx"` compiles JSX with Xote instead of React.
+- `"ppx-flags"` turns on `@xote.component`, which lets you read signals directly in JSX. It ships as a prebuilt binary for Linux, macOS and Windows. With pnpm, run `pnpm approve-builds` so its install script can run.
+- `"-open Xote"` lets you write `Signal` and `View` instead of `Xote.Signal` and `Xote.View`.
 
-The `ppx-flags` line enables the `@xote.component` annotation, which is the recommended way to write components in xote, though you can also use `@jsx.component` with explicit  and `<View.Text>`/`<View.Int>` primitives. 
-
-### Quick Example
+Write a component in `src/Counter.res`:
 
 ```rescript
-module App = {
-  @xote.component
-  let make = () => {
-    // Create reactive state
-    let count = Signal.make(0)
+@xote.component
+let make = () => {
+  let count = Signal.make(0)
+  let doubled = Computed.make(() => Signal.get(count) * 2)
 
-    // Create a derived state
-    let doubled = Computed.make(() => Signal.get(count) * 2)
-
-    // Logs every time count changes
-    Effect.run(() => {
-      Console.log2("Count is ", Signal.get(count))
-      
-      None // Optional clean up function
-    })
-
-    // Build the UI with JSX — signal reads inline, only the leaves re-run
-    <div>
-      <h1> {"Counter"} </h1>
-      <p> {`Count: ${Signal.get(count)}`} </p>
-      <p> {`Doubled: ${Signal.get(doubled)}`} </p>
-      <button onClick={(_evt: Dom.event) => Signal.update(count, n => n + 1)}>
-        {"Increment"}
-      </button>
-    </div>
-  }
+  <div>
+    <p> {"Count: "} {Signal.get(count)} </p>
+    <p> {"Doubled: "} {Signal.get(doubled)} </p>
+    <button onClick={_ => Signal.update(count, n => n + 1)}> {"Increment"} </button>
+  </div>
 }
-
-// Mount to the DOM
-View.mountById(<App />, "app")
 ```
 
-When `count` changes, only the two text leaves that read it update. The elements are built once and keep their DOM identity.
+Mount it from `src/Main.res`:
 
-Since in ReScript each file is its own module, you can define a reusable component by exporting a `make` function from that file. The file name becomes the component name: `Counter.res` gives you `<Counter />`.
+```rescript
+View.mountById(<Counter />, "app")
+```
 
-The `@xote.component` annotation derives a props type from the function's labeled arguments (exactly like ReScript's `@jsx.component`) and fine-grains the returned JSX automatically for you.
+Clicking the button updates the two numbers. Nothing else on the page re-renders.
 
-Here's an example of a reusable component with properties:
+Each ReScript file is a module, so `Counter.res` gives you `<Counter />`. The [Quick start](https://xote.dev/docs/quick-start) guide covers `index.html`, the dev server and troubleshooting.
 
-```res
+## Signals
+
+State lives in three primitives from [rescript-signals](https://github.com/brnrdog/rescript-signals), designed to stay close to the [TC39 Signals proposal](https://github.com/tc39/proposal-signals):
+
+```rescript
+let count = Signal.make(0)                                   // state
+let doubled = Computed.make(() => Signal.get(count) * 2)     // derived state
+
+Effect.run(() => {                                           // side effect
+  Console.log2("count is", Signal.get(count))
+  None // or Some(cleanup)
+})
+
+Signal.set(count, 1)
+Signal.update(count, n => n + 1)
+Signal.peek(count)                                           // read without subscribing
+Signal.batch(() => { /* several writes, one flush */ })
+```
+
+Dependencies are tracked automatically: whatever an observer reads with `Signal.get` becomes a dependency, and it's tracked again on every run. Updates are synchronous.
+
+An `Effect.run` started inside a component is disposed when the component is removed. A `Computed` you create yourself stays subscribed to its sources until you call `Computed.dispose`.
+
+## Components
+
+A component is a function annotated with `@xote.component`. Its labeled arguments become its props:
+
+```rescript
 // Greeting.res
 @xote.component
-let make = (~name: string, ~greeting: string="Hello") => {
-  <p> {`${greeting}, ${name}!`} </p>
-}
+let make = (~name: string, ~greeting: string="Hello") =>
+  <p> {greeting} {", "} {name} {"!"} </p>
+```
 
-// Usage from another file:
-<Greeting name="World" /> // <p>Hello, World!</p>
+```rescript
+<Greeting name="World" />                  // <p>Hello, World!</p>
 <Greeting name="Universe" greeting="Hey" /> // <p>Hey, Universe!</p>
 ```
 
-## Core Concepts
+A component's body runs once. Everything after that is handled by the reactive leaves in its JSX.
 
-Xote focuses on clarity, control, and performance. The goal is to offer precise, fine-grained updates and predictable behavior with a minimal set of abstractions, while leveraging the robust type system from ReScript. 
+### Children and attributes
 
-### Reactive Primitives
+Any `{…}` child works without a wrapper. Strings and numbers render as text, a signal read becomes a reactive leaf, `None` renders nothing, and nodes and arrays pass through.
 
-Xote uses **[rescript-signals](https://github.com/brnrdog/rescript-signals)** for its reactive primitives:
-
-- **Signal**: Reactive state container - `Signal.make(value)`
-- **Computed**: Derived reactive value that updates automatically - `Computed.make(() => ...)`
-- **Effect**: Side-effect functions that re-run when dependencies change - `Effect.run(() => ...)`
-
-All reactive primitives feature automatic dependency tracking. No manual subscriptions needed. Its API and behavior were designed to be close to the [TC39 proposal](https://github.com/tc39/proposal-signals) for Signals in Standard JavaScript.
-
-### View System
-
-On top of the reactive primitives with signals, Xote provides a declarative view system:
-
-- **JSX Support**: Build user interface using JSX in a declarative and familiar manner
-- **MDX Support**: Consume and generate components from MDX files
-- **Reactive DOM Nodes**: Fine-grained reactivity that updates DOM nodes directly, no virtual DOM required
-- **Built-in Router**: Client-side routing with pattern matching and a reactive location state
-- **Automatic Cleanup**: Effect disposal and memory management built into the component lifecycle
-- **Server-side Rendering**: pre-render your pages on the server with full hydration (experimental)
-
-### Views and Attributes
-
-`View` creates UI nodes. It is the official application-facing module for DOM rendering:
+Attributes on HTML elements take a plain value, a signal read, a `Signal.t`, or a `unit => 'a` function:
 
 ```rescript
-let className = Signal.make("card")
+let active = Signal.make(false)
 
-<div class={MaybeSignal.reactive(className)}>
-  {"Status: "}
-  {Signal.get(className)}
-</div>
+<button
+  class={Signal.get(active) ? "on" : "off"}
+  onClick={_ => Signal.update(active, v => !v)}>
+  {Signal.get(active) ? "On" : "Off"}
+</button>
 ```
 
-#### Bare children
-
-Under `@xote.component`, any `{…}` child works directly in element position. The annotation wraps it in the runtime helper `View.child`, which coerces it at runtime:
+An `if` or `switch` in child position re-renders only when its condition changes. The leaves inside each branch stay fine-grained:
 
 ```rescript
 <div>
-  {"Count: "}            // static text
-  {Signal.get(count)}    // reactive text leaf, re-runs on its own
-  {View.text("node")}    // already a node, passes through
-  {someOption}           // None renders nothing
+  {switch Signal.get(user) {
+  | Some(user) => <p> {"Hello, "} {user.name} </p>
+  | None => <p> {"Please log in"} </p>
+  }}
 </div>
 ```
 
-An eager signal read becomes a reactive leaf; a static scalar becomes static text; a value that is already a node passes through; `null`/`undefined` render nothing; an array is coerced element-wise.
+### Lists
 
-The explicit value primitives are still there for code that does not use the PPX, and when you want the stronger `int`/`float` typing:
-
-```rescript
-// equivalent, without the annotation
-<div>
-  <View.Text> "Count: " </View.Text>
-  <View.Int> {count} </View.Int>
-</div>
-```
-
-Built-in attributes take a plain value, a signal, or a `unit => 'a` function, so
-a signal can be passed straight through without wrapping it.
-
-#### Keep signal reads visible
-
-`@xote.component` decides what to make reactive by *reading your source*. It
-follows `Signal.get` and `MaybeSignal.get`, aliases (`let g = Signal.get`,
-`module S = Signal`, `open Signal`), local helpers that read a signal, and
-helpers in a module in the same file. It cannot follow a call into **another
-module** — nothing in `Store.waitingCount(store)` says "signal" — so that leaf is
-compiled as a plain value and renders its first result forever:
-
-```rescript
-<p> {Store.waitingCount(store)} </p>   // ⚠️ one-shot: never updates
-<p> {() => Store.waitingCount(store)} </p>   // ✅ reactive
-```
-
-The same applies to a read hoisted into a `let` (`let n = Signal.get(count)`,
-then `{n}`): reactivity follows the expression written in JSX position. In both
-cases the fix is a thunk — `() => …`, and the PPX never double-wraps one you
-wrote yourself.
-
-When using `@xote.component`, a runtime check is performed to ensure the component
-body does not read a signal through a call the PPX cannot resolve. So you can apply the fix describe above in those cases.
-
-```
-[Xote] Queue.res:42:19: this value reads a signal through a call
-@xote.component cannot see … Wrap it in a thunk (`{() => ...}`).
-```
-
-For more information, read: [`ppx/README.md`](ppx/README.md#hidden-reads).
-
-For rendering collections in JSX, prefer `View.For`. Add `by` when items have stable identity and should reconcile by key:
+Render lists with `View.For`. Pass `by` to key items, so rows keep their DOM and state when the list is reordered. Use `View.KeyedFor` when you want a missing key to be a compile error.
 
 ```rescript
 type todo = {id: string, title: string}
 
-let todos = Signal.make([
-  {id: "1", title: "Write docs"},
-  {id: "2", title: "Ship release"},
-])
+let todos = Signal.make([{id: "1", title: "Write docs"}, {id: "2", title: "Ship"}])
 
-<View.For
-  each={MaybeSignal.reactive(todos)}
-  by={todo => todo.id}
-  render={todo => <li> {todo.title} </li>}
-/>
+<ul>
+  <View.For
+    each={MaybeSignal.reactive(todos)}
+    by={todo => todo.id}
+    render={todo => <li> {todo.title} </li>}
+  />
+</ul>
 ```
 
-The other view components take static or reactive values through `MaybeSignal.t`, and their render callbacks are fine-grained too:
+`View.Show`, `View.Maybe` and `View.Value` cover the other control-flow cases: a boolean, an `option`, and any value that re-renders as a whole.
+
+### Static or reactive props
+
+Props with a declared type, such as those of `View.For`, `View.Show` and your own components, take a `MaybeSignal.t<'a>`. The caller decides whether the value is fixed or follows a signal:
 
 ```rescript
-<View.For
-  each={MaybeSignal.static(["Draft", "Review", "Ship"])}
-  render={label => <span> {label} </span>}
-/>
-
-<View.Show when_={MaybeSignal.reactive(isReady)} fallback={<p> {"Loading"} </p>}>
-  <p> {"Ready"} </p>
-</View.Show>
-
-<View.Maybe
-  value={MaybeSignal.reactive(selectedTodo)}
-  fallback={<p> {"No selection"} </p>}
-  render={todo => <p> {todo.title} </p>}
-/>
-
-<View.Value
-  value={MaybeSignal.reactive(count)}
-  render={count => <p> {"Count: "} {count} </p>}
-/>
+// Badge.res
+@xote.component
+let make = (~tone: MaybeSignal.t<string>=MaybeSignal.static("neutral"), ~children: View.node) =>
+  <span class={() => "badge badge-" ++ MaybeSignal.get(tone)}> {children} </span>
 ```
 
-### Auto-tracked Blocks
-
-When a block of UI depends on several signals at once, `View.tracked` lets you read them inline — every signal read while the body runs subscribes the block automatically, and the block re-renders when any of them changes:
-
 ```rescript
-let loggedIn = Signal.make(false)
-let name = Signal.make("Ada")
+let tone = Signal.make("success")
 
-{View.tracked(() =>
-  if Signal.get(loggedIn) {
-    <p> {`Hello, ${Signal.get(name)}`} </p>
-  } else {
-    <p> {"Please log in"} </p>
-  }
-)}
+<Badge tone={MaybeSignal.reactive(tone)}> {"Live"} </Badge>
+<Badge tone={MaybeSignal.static("warning")}> {"Fixed"} </Badge>
 ```
 
-Dependencies are re-discovered on every run, so conditional reads work: above, `name` is only tracked while `loggedIn` is true. The tradeoff is granularity. A tracked block replaces its children wholesale (no diffing) when a dependency changes, so keep tracked blocks small and prefer `View.For` with `by` for lists.
+Build one with `MaybeSignal.static`, `MaybeSignal.reactive` or `MaybeSignal.computed(() => …)`. Read it with `MaybeSignal.get`.
 
-Under `@xote.component` you rarely write `View.tracked` yourself: an `if`/`switch` in child position is wrapped in it automatically, tracking only the condition — reactive leaves inside the branches stay fine-grained:
+> `Prop` is the deprecated name for `MaybeSignal`. Migrating is a rename: `Prop.static` becomes `MaybeSignal.static`, and `Prop.signal` and `Prop.reactive` become `MaybeSignal.reactive`.
+
+### Keep signal reads visible
+
+`@xote.component` finds signal reads by looking at your source. It follows `Signal.get`, `MaybeSignal.get`, aliases, and helpers defined in the same file. It can't see inside a function from another module, so a leaf like that renders once and never updates. Wrap it in a thunk to make it reactive:
 
 ```rescript
-let loggedIn = Signal.make(false)
-let name = Signal.make("Ada")
+<p> {Store.waitingCount(store)} </p>       // renders once
+<p> {() => Store.waitingCount(store)} </p> // stays up to date
+```
 
-switch(Signal.get(loggedIn)) {
-| true => <p> {`Hello, ${Signal.get(name)}`} </p>
-| false => <p> {"Please log in"} </p>
+The same goes for a read hoisted into a `let` before the JSX. In development, Xote logs a warning with the file and line of any leaf that reads a signal this way. See [`ppx/README.md`](ppx/README.md#hidden-reads) for the full rules.
+
+## More features
+
+Each of these has a guide on [xote.dev](https://xote.dev/docs).
+
+| Feature | What it gives you | Guide |
+| --- | --- | --- |
+| **Refs and lifecycle** | `View.Ref`, `View.onMount` and `View.onCleanup` for DOM access and setup that waits until the element is in the document | [Lifecycle](https://xote.dev/docs/learn/lifecycle) |
+| **Context** | `Context.make`, `<Context.Provider>` and `Context.use` to pass values down a subtree | [Context](https://xote.dev/docs/learn/context) |
+| **Async data** | `Resource.make` turns a fetch into a signal of `Pending \| Ready \| Refreshing \| Failed`. `<View.Suspense>` shows a fallback until the first load | [Async data](https://xote.dev/docs/learn/async-data) |
+| **Error boundaries** | `<View.ErrorBoundary>` catches failures in its subtree, renders a fallback, and can retry | [Rendering](https://xote.dev/docs/learn/rendering) |
+| **Portals** | `<View.Portal>` renders modals and tooltips into `document.body` or another element | [Rendering](https://xote.dev/docs/learn/rendering) |
+| **Routing** | `Router.routes` with `/users/:id` patterns, `<Router.Link>`, base paths and scroll restoration | [Routing](https://xote.dev/docs/learn/routing) |
+| **Server rendering** | `SSR.renderDocument`, state transfer with `SSRState.signal`, and `Hydration.hydrateById` that reuses the server's DOM | [Server rendering](https://xote.dev/docs/advanced/ssr) |
+| **MDX** | Use Xote components in MDX content | [MDX](https://xote.dev/docs/advanced/mdx-support) |
+| **Devtools** | `DevtoolsPanel.mount()` adds an in-page panel (toggle with Ctrl+Shift+X) showing the signal graph, an update timeline and diagnostics | [`src/DevtoolsPanel.resi`](src/DevtoolsPanel.resi) |
+
+Here is how a few of them fit together:
+
+```rescript
+// UserPage.res
+@xote.component
+let make = (~id: string) => {
+  let user = Resource.make(() => Api.fetchUser(id))
+
+  <View.Suspense fallback={<p> {"Loading…"} </p>}>
+    <h1>
+      {switch Signal.get(user) {
+      | Ready(user) | Refreshing(user) => user.name
+      | Failed(_) => "Could not load the user"
+      | Pending => ""
+      }}
+    </h1>
+  </View.Suspense>
 }
 ```
 
-### Static or Reactive Props
-
-`MaybeSignal` is how a value says whether it is plain or reactive. There is one
-rule for when you need it:
-
-| Where | What it accepts |
-|---|---|
-| Built-in HTML/SVG attributes, `View.Text`/`Int`/`Float`/`Bool` | anything — a plain value, a `Signal.t`, a `unit => 'a` function, or a `MaybeSignal.t`. No wrapper needed. |
-| Props with a declared type — `View.Show`, `View.For`, `View.Maybe`, `View.Value`, and the components you write | a `MaybeSignal.t`, so the wrapper is how the caller says which one they are passing. |
+```rescript
+// App.res
+@xote.component
+let make = () =>
+  <>
+    <nav>
+      <Router.Link to="/"> {"Home"} </Router.Link>
+      <Router.Link to="/users/1"> {"Ada"} </Router.Link>
+    </nav>
+    {Router.routes([
+      {pattern: "/", render: _ => <Home />},
+      {pattern: "/users/:id", render: params => <UserPage id={params->Dict.getUnsafe("id")} />},
+    ])}
+  </>
+```
 
 ```rescript
-module Button {
-  @xote.component
-  let make = (~disabled: MaybeSignal.t<bool>=MaybeSignal.static(false), ~children) => {
-    <button disabled={disabled}> {children} </button>
-  }
+// Main.res
+Router.init()
+View.mountById(<App />, "app")
+```
+
+## Without the PPX
+
+`@xote.component` is the recommended way to write components, but a few of its details are still settling (see [Not settled yet](ppx/README.md#not-settled-yet)). You can leave out `ppx-flags` and use ReScript's own `@jsx.component`. In that case, make reactive values explicit with a thunk or a value component:
+
+```rescript
+@jsx.component
+let make = () => {
+  let count = Signal.make(0)
+
+  <div>
+    <p> {View.text("Count: ")} <View.Int> {count} </View.Int> </p>
+    <button onClick={_ => Signal.update(count, n => n + 1)}> {View.text("Increment")} </button>
+  </div>
 }
-
-let disabledState = Signal.make(false);
-
-<Button disabled={MaybeSignal.reactive(disabled)}>
-  {Signal.get(disabledState) ? "Disabled" : "Enabled"}
-</Button>
-
-<Button disabled={MaybeSignal.static(false)}>
-  {"Always disabled"}
-</Button>
 ```
 
-`MaybeSignal.t<'a>` is `Reactive(Signal.t<'a>) | Static('a)`. Build one with
-`MaybeSignal.static`, `MaybeSignal.reactive`, or `MaybeSignal.computed(fn)` for a
-derived value. Read it with `MaybeSignal.get` (tracked) or `MaybeSignal.peek`
-(untracked), and transform it with `MaybeSignal.map`, which preserves staticness.
+`View.tracked(() => …)` wraps a block that reads several signals and re-renders it as a whole when any of them changes.
 
-`MaybeSignal.ofUnknown` is the coercion the JSX runtime applies to untyped props;
-reach for it only when adapting untyped input of your own.
+## Using Xote from JavaScript
 
-> **Deprecated:** the old `Prop` module is a deprecated alias of `MaybeSignal`.
-> `Prop.t` is a type alias of `MaybeSignal.t`, so migrating is a rename:
-> `Prop.static` → `MaybeSignal.static`, `Prop.signal` and `Prop.reactive` →
-> `MaybeSignal.reactive`, `Prop.get` → `MaybeSignal.get`.
-
-### Router and SSR State
-
-Initialize the router once at your app entry, then describe your screens with
-the `Router.routes` component. Each route matches a pattern and receives the
-parsed params:
-
-```rescript
-Router.init(())
-
-let app = () =>
-  Router.routes([
-    {pattern: "/", render: _ => <Home />},
-    {pattern: "/about", render: _ => <About />},
-    {
-      pattern: "/users/:id",
-      render: params =>
-        <UserPage id={params->Dict.get("id")->Option.getOr("")} />,
-    },
-  ])
-```
-
-Use the `Router.Link` component for client-side navigation without a full page
-reload:
-
-```rescript
-<nav>
-  <Router.Link to="/"> {"Home"} </Router.Link>
-  <Router.Link to="/about" class="nav-link"> {"About"} </Router.Link>
-</nav>
-```
-
-For server/client state transfer, prefer `SSRState.signal` when creating a synced signal:
-
-```rescript
-let count = SSRState.signal("count", 0, SSRState.Codec.int)
-```
-
-### JavaScript Interop
-
-Xote is built for ReScript first, but the compiled package can also be used from JavaScript. Import the focused client entry and build nodes with `View` or `Html` helpers:
+The compiled package also works from plain JavaScript. Build nodes with `View.element(tag, attrs, events, children)`:
 
 ```js
-import { Signal, Computed, Effect, View } from "xote/client";
+import { Signal, View } from "xote/client";
 
 const count = Signal.make(0);
-const doubled = Computed.make(() => Signal.get(count) * 2);
-
-Effect.run(() => {
-  console.log("Count:", Signal.get(count));
-});
 
 const app = View.element("div", [], [], [
-  View.element("h1", [], [], [View.text("Counter")]),
   View.element("p", [], [], [
     View.text("Count: "),
     View.signalText(() => String(Signal.get(count))),
   ]),
-  View.element("p", [], [], [
-    View.text("Doubled: "),
-    View.signalText(() => String(Signal.get(doubled))),
+  View.element("button", [], [["click", () => Signal.update(count, n => n + 1)]], [
+    View.text("Increment"),
   ]),
-  View.element(
-    "button",
-    [],
-    [["click", () => Signal.update(count, n => n + 1)]],
-    [View.text("Increment")],
-  ),
 ]);
 
 View.mountById(app, "app");
 ```
 
-Use `xote/client` for browser UI, `xote/router` for routing, `xote/ssr` for server rendering, `xote/hydration` for hydrating server-rendered pages, and `xote/mdx` for MDX integration.
+Each feature has its own entry point, so a bundle includes only what it imports:
 
-Check the [website](https://brnrdog.github.io/xote/) for more comprehensive documentations about Xote and Signals.
+| Entry | Contents |
+| --- | --- |
+| `xote`, `xote/client` | Signals, `View`, `Html`, JSX runtime, `MaybeSignal`, `Context`, `Resource` |
+| `xote/router` | `Router`, `Route` |
+| `xote/ssr` | `SSR`, `SSRState`, `SSRContext` |
+| `xote/hydration` | `Hydration` |
+| `xote/mdx` | MDX integration |
+| `xote/devtools` | `Devtools`, `DevtoolsPanel` |
+
+See [Using from JavaScript](https://xote.dev/docs/javascript) for more.
+
+## Docs for coding agents
+
+Every page on [xote.dev](https://xote.dev/docs) also has an agent version, with rules, anti-patterns and verified examples. Switch to it from the page header or add `?layer=agent` to the URL. The site also serves Markdown copies of each page and an index at [`/llms.txt`](https://xote.dev/llms.txt).
+
+The npm package includes [`AGENTS.md`](AGENTS.md), the full reference for the architecture and API. The public API is exactly what the `.resi` files in [`src/`](src) declare.
 
 ## Benchmarks
 
-The [`benchmarks/`](benchmarks) directory runs the same keyed-list table application in Xote, React, Vue, and SolidJS. Identical DOM, identical data, each written the way its own library recommends. Median of 15 iterations, Chromium 141 on a 4-core Xeon; lower is better, fastest in bold. These are ratios from one machine, and re-runs move individual numbers by 10-25%, so only the large gaps mean anything.
+The [`benchmarks/`](benchmarks) directory runs the same keyed-list table app in Xote, React, Vue and SolidJS, with identical DOM and data, each written the way its library recommends. The table shows the median of 15 iterations on Chromium 141 and a 4-core Xeon. Lower is better, and the fastest is in bold. These numbers come from one machine and re-runs move individual results by 10–25%, so only the large gaps are meaningful.
 
 | | Xote | React | Vue | Solid |
 | --- | ---: | ---: | ---: | ---: |
@@ -400,12 +331,22 @@ The [`benchmarks/`](benchmarks) directory runs the same keyed-list table applica
 | App bundle, gzipped (KB) | 10.4 | 66.9 | 24.1 | **5.5** |
 | Heap at 10,000 rows (MB) | 13.1 | 20.3 | 19.0 | **12.3** |
 
-Full results, methodology, and the DOM-operation profile behind these numbers are in [`benchmarks/README.md`](benchmarks/README.md) and [`benchmarks/results/RESULTS.md`](benchmarks/results/RESULTS.md). Per-framework detail lives in the [React](https://xote.dev/docs/comparisons/react) and [SolidJS](https://xote.dev/docs/comparisons/solidjs) comparison pages.
+Methodology and full results are in [`benchmarks/README.md`](benchmarks/README.md) and [`benchmarks/results/RESULTS.md`](benchmarks/results/RESULTS.md). See also the [React](https://xote.dev/docs/comparisons/react) and [SolidJS](https://xote.dev/docs/comparisons/solidjs) comparisons.
 
-## Releasing
+## Contributing
 
-Releases are automated with semantic-release and published to npm. See [docs/RELEASING.md](docs/RELEASING.md) for the stable and beta channels and the release flow.
+[`AGENTS.md`](AGENTS.md) covers the architecture, development commands and test suites. In short:
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+Releases are automated with semantic-release. See [docs/RELEASING.md](docs/RELEASING.md) for the stable and beta channels.
 
 ## License
 
-LGPL v3
+[LGPL v3](LICENSE)
