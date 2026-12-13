@@ -161,18 +161,8 @@ module Header = {
             isDocsPath(Signal.get(Router.location()).pathname) ? [<DocsLayer.Switch />] : []
           ),
         )}
-        {View.element(
-          "button",
-          ~attrs=[
-            View.attr("class", "header-icon-btn"),
-            View.attr("type", "button"),
-            View.attr("title", "Toggle theme"),
-            View.attr("aria-label", "Toggle colour theme"),
-          ],
-          ~events=[("click", _ => toggleTheme())],
-          ~children=[View.signalText(() => Signal.get(theme) == "dark" ? "☾" : "☀")],
-          (),
-        )}
+        // Icons are inline SVG: text glyphs such as ☀ turn into emoji in some
+        // mobile browsers.
         {View.element(
           "button",
           ~attrs=[
@@ -181,7 +171,43 @@ module Header = {
             View.attr("aria-label", "Search the docs"),
           ],
           ~events=[("click", _ => Search.open_())],
-          ~children=[View.text("≡")],
+          ~children=[
+            <svg width="18" height="18" viewBox="0 0 16 16" ariaHidden=true>
+              <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>,
+          ],
+          (),
+        )}
+        {View.element(
+          "button",
+          ~attrs=[
+            View.attr("class", "header-icon-btn theme-toggle"),
+            View.attr("type", "button"),
+            View.attr("title", "Toggle theme"),
+            View.attr("aria-label", "Toggle colour theme"),
+          ],
+          ~events=[("click", _ => toggleTheme())],
+          ~children=[
+            <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" ariaHidden=true>
+              <path
+                d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+            </svg>,
+            <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" ariaHidden=true>
+              <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path
+                d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>,
+          ],
           (),
         )}
       </div>
