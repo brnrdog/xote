@@ -6,7 +6,7 @@ An **effect** is a function that runs immediately, records the signals it reads 
 
 | Item | Value |
 | --- | --- |
-| Module | `Xote.Effect` (wraps `rescript-signals` 3.1.x `Signals.Effect`) |
+| Module | `Xote.Effect` (wraps `rescript-signals` 3.3.x `Signals.Effect`) |
 | Import / entry | `xote` (with `"-open Xote"`: `Effect.*`), also `xote/effect` |
 | First stable version | `Effect.run`, `Effect.runWithDisposer`, `Effect.disposer` are in 7.1.0 stable. Ownership by the rendering component is in 7.1.0 |
 | New in 7.2.0 | Effects run under the `Context` and `View.ErrorBoundary` they were created under (failures go to the boundary); `View.onMount` / `View.onCleanup` |
