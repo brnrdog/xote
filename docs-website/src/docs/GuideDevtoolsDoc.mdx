@@ -1,0 +1,93 @@
+This guide adds the Xote devtools to an app. You get an in-page panel that shows your signals, effects and DOM updates, and tells you why each one ran. The same data is available from the browser console and in tests.
+
+## Add the panel to your app
+
+Devtools only see what is created after they are installed. So they have to load before your app, and the panel mounts after it. A small start file does this, in development only:
+
+```js
+// src/start.mjs
+if (import.meta.env.DEV) {
+  Promise.all([
+    import('xote/src/Devtools.res.mjs'),
+    import('xote/src/DevtoolsPanel.res.mjs'),
+  ]).then(async ([Devtools, DevtoolsPanel]) => {
+    Devtools.install()
+    window.xoteDevtools = Devtools
+    await import('./Main.res.mjs')
+    DevtoolsPanel.mount()
+  })
+} else {
+  import('./Main.res.mjs')
+}
+```
+
+Then point `index.html` at the start file instead of `Main.res.mjs`:
+
+```html
+<script type="module" src="/src/start.mjs"></script>
+```
+
+`import.meta.env.DEV` is Vite's development flag. In a production build that branch is removed, so the devtools are not in your bundle. With another bundler, use its own development flag.
+
+> **Info:** Import from `xote/src/…`, the same files your compiled ReScript code uses. The prebuilt `xote/devtools` bundle carries its own copy of Xote, so it can't see your app.
+
+## Find your way around the panel
+
+Start the dev server and open your app. The **◎ xote** button in the bottom-right corner opens the panel. **Ctrl+Shift+X** opens and closes it too.
+
+| Tab | What it shows |
+|---|---|
+| Graph | Every signal, computed and effect, from signals down to the DOM nodes they update. Select one to see its value, what it reads, what reads it, where it was created, and why it last ran. |
+| Timeline | What each update did: signal writes, effect runs, DOM writes and list updates. |
+| Scopes | The tree of components, list rows and boundaries that own your effects. |
+| Issues | Effects that outlive their component, reads the JSX transform can't track, errors caught by error boundaries, and hydration warnings. |
+
+To find out why something on the page changed, click **⌖** and then click the element. The panel shows the chain of updates that led to it, down to the signal write that started it.
+
+## Name your signals
+
+The panel shows each node by number. Give the ones you care about a name, and they show up by name instead:
+
+```rescript
+let count = Signal.make(0, ~name="count")
+let doubled = Computed.make(() => Signal.get(count) * 2, ~name="doubled")
+```
+
+`Effect.run` and `Effect.runWithDisposer` take `~name` too.
+
+## Use it from the console
+
+The start file above puts the devtools on `window.xoteDevtools`. Use the numbers the panel shows:
+
+```js
+xoteDevtools.inspect(3)   // a node: its value, sources and observers
+xoteDevtools.why(3)       // why it last ran, as a tree of causes
+xoteDevtools.leaks()      // effects and computeds still alive after their component was removed
+xoteDevtools.snapshot()   // every node and scope
+```
+
+## Check update costs in tests
+
+`Devtools.record` returns everything a function caused, with counts. `Devtools.Budget.check` compares those counts with what you expect. This catches updates that do more work than they should, such as a click that rebuilds a whole list.
+
+With the `Counter` from the [Testing](/docs/guides/testing) guide, a click should write one signal and update one text node:
+
+```rescript
+test("a click updates one text node", () => {
+  let _ = Devtools.install()
+  let {container} = Dom.render("")
+  View.mount(<Counter start=1 />, container)
+  let button = Dom.Query.getByRole(container, "button")
+  let trace = Devtools.record(() => Dom.Event.click(button))
+  Devtools.uninstall()
+  assertEqual(Devtools.Budget.check(trace, ~writes=1, ~bindings=1, ~domWrites=1), Ok())
+}),
+```
+
+Install before you mount, so the devtools see the component's signals. Any count you leave out is not checked. When a count is off, the error says which one, for example `domWrites: expected 1, got 3`.
+
+## Common mistakes
+
+- **Installing after the app loads.** Signals and effects created before `Devtools.install()` don't appear. Load the devtools first, as in the start file above.
+- **Importing `xote/devtools`.** That bundle has its own copy of Xote and sees nothing from your app. Import `xote/src/Devtools.res.mjs` and `xote/src/DevtoolsPanel.res.mjs`.
+- **Shipping the panel.** Keep the devtools behind a development flag. They record every update, which costs time and memory.

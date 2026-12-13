@@ -196,6 +196,14 @@ export const sections = [
         lead: 'Test signals, components, server-rendered HTML and resources with the same tools Xote uses for its own tests.',
       },
       {
+        title: 'Devtools',
+        path: '/docs/guides/devtools',
+        file: 'GuideDevtoolsDoc',
+        lead: 'See what your signals, effects and DOM updates do, and why, with an in-page panel and a small API for tests.',
+        isNew: true,
+        agent: { module: 'Xote.Devtools, Xote.DevtoolsPanel', boundary: 'src/Devtools.resi, src/DevtoolsPanel.resi', entry: 'xote/src/Devtools.res.mjs · xote/src/DevtoolsPanel.res.mjs' },
+      },
+      {
         title: 'Deploying',
         path: '/docs/guides/deploying',
         file: 'GuideDeployingDoc',

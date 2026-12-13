@@ -221,6 +221,7 @@ module Footer = {
         {label: "Forms and inputs", to: "/docs/guides/forms"},
         {label: "Fetching data", to: "/docs/guides/fetching-data"},
         {label: "Testing", to: "/docs/guides/testing"},
+        {label: "Devtools", to: "/docs/guides/devtools"},
         {label: "Deploying", to: "/docs/guides/deploying"},
       ],
     ),
