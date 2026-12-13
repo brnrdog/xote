@@ -47,6 +47,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # setup-ocaml runs `brew install darcs mercurial`, and mercurial pulls in
+      # Homebrew's python@3.15. The Intel macOS image ships its own Python 3.15
+      # in /usr/local/bin, so brew cannot link over it and the job fails before
+      # OCaml is installed. Install it first and let Homebrew take the links.
+      - name: Let Homebrew own Python (macOS Intel)
+        if: matrix.os == 'macos-15-intel'
+        run: brew install python@3.15 || brew link --overwrite python@3.15
+
       - name: Set up OCaml
         uses: ocaml/setup-ocaml@v3
         with:
