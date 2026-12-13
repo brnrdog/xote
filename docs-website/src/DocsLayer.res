@@ -59,7 +59,9 @@ module Switch = {
   type props = {}
 
   let make = (_props: props) => {
-    let option = (layer, label, extraClass) =>
+    // Each option has a full label and a short one; narrow screens show the
+    // short one (site.css).
+    let option = (layer, label, short, extraClass) =>
       View.element(
         "button",
         ~attrs=[
@@ -70,13 +72,16 @@ module Switch = {
           View.computedAttr("aria-pressed", () => Signal.get(current) == layer ? "true" : "false"),
         ],
         ~events=[("click", _ => set(layer))],
-        ~children=[View.text(label)],
+        ~children=[
+          <span class="layer-label-full"> {View.text(label)} </span>,
+          <span class="layer-label-short"> {View.text(short)} </span>,
+        ],
         (),
       )
 
     <div class="layer-switch" role="group" ariaLabel="Documentation layer">
-      {option(Human, "◎ For humans", "")}
-      {option(Agent, ">_ for agents", " layer-option-agent")}
+      {option(Human, "◎ For humans", "Human", "")}
+      {option(Agent, ">_ for agents", "Agent", " layer-option-agent")}
     </div>
   }
 }
