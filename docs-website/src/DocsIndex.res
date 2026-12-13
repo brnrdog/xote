@@ -14,6 +14,7 @@
 @module("./docs/EffectsDoc.mdx") external effectsDoc: Mdx.document = "default"
 @module("./docs/GlossaryDoc.mdx") external glossaryDoc: Mdx.document = "default"
 @module("./docs/GuideDeployingDoc.mdx") external guideDeployingDoc: Mdx.document = "default"
+@module("./docs/GuideDevtoolsDoc.mdx") external guideDevtoolsDoc: Mdx.document = "default"
 @module("./docs/GuideFetchingDataDoc.mdx") external guideFetchingDataDoc: Mdx.document = "default"
 @module("./docs/GuideFormsDoc.mdx") external guideFormsDoc: Mdx.document = "default"
 @module("./docs/GuideProjectStructureDoc.mdx") external guideProjectStructureDoc: Mdx.document = "default"
@@ -869,6 +870,30 @@ let sections: array<section> = [
         isNew: false,
         customToc: false,
         agent: None,
+      },
+      {
+        title: "Devtools",
+        pageTitle: "Devtools",
+        path: "/docs/guides/devtools",
+        section: "Guides",
+        lead: "See what your signals, effects and DOM updates do, and why, with an in-page panel and a small API for tests.",
+        document: Some(guideDevtoolsDoc),
+        headings: [
+          {text: "Add the panel to your app", id: "add-the-panel-to-your-app", level: 2},
+          {text: "Find your way around the panel", id: "find-your-way-around-the-panel", level: 2},
+          {text: "Name your signals", id: "name-your-signals", level: 2},
+          {text: "Use it from the console", id: "use-it-from-the-console", level: 2},
+          {text: "Check update costs in tests", id: "check-update-costs-in-tests", level: 2},
+          {text: "Common mistakes", id: "common-mistakes", level: 2},
+        ],
+        agentDocument: None,
+        agentHeadings: [
+
+        ],
+        agentOnly: false,
+        isNew: true,
+        customToc: false,
+        agent: Some({moduleName: "Xote.Devtools, Xote.DevtoolsPanel", boundary: "src/Devtools.resi, src/DevtoolsPanel.resi", entry: "xote/src/Devtools.res.mjs · xote/src/DevtoolsPanel.res.mjs", api: None, apiPath: None}),
       },
       {
         title: "Deploying",
