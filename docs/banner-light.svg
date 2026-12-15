@@ -9,5 +9,5 @@
 
   <!-- Wordmark and tagline -->
   <text x="108" y="52" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="600" fill="#0b0d0c" letter-spacing="-0.02em">xote</text>
-  <text x="110" y="76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#5f6762">A Modern UI Library</text>
+  <text x="110" y="76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#5f6762">Typed UI. Fine-grained reactivity.</text>
 </svg>
