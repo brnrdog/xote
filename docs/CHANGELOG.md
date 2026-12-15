@@ -1,3 +1,18 @@
+# [7.3.0](https://github.com/brnrdog/xote/compare/v7.2.1...v7.3.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hydration:** hydrate reactive text that was empty on the server ([7fa1ebe](https://github.com/brnrdog/xote/commit/7fa1ebeb025d20c067c408e919bc378897d25946))
+
+
+### Features
+
+* add derived resources (map, map2, map3, all, chain) ([03bd73d](https://github.com/brnrdog/xote/commit/03bd73d93bcc32f6f0afae87b47009affbed0cd6))
+* add experimental Xote.Async ([61c6659](https://github.com/brnrdog/xote/commit/61c6659ed810f635bb99d1e8d2272c2ce267f5cb))
+* add View.Suspense.pending and Resource.hold ([b626a30](https://github.com/brnrdog/xote/commit/b626a3033a2dcd702b52f58066b1bcface723b5e))
+* **async:** fetch failed values again when an error boundary retries ([3d6bd9a](https://github.com/brnrdog/xote/commit/3d6bd9a5b7aded3443f285bd4f78b64af678f37e))
+
 ## [7.2.1](https://github.com/brnrdog/xote/compare/v7.2.0...v7.2.1) (2026-12-09)
 
 
