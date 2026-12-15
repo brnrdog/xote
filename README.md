@@ -3,7 +3,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/banner.svg">
       <source media="(prefers-color-scheme: light)" srcset="docs/banner-light.svg">
-      <img src="docs/banner.svg" alt="xote - Modern, type-safe UI. Fine-grained by design." width="320" />
+      <img src="docs/banner.svg" alt="xote - Modern, type-safe UI. Fine-grained by design." width="440" />
     </picture>
   </a>
 </p>
