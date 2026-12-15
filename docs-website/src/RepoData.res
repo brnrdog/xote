@@ -32,11 +32,86 @@ type release = {
 }
 
 let sourceUrl = "https://github.com/brnrdog/xote/blob/main/docs/CHANGELOG.md"
-let latestVersion = "7.2.0"
-let latestReleaseDate = "2026-11-02"
-let latestReleaseFormattedDate = "Nov 2, 2026"
+let latestVersion = "7.3.0"
+let latestReleaseDate = "2026-12-15"
+let latestReleaseFormattedDate = "Dec 15, 2026"
 
 let releases: array<release> = [
+  {
+    version: "7.3.0",
+    url: "https://github.com/brnrdog/xote/compare/v7.2.1...v7.3.0",
+    date: "2026-12-15",
+    formattedDate: "Dec 15, 2026",
+    id: "release-7-3-0-2026-12-15",
+    sections: [
+      {
+        title: "Bug Fixes",
+        changes: [
+          {
+            scope: Some("hydration"),
+            text: [
+              View.text("hydrate reactive text that was empty on the server")
+            ],
+            refs: [{label: "7fa1ebe", url: "https://github.com/brnrdog/xote/commit/7fa1ebeb025d20c067c408e919bc378897d25946"}],
+          }
+        ],
+      },
+      {
+        title: "Features",
+        changes: [
+          {
+            scope: None,
+            text: [
+              View.text("add derived resources (map, map2, map3, all, chain)")
+            ],
+            refs: [{label: "03bd73d", url: "https://github.com/brnrdog/xote/commit/03bd73d93bcc32f6f0afae87b47009affbed0cd6"}],
+          },
+          {
+            scope: None,
+            text: [
+              View.text("add experimental Xote.Async")
+            ],
+            refs: [{label: "61c6659", url: "https://github.com/brnrdog/xote/commit/61c6659ed810f635bb99d1e8d2272c2ce267f5cb"}],
+          },
+          {
+            scope: None,
+            text: [
+              View.text("add View.Suspense.pending and Resource.hold")
+            ],
+            refs: [{label: "b626a30", url: "https://github.com/brnrdog/xote/commit/b626a3033a2dcd702b52f58066b1bcface723b5e"}],
+          },
+          {
+            scope: Some("async"),
+            text: [
+              View.text("fetch failed values again when an error boundary retries")
+            ],
+            refs: [{label: "3d6bd9a", url: "https://github.com/brnrdog/xote/commit/3d6bd9a5b7aded3443f285bd4f78b64af678f37e"}],
+          }
+        ],
+      }
+    ],
+  },
+  {
+    version: "7.2.1",
+    url: "https://github.com/brnrdog/xote/compare/v7.2.0...v7.2.1",
+    date: "2026-12-09",
+    formattedDate: "Dec 9, 2026",
+    id: "release-7-2-1-2026-12-09",
+    sections: [
+      {
+        title: "Bug Fixes",
+        changes: [
+          {
+            scope: Some("devtools"),
+            text: [
+              View.text("force an explicit XoteJSX dependency in DevtoolsPanel")
+            ],
+            refs: [{label: "#193", url: "https://github.com/brnrdog/xote/issues/193"}, {label: "d788417", url: "https://github.com/brnrdog/xote/commit/d7884176cd744f7aa4bc276e6f1609dac7a59a05"}],
+          }
+        ],
+      }
+    ],
+  },
   {
     version: "7.2.0",
     url: "https://github.com/brnrdog/xote/compare/v7.1.0...v7.2.0",
