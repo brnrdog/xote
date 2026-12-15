@@ -446,7 +446,7 @@ let make = (props: props) => {
           <h1 class="docs-page-title">
             <span class="agent-only agent-hash" ariaHidden=true> {View.text("# ")} </span>
             {View.text(page.pageTitle)}
-            {page.isNew ? <NewBadge /> : View.fragment([])}
+            {page.isNew ? <NewBadge version=?page.newIn /> : View.fragment([])}
           </h1>
           {page.lead == ""
             ? View.fragment([])

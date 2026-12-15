@@ -126,6 +126,7 @@ ${agentHeadings}
         ],
         agentOnly: ${page.agentOnly ? 'true' : 'false'},
         isNew: ${page.isNew ? 'true' : 'false'},
+        newIn: ${option(page.newIn ? JSON.stringify(page.newIn) : null)},
         customToc: ${page.customToc ? 'true' : 'false'},
         agent: ${option(agent)},
       },`
@@ -173,6 +174,8 @@ type page = {
   agentHeadings: array<heading>,
   agentOnly: bool,
   isNew: bool,
+  // The release the page's feature is new in, when it is not NewBadge.release.
+  newIn: option<string>,
   customToc: bool,
   agent: option<agentFacts>,
 }

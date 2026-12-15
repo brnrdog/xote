@@ -19,6 +19,8 @@
  *   agentOnly  listed in the sidebar only in the agent layer
  *   isNew      the page covers a feature new in the upcoming release; badged
  *              in the sidebar and on the page title (see NewBadge.res)
+ *   newIn      release the feature is new in, when it is not NewBadge.release
+ *              (e.g. '7.3'); shown in the badge
  *   agent      facts shown in the agent layer: module, boundary (.resi),
  *              entry (import path) and api (an API reference MDX file
  *              appended to the page in the agent layer)
@@ -147,6 +149,7 @@ export const sections = [
         title: 'Async values',
         path: '/docs/learn/async-values',
         isNew: true,
+        newIn: '7.3',
         file: 'AsyncDoc',
         lead: 'Experimental: async values you read like any signal, with Suspense and error boundaries handling loading and failures.',
         agent: { ...asyncFacts, api: 'ApiAsyncDoc' },

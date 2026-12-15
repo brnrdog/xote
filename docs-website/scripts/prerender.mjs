@@ -292,7 +292,11 @@ function mdxToMarkdown(source) {
       continue
     }
     if (/^(import|export) /.test(line) || /^\s*<[A-Z][\w.]*[^>]*\/>\s*$/.test(line)) continue
-    out.push(line.replace(/\s*<New \/>/g, ' (new in 7.2)'))
+    out.push(
+      line
+        .replace(/\s*<New version="([^"]+)" \/>/g, ' (new in $1)')
+        .replace(/\s*<New \/>/g, ' (new in 7.2)'),
+    )
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
