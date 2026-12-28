@@ -315,7 +315,7 @@ let suite = Zekr.suite(
       /* Reordering such a row does nothing, and has never done anything: the
          reconciler holds the fragment, and moving an empty fragment moves none
          of the nodes that came out of it. That is a real limitation (see
-         AGENTS.md), asserted here so the rows at least keep rendering — losing
+         docs/agents/reactivity.md), asserted here so the rows at least keep rendering — losing
          or duplicating them would be the worse failure. */
       combineResults([
         assertEqual(initial, "L1|L2|L3|"),

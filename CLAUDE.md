@@ -1,5 +1,5 @@
 # CLAUDE.md
 
-The full guidance for working in this repository lives in [`AGENTS.md`](./AGENTS.md).
+The guidance for working in this repository starts in [`AGENTS.md`](./AGENTS.md). **Read it first.** It is short, and says which page under `docs/agents/` to open for the change you are making.
 
-**Read [`AGENTS.md`](./AGENTS.md)** — it is the single source of truth for project architecture, module APIs, the reactivity model, common patterns, and agent workflow. This file exists only to point you there; do not duplicate content between the two.
+This file exists only to point you there. Don't duplicate content between the two.
