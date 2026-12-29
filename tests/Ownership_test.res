@@ -14,7 +14,7 @@ let subscriberCount: Signal.t<'a> => int = %raw(`function (signal) {
 @val external objectIs: ('a, 'a) => bool = "Object.is"
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 

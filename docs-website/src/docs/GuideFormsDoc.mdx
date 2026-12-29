@@ -2,10 +2,10 @@ Forms in Xote are plain HTML elements wired to signals. Each field reads its val
 
 <DocsExamplePanel
       filename="SignupForm.res"
-      code={`@get external target: Dom.event => Dom.element = "target"
-@get external value: Dom.element => string = "value"
-@get external checked: Dom.element => bool = "checked"
-@send external preventDefault: Dom.event => unit = "preventDefault"
+      code={`@get external target: Xote.DomTypes.event => Xote.DomTypes.node = "target"
+@get external value: Xote.DomTypes.node => string = "value"
+@get external checked: Xote.DomTypes.node => bool = "checked"
+@send external preventDefault: Xote.DomTypes.event => unit = "preventDefault"
 
 let name = Signal.make("")
 let plan = Signal.make("free")
@@ -23,7 +23,7 @@ let reset = () => {
   Signal.set(agreed, false)
 }
 
-let submit = (evt: Dom.event) => {
+let submit = (evt: Xote.DomTypes.event) => {
   preventDefault(evt)
   if Signal.peek(canSubmit) {
     Signal.set(submitted, Some(Signal.peek(name) ++ " joined the " ++ Signal.peek(plan) ++ " plan."))
@@ -71,13 +71,13 @@ let make = () =>
 
 ## Read values from events
 
-Event handlers receive a `Dom.event`. To get the field's current value, add a few small bindings once, near the top of the file (or in a shared module):
+Event handlers receive a `Xote.DomTypes.event`. To get the field's current value, add a few small bindings once, near the top of the file (or in a shared module):
 
 ```rescript
-@get external target: Dom.event => Dom.element = "target"
-@get external value: Dom.element => string = "value"
-@get external checked: Dom.element => bool = "checked"
-@send external preventDefault: Dom.event => unit = "preventDefault"
+@get external target: Xote.DomTypes.event => Xote.DomTypes.node = "target"
+@get external value: Xote.DomTypes.node => string = "value"
+@get external checked: Xote.DomTypes.node => bool = "checked"
+@send external preventDefault: Xote.DomTypes.event => unit = "preventDefault"
 ```
 
 `e->target->value` then gives you the text of an input, select or textarea, and `e->target->checked` the state of a checkbox.
@@ -160,7 +160,7 @@ Put the handler on the `<form>` with `onSubmit`, and call `preventDefault` so th
 Inside the handler, read the fields with [`Signal.peek`](/docs/api/signal#signal-peek). A handler is not a reactive scope, so there is nothing to subscribe to:
 
 ```rescript
-let submit = (evt: Dom.event) => {
+let submit = (evt: Xote.DomTypes.event) => {
   preventDefault(evt)
   if Signal.peek(canSubmit) {
     save({name: Signal.peek(name), plan: Signal.peek(plan)})

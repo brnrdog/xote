@@ -64,7 +64,7 @@ and elementShape = {
   mutable active: bool,
   /* This element in the skeleton, so a value learned to vary can be taken out
      of it. */
-  skeleton: Dom.element,
+  skeleton: DomTypes.node,
 }
 
 type template = {
@@ -74,7 +74,7 @@ type template = {
   shape: shape,
   /* What is cloned per instance: the root element itself when the shape is a
      single element, otherwise a fragment holding the root's nodes. */
-  skeleton: Dom.element,
+  skeleton: DomTypes.node,
   single: bool,
 }
 
@@ -91,17 +91,17 @@ let makeCache = (): cache => {templates: [], builds: 0}
 
 /* What the renderer hands us so this module need not depend on it. */
 type hooks = {
-  render: node => Dom.element,
-  applyAttr: (Dom.element, string, attrValue) => unit,
-  attachAttr: (Dom.element, string, unit => Nullable.t<string>) => unit,
+  render: node => DomTypes.node,
+  applyAttr: (DomTypes.node, string, attrValue) => unit,
+  attachAttr: (DomTypes.node, string, unit => Nullable.t<string>) => unit,
   /* `current` is what the node shows now, or null when that is unknown and
      the first run must write. */
-  attachText: (Dom.element, Signal.t<string>, Nullable.t<string>) => unit,
+  attachText: (DomTypes.node, Signal.t<string>, Nullable.t<string>) => unit,
 }
 
-@send external cloneNode: (Dom.element, bool) => Dom.element = "cloneNode"
-@get external lastChild: Dom.element => Nullable.t<Dom.element> = "lastChild"
-@set external setData: (Dom.element, string) => unit = "data"
+@send external cloneNode: (DomTypes.node, bool) => DomTypes.node = "cloneNode"
+@get external lastChild: DomTypes.node => Nullable.t<DomTypes.node> = "lastChild"
+@set external setData: (DomTypes.node, string) => unit = "data"
 
 /* `value` and `checked` land on DOM properties that `cloneNode` does not carry
    over, so they are written per instance whatever the skeleton says. */
@@ -169,8 +169,8 @@ let rec span = (shape: shape): int =>
 
 let rec record = (
   node: node,
-  ~skeleton: Dom.element,
-  ~instance: Dom.element,
+  ~skeleton: DomTypes.node,
+  ~instance: DomTypes.node,
   ~hooks: hooks,
 ): shape =>
   switch node {
@@ -374,12 +374,12 @@ and verifyAll = (shapes: array<shape>, nodes: array<node>): int => {
    fragment — occupies no node: what renders there now goes in before
    `cursor`, which is still the next position's node. */
 let replaceSpan = (
-  ~parent: Dom.element,
-  ~cursor: Dom.element,
+  ~parent: DomTypes.node,
+  ~cursor: DomTypes.node,
   ~count: int,
   ~node: node,
   ~hooks: hooks,
-): Nullable.t<Dom.element> =>
+): Nullable.t<DomTypes.node> =>
   if count == 0 {
     RuntimeDom.insertBefore(parent, hooks.render(node), cursor)
     Nullable.make(cursor)
@@ -403,10 +403,10 @@ let replaceSpan = (
 let rec fillNode = (
   shape: shape,
   node: node,
-  ~parent: Dom.element,
-  ~cursor: Dom.element,
+  ~parent: DomTypes.node,
+  ~cursor: DomTypes.node,
   ~hooks: hooks,
-): Nullable.t<Dom.element> => {
+): Nullable.t<DomTypes.node> => {
   let node = unwrapKeyed(node)
   switch shape {
   | SComponent(inner) =>
@@ -478,10 +478,10 @@ let rec fillNode = (
 and fillChildren = (
   shapes: array<shape>,
   nodes: array<node>,
-  ~parent: Dom.element,
-  ~cursor: Nullable.t<Dom.element>,
+  ~parent: DomTypes.node,
+  ~cursor: Nullable.t<DomTypes.node>,
   ~hooks: hooks,
-): Nullable.t<Dom.element> => {
+): Nullable.t<DomTypes.node> => {
   let cursor = ref(cursor)
   let index = ref(0)
   let count = Array.length(shapes)
@@ -508,7 +508,7 @@ and fillChildren = (
 
 /* Fill one element of the clone from `node`. False when the structure does
    not match, before anything was written to the element. */
-and fillElement = (element: elementShape, node: node, ~el: Dom.element, ~hooks: hooks): bool =>
+and fillElement = (element: elementShape, node: node, ~el: DomTypes.node, ~hooks: hooks): bool =>
   switch node {
   | Element({tag, attrs, events, children, ref: ?elementRef}) =>
     if (
@@ -621,7 +621,7 @@ and fillElement = (element: elementShape, node: node, ~el: Dom.element, ~hooks: 
 
 /* What `render` returns for a fragment holding the result: the single node
    when there is one, the fragment itself otherwise. */
-let unwrapResult = (fragment: Dom.element): Dom.element =>
+let unwrapResult = (fragment: DomTypes.node): DomTypes.node =>
   switch RuntimeDom.getFirstChild(fragment)->Nullable.toOption {
   | Some(first) if first === Obj.magic(lastChild(fragment)) => first
   | _ => fragment
@@ -631,7 +631,7 @@ let unwrapResult = (fragment: Dom.element): Dom.element =>
    one and past the first build, by recording one while rendering. The very
    first build of a region is rendered plainly — a region that renders once
    should not pay for a skeleton it never clones. */
-let renderResolved = (cache: cache, node: node, ~hooks: hooks): Dom.element => {
+let renderResolved = (cache: cache, node: node, ~hooks: hooks): DomTypes.node => {
   let signature = signatureOf(node)
   let builds = cache.builds
   cache.builds = builds + 1
@@ -680,7 +680,7 @@ let renderResolved = (cache: cache, node: node, ~hooks: hooks): Dom.element => {
 
 /* A component at the root is evaluated first, so its result is what the
    templates are matched against. */
-let render = (cache: cache, node: node, ~hooks: hooks): Dom.element =>
+let render = (cache: cache, node: node, ~hooks: hooks): DomTypes.node =>
   switch unwrapKeyed(node) {
   | LazyComponent(fn) =>
     RuntimeContext.renderComponent(fn, node => renderResolved(cache, unwrapKeyed(node), ~hooks))

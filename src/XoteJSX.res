@@ -9,6 +9,10 @@ type element = View.node
 type component<'props> = 'props => element
 
 type componentLike<'props, 'return> = 'props => 'return
+/* Compiler hook for ReScript 13's generic JSX transform. The component
+   identity preserves polymorphic props and emits the same plain function.
+   ReScript 12's transform does not call this primitive. */
+external component: componentLike<'props, element> => component<'props> = "%component_identity"
 
 /* JSX functions for component creation - wrap in LazyComponent to defer evaluation.
  * This ensures component functions (which may create effects/computeds) are not
@@ -298,39 +302,39 @@ module Elements = {
     /* SVG attributes - xlink (legacy) */
     @as("xlink:href") xlinkHref?: 'xlinkHref,
     /* Event handlers */
-    onClick?: Dom.event => unit,
-    onInput?: Dom.event => unit,
-    onChange?: Dom.event => unit,
-    onSubmit?: Dom.event => unit,
-    onFocus?: Dom.event => unit,
-    onBlur?: Dom.event => unit,
-    onKeyDown?: Dom.event => unit,
-    onKeyUp?: Dom.event => unit,
-    onMouseEnter?: Dom.event => unit,
-    onMouseLeave?: Dom.event => unit,
-    onMouseDown?: Dom.event => unit,
-    onMouseMove?: Dom.event => unit,
-    onMouseUp?: Dom.event => unit,
-    onContextMenu?: Dom.event => unit,
+    onClick?: DomTypes.event => unit,
+    onInput?: DomTypes.event => unit,
+    onChange?: DomTypes.event => unit,
+    onSubmit?: DomTypes.event => unit,
+    onFocus?: DomTypes.event => unit,
+    onBlur?: DomTypes.event => unit,
+    onKeyDown?: DomTypes.event => unit,
+    onKeyUp?: DomTypes.event => unit,
+    onMouseEnter?: DomTypes.event => unit,
+    onMouseLeave?: DomTypes.event => unit,
+    onMouseDown?: DomTypes.event => unit,
+    onMouseMove?: DomTypes.event => unit,
+    onMouseUp?: DomTypes.event => unit,
+    onContextMenu?: DomTypes.event => unit,
     /* Pointer event handlers */
-    onPointerDown?: Dom.event => unit,
-    onPointerMove?: Dom.event => unit,
-    onPointerUp?: Dom.event => unit,
-    onPointerCancel?: Dom.event => unit,
-    onPointerEnter?: Dom.event => unit,
-    onPointerLeave?: Dom.event => unit,
-    onPointerOver?: Dom.event => unit,
-    onPointerOut?: Dom.event => unit,
-    onGotPointerCapture?: Dom.event => unit,
-    onLostPointerCapture?: Dom.event => unit,
+    onPointerDown?: DomTypes.event => unit,
+    onPointerMove?: DomTypes.event => unit,
+    onPointerUp?: DomTypes.event => unit,
+    onPointerCancel?: DomTypes.event => unit,
+    onPointerEnter?: DomTypes.event => unit,
+    onPointerLeave?: DomTypes.event => unit,
+    onPointerOver?: DomTypes.event => unit,
+    onPointerOut?: DomTypes.event => unit,
+    onGotPointerCapture?: DomTypes.event => unit,
+    onLostPointerCapture?: DomTypes.event => unit,
     /* Drag-and-drop event handlers */
-    onDrag?: Dom.event => unit,
-    onDragStart?: Dom.event => unit,
-    onDragEnd?: Dom.event => unit,
-    onDragOver?: Dom.event => unit,
-    onDragEnter?: Dom.event => unit,
-    onDragLeave?: Dom.event => unit,
-    onDrop?: Dom.event => unit,
+    onDrag?: DomTypes.event => unit,
+    onDragStart?: DomTypes.event => unit,
+    onDragEnd?: DomTypes.event => unit,
+    onDragOver?: DomTypes.event => unit,
+    onDragEnter?: DomTypes.event => unit,
+    onDragLeave?: DomTypes.event => unit,
+    onDrop?: DomTypes.event => unit,
     /* Children */
     children?: element,
   }
@@ -571,14 +575,14 @@ module Elements = {
   let pushEvent = (events, key: string, value: Obj.t) =>
     switch eventNames->Dict.get(key) {
     | Some(name) => {
-        let handler: Dom.event => unit = Obj.magic(value)
+        let handler: DomTypes.event => unit = Obj.magic(value)
         events->Array.push((name, handler))->ignore
       }
     | None => ()
     }
 
   /* Convert props to events array */
-  let propsToEvents = (props): array<(string, Dom.event => unit)> => {
+  let propsToEvents = (props): array<(string, DomTypes.event => unit)> => {
     let events = []
     let dict = propDict(props)
     dict

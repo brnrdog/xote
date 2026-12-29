@@ -52,7 +52,7 @@ Effect.run(() => {
 
 ## Event handlers
 ```rescript
-let increment = (_evt: Dom.event) => Signal.update(count, n => n + 1)
+let increment = (_evt: Xote.DomTypes.event) => Signal.update(count, n => n + 1)
 ```
 
 ## Effects with cleanup

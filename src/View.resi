@@ -87,7 +87,7 @@ type rec node = RuntimeNode.node =
   | Element({
       tag: string,
       attrs: array<(string, attrValue)>,
-      events: array<(string, Dom.event => unit)>,
+      events: array<(string, DomTypes.event => unit)>,
       children: array<node>,
       ref?: elementRef,
     })
@@ -496,7 +496,7 @@ let input = View.element("input", ~ref=field, ())
 let element: (
   string,
   ~attrs: array<(string, attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<node>=?,
   ~ref: elementRef=?,
   unit,
@@ -525,7 +525,7 @@ On the server no DOM is created, so a ref stays `None`.
 ## Examples
 
 ```rescript
-@send external focus: Dom.element => unit = "focus"
+@send external focus: DomTypes.node => unit = "focus"
 
 module Search = {
   @xote.component
@@ -552,13 +552,13 @@ module Ref: {
   A ref that also calls `callback` with the element each time one is handed
   over. The callback runs untracked.
   */
-  let fromCallback: (Dom.element => unit) => t
+  let fromCallback: (DomTypes.node => unit) => t
 
   /** The element, as a tracked read: an effect or computed that calls it re-runs when the element changes. */
-  let get: t => option<Dom.element>
+  let get: t => option<DomTypes.node>
 
   /** The element, without subscribing to it. */
-  let peek: t => option<Dom.element>
+  let peek: t => option<DomTypes.node>
 }
 
 /**
@@ -636,7 +636,7 @@ module Portal: {
   - `children` — what to render there.
   */
   type props = {
-    target?: Dom.element,
+    target?: DomTypes.node,
     children?: node,
   }
 
@@ -1176,11 +1176,11 @@ instead, use `Hydration.hydrate`, which reuses the existing DOM.
 ```rescript
 @val external document: {..} = "document"
 
-let container: Dom.element = document["getElementById"]("root")
+let container: DomTypes.node = document["getElementById"]("root")
 View.mount(<p> {View.text("Hello")} </p>, container)
 ```
 */
-let mount: (node, Dom.element) => unit
+let mount: (node, DomTypes.node) => unit
 
 /**
 `mount` by element id. Does nothing when no element has that id.

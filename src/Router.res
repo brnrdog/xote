@@ -20,7 +20,7 @@ type globalRouterState = {
   location: Signal.t<location>,
   basePath: ref<string>,
   mutable initialized: bool,
-  mutable popStateHandler: option<Dom.event => unit>,
+  mutable popStateHandler: option<DomTypes.event => unit>,
 }
 
 // Raw accessors are written as function literals so they never capture a
@@ -227,9 +227,9 @@ let saveScrollPosition = (): unit => {
 }
 
 @val @scope("window")
-external addEventListener: (string, Dom.event => unit) => unit = "addEventListener"
+external addEventListener: (string, DomTypes.event => unit) => unit = "addEventListener"
 
-@send external preventDefault: Dom.event => unit = "preventDefault"
+@send external preventDefault: DomTypes.event => unit = "preventDefault"
 
 // Parse current browser location from window.location
 // Strips base path from pathname to get app-relative path
@@ -265,7 +265,7 @@ let init = (~basePath as basePathArg: string="/", ()): unit => {
   // Only set up the popstate listener once
   // If already initialized, we don't add another listener
   if !state.initialized {
-    let handlePopState = (_evt: Dom.event) => {
+    let handlePopState = (_evt: DomTypes.event) => {
       Signal.set(location(), getCurrentLocation())
 
       // Restore scroll position from history state (for back/forward navigation)
@@ -401,7 +401,7 @@ let link = (
   warnIfNotInitialized("Router.link()")
   let target = parseTarget(to)
 
-  let handleClick = (_evt: Dom.event) => {
+  let handleClick = (_evt: DomTypes.event) => {
     preventDefault(_evt)
     push(target.pathname, ~search=target.search, ~hash=target.hash, ())
   }
@@ -434,7 +434,7 @@ module Link = {
      `XoteJSX.Elements`'s `attrs`. */
     attrs?: array<(string, 'attrs)>,
     /* Event handlers */
-    onClick?: Dom.event => unit,
+    onClick?: DomTypes.event => unit,
     /* Children */
     children?: View.node,
   }
@@ -492,7 +492,7 @@ module Link = {
     warnIfNotInitialized("Router.Link")
     let target = parseTarget(props.to)
 
-    let handleClick = (evt: Dom.event) => {
+    let handleClick = (evt: DomTypes.event) => {
       preventDefault(evt)
       push(target.pathname, ~search=target.search, ~hash=target.hash, ())
 

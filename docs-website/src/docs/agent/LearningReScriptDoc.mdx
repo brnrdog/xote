@@ -50,9 +50,9 @@ ReScript facts an agent needs to produce Xote code that compiles on the first tr
 | `enum` / tagged union | variant |
 | `console.log` | `Console.log`, `Console.log2` |
 | `setTimeout(f, 100)` | `setTimeout(f, 100)` via `@val external` |
-| `e.target.value` | `@get external target: Dom.event => {"value": string} = "target"` then `target(e)["value"]` |
-| `e.preventDefault()` | `@send external preventDefault: Dom.event => unit = "preventDefault"` |
-| `document.getElementById(id)` | `@val @scope("document") @return(nullable) external getElementById: string => option<Dom.element> = "getElementById"` |
+| `e.target.value` | `@get external target: Xote.DomTypes.event => {"value": string} = "target"` then `target(e)["value"]` |
+| `e.preventDefault()` | `@send external preventDefault: Xote.DomTypes.event => unit = "preventDefault"` |
+| `document.getElementById(id)` | `@val @scope("document") @return(nullable) external getElementById: string => option<Xote.DomTypes.node> = "getElementById"` |
 | `JSX className=` | `class=` |
 | `<input type="text">` | `<input type_="text" />` |
 
@@ -73,13 +73,13 @@ DOM interop used across the Xote docs:
 ```rescript
 @val external setTimeout: (unit => unit, int) => int = "setTimeout"
 @val @scope("window") external innerWidth: int = "innerWidth"
-@get external target: Dom.event => {"value": string} = "target"
-@send external preventDefault: Dom.event => unit = "preventDefault"
+@get external target: Xote.DomTypes.event => {"value": string} = "target"
+@send external preventDefault: Xote.DomTypes.event => unit = "preventDefault"
 @val @scope("document") @return(nullable)
-external getElementById: string => option<Dom.element> = "getElementById"
-@val external querySelector: string => Nullable.t<Dom.element> = "document.querySelector"
+external getElementById: string => option<Xote.DomTypes.node> = "getElementById"
+@val external querySelector: string => Nullable.t<Xote.DomTypes.node> = "document.querySelector"
 
-let el: option<Dom.element> = querySelector(".x")->Nullable.toOption
+let el: option<Xote.DomTypes.node> = querySelector(".x")->Nullable.toOption
 ```
 
 Reading an input's value in a Xote handler:

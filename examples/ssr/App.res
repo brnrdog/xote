@@ -23,10 +23,10 @@ let makeAppState = () => {
 /* The main App component */
 let app = (count, items, inputValue) =>
   () => {
-    let increment = (_: Dom.event) => Signal.update(count, n => n + 1)
-    let decrement = (_: Dom.event) => Signal.update(count, n => n - 1)
+    let increment = (_: Xote.DomTypes.event) => Signal.update(count, n => n + 1)
+    let decrement = (_: Xote.DomTypes.event) => Signal.update(count, n => n - 1)
 
-    let addItem = (_: Dom.event) => {
+    let addItem = (_: Xote.DomTypes.event) => {
       let value = Signal.peek(inputValue)
       if value != "" {
         Signal.update(items, arr => Array.concat(arr, [value]))
@@ -34,7 +34,7 @@ let app = (count, items, inputValue) =>
       }
     }
 
-    let handleInput = (evt: Dom.event) => {
+    let handleInput = (evt: Xote.DomTypes.event) => {
       ignore(evt)
       let value: string = %raw(`evt.target.value`)
       Signal.set(inputValue, value)

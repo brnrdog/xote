@@ -90,7 +90,7 @@ module ReducerCounter = {
 Custom hook port (debounce), `useMemo` port, keyed list, controlled input. Use when: porting a typical search component.
 
 ```rescript
-@get external target: Dom.event => {..} = "target"
+@get external target: Xote.DomTypes.event => {..} = "target"
 @val external setTimeout: (unit => unit, int) => int = "setTimeout"
 @val external clearTimeout: int => unit = "clearTimeout"
 

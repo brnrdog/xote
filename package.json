@@ -118,6 +118,8 @@
     "test": "npx rescript && node tests/Tests.res.mjs && node tests/AsyncTests.res.mjs && node tests/JSXRuntime_test.mjs && node tests/DevMode_test.mjs && npm run test:exports && npm run test:boundary",
     "test:exports": "node tests/PublicExports_test.mjs",
     "test:boundary": "node scripts/consumer-boundary-test.mjs",
+    "test:boundary:v13": "node scripts/consumer-boundary-test.mjs --v13",
+    "test:compat:v13": "node scripts/consumer-boundary-test.mjs --v13 --ppx",
     "ppx:build": "sh ppx/build.sh",
     "lens:test": "cd lens && npm test",
     "ppx:test": "sh ppx/example/setup.sh && sh ppx/build.sh && cd ppx/example && npx rescript clean && npm run build && npm run verify && npm run golden && npm run sitemap"

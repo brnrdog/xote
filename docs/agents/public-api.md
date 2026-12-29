@@ -20,7 +20,9 @@ The root `xote` entry is client-focused and does not export router, SSR, hydrati
 
 **The public API is what the `.resi` interface files in `src/` declare. Nothing else.**
 
-Twenty modules are public: `View`, `Html`, `XoteJSX`, `MaybeSignal`, `Prop`, `Route`, `Router`, `SSR`, `SSRContext`, `SSRState`, `Hydration`, `Mdx`, `Signal`, `Computed`, `Effect`, `Async`, `Context`, `Resource`, `Devtools`, `DevtoolsPanel`. All of them except `XoteJSX` ship a `.resi` that lists exactly the values, types and nested modules they export. A `.resi` narrows both the ReScript surface and the emitted JavaScript, so `dist/` stays clean too.
+Twenty-one modules are public: `View`, `Html`, `XoteJSX`, `MaybeSignal`, `Prop`, `Route`, `Router`, `SSR`, `SSRContext`, `SSRState`, `Hydration`, `Mdx`, `Signal`, `Computed`, `Effect`, `Async`, `Context`, `Resource`, `Devtools`, `DevtoolsPanel`, `DomTypes`. All of them except `XoteJSX` ship a `.resi` that lists exactly the values, types and nested modules they export. A `.resi` narrows both the ReScript surface and the emitted JavaScript, so `dist/` stays clean too.
+
+`DomTypes` is a type-only module, so it has no JavaScript entrypoint. Its node and event declarations use native class identities; ReScript 13 can coerce independently bound compatible classes with `:>`.
 
 Everything else in `src/` is an internal `Runtime*` module. Public modules use them but never re-export them — no `module DOM = RuntimeDom` style aliases, because an alias inside a public module republishes the internal.
 

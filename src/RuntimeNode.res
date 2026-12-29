@@ -23,8 +23,8 @@ type attrValue =
  handed over once it is in the document (see `RuntimeLifecycle`): written to
  `element`, and passed to `callback` when there is one. */
 type elementRef = {
-  element: Signal.t<option<Dom.element>>,
-  callback: Nullable.t<Dom.element => unit>,
+  element: Signal.t<option<DomTypes.node>>,
+  callback: Nullable.t<DomTypes.node => unit>,
 }
 
 /* Virtual node types */
@@ -32,7 +32,7 @@ type rec node =
   | Element({
       tag: string,
       attrs: array<(string, attrValue)>,
-      events: array<(string, Dom.event => unit)>,
+      events: array<(string, DomTypes.event => unit)>,
       children: array<node>,
       ref?: elementRef,
     })

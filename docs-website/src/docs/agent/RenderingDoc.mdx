@@ -46,8 +46,8 @@ Rendering in Xote builds DOM once and then updates individual reactive leaves (o
 
 ### Events
 
-22. Event props take `Dom.event => unit` and are attached once (never reactive, never re-bound). Supported props: `onClick`, `onInput`, `onChange`, `onSubmit`, `onFocus`, `onBlur`, `onKeyDown`, `onKeyUp`, `onMouseEnter`, `onMouseLeave`, `onMouseDown`, `onMouseMove`, `onMouseUp`, `onContextMenu`, `onPointerDown`, `onPointerMove`, `onPointerUp`, `onPointerCancel`, `onPointerEnter`, `onPointerLeave`, `onPointerOver`, `onPointerOut`, `onGotPointerCapture`, `onLostPointerCapture`, `onDrag`, `onDragStart`, `onDragEnd`, `onDragOver`, `onDragEnter`, `onDragLeave`, `onDrop`. Other events: `View.element(tag, ~events=[("name", handler)], ())`.
-23. `onChange` is the native `change` event (fires on commit for text inputs); for per-keystroke updates use `onInput`. Xote has no synthetic event system and no helper to read `event.target.value`: declare a binding, for example `@get external target: Dom.event => {..} = "target"` and read `target(event)["value"]`.
+22. Event props take `Xote.DomTypes.event => unit` and are attached once (never reactive, never re-bound). Supported props: `onClick`, `onInput`, `onChange`, `onSubmit`, `onFocus`, `onBlur`, `onKeyDown`, `onKeyUp`, `onMouseEnter`, `onMouseLeave`, `onMouseDown`, `onMouseMove`, `onMouseUp`, `onContextMenu`, `onPointerDown`, `onPointerMove`, `onPointerUp`, `onPointerCancel`, `onPointerEnter`, `onPointerLeave`, `onPointerOver`, `onPointerOut`, `onGotPointerCapture`, `onLostPointerCapture`, `onDrag`, `onDragStart`, `onDragEnd`, `onDragOver`, `onDragEnter`, `onDragLeave`, `onDrop`. Other events: `View.element(tag, ~events=[("name", handler)], ())`.
+23. `onChange` is the native `change` event (fires on commit for text inputs); for per-keystroke updates use `onInput`. Xote has no synthetic event system and no helper to read `event.target.value`: declare a binding, for example `@get external target: Xote.DomTypes.event => {..} = "target"` and read `target(event)["value"]`.
 24. Handlers run outside any tracking scope; a `Signal.get` inside a handler subscribes nothing.
 
 ### Lists
@@ -124,7 +124,7 @@ let error: Signal.t<option<string>> = Signal.make(None)
 Controlled text input. Use when: binding an input to a signal.
 
 ```rescript
-@get external target: Dom.event => {..} = "target"
+@get external target: Xote.DomTypes.event => {..} = "target"
 
 @xote.component
 let make = () =>

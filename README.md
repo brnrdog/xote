@@ -22,9 +22,15 @@ Xote is a lightweight [ReScript](https://rescript-lang.org/) library for buildin
 
 **[Read the documentation →](https://xote.dev/docs)**
 
+## Compiler compatibility
+
+Xote's DOM boundary uses `Xote.DomTypes.node` and `Xote.DomTypes.event`. The renderer handles text nodes, comments and fragments as well as elements, so its native node type is deliberately not restricted to `Element`. In ReScript 13, independently bound native classes can be safely coerced with `:>`; no cast is needed at runtime.
+
+The old ReScript 12 `Dom.element` / `Dom.event` types have been removed from ReScript 13. This changes explicitly annotated DOM callbacks, refs and containers: update them to Xote's types or use the appropriate typed boundary in your DOM binding. Existing inferred JSX callbacks continue to infer Xote's event type. If you need the exact old nominal DOM types, stay on the preceding Xote release. The v12 test suite still uses Zekr 1.x; a separate released-package consumer check compiles and exercises mount, SSR and hydration on ReScript 13.0.0-alpha.8.
+
 ## Quick start
 
-Install Xote in a ReScript 12 project:
+Install Xote in a ReScript 12 project (also tested with ReScript 13.0.0-alpha.8):
 
 ```bash
 npm install xote

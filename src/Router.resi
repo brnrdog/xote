@@ -260,7 +260,7 @@ module Link: {
     @as("aria-label") ariaLabel?: 'ariaLabel,
     /** Escape hatch for attributes with no prop of their own, merged after them */
     attrs?: array<(string, 'attrs)>,
-    onClick?: Dom.event => unit,
+    onClick?: DomTypes.event => unit,
     children?: View.node,
   }
 

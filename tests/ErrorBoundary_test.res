@@ -26,7 +26,7 @@ let find = (container, selector) =>
   querySelector(container, selector)->Nullable.toOption->Option.getOrThrow
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 
@@ -334,7 +334,7 @@ let suite = Zekr.suite(
       let title = Signal.make("home")
       let errors = ref(0)
       let raised = try {
-        View.mount(
+        LegacyTestDom.mount(
           <div>
             {header(title)}
             <View.ErrorBoundary fallback onError={_ => errors := errors.contents + 1}>
@@ -385,7 +385,7 @@ let suite = Zekr.suite(
     test("without a boundary a failure propagates as before", () => {
       let fails = Signal.make(true)
       let raised = try {
-        View.mount(<div> <Fragile fails /> </div>, Dom.render("").container)
+        LegacyTestDom.mount(<div> <Fragile fails /> </div>, Dom.render("").container)
         false
       } catch {
       | Boom(_) => true
@@ -438,7 +438,7 @@ let suite = Zekr.suite(
       let html = SSR.renderToString(component)
       let {container} = Dom.render(html)
       Signal.set(fails, false)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       combineResults([
         assertTrue(String.includes(html, "class=\"fallback\"")),
         assertEqual(texts(container, ".ok"), ["fragile"]),

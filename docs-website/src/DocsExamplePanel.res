@@ -3,14 +3,14 @@
 // sets how much of the code is visible: drag it, or use the arrow keys, Home
 // and End. Code taller than its pane scrolls.
 
-@send external setPointerCapture: (Dom.element, int) => unit = "setPointerCapture"
-@get external currentTarget: Dom.event => Dom.element = "currentTarget"
-@get external pointerId: Dom.event => int = "pointerId"
-@get external clientY: Dom.event => float = "clientY"
-@get external key: Dom.event => string = "key"
-@send external preventDefault: Dom.event => unit = "preventDefault"
-@send external getBoundingClientRect: Dom.element => {"height": float} = "getBoundingClientRect"
-@get external scrollHeight: Dom.element => float = "scrollHeight"
+@send external setPointerCapture: (Xote.DomTypes.node, int) => unit = "setPointerCapture"
+@get external currentTarget: Xote.DomTypes.event => Xote.DomTypes.node = "currentTarget"
+@get external pointerId: Xote.DomTypes.event => int = "pointerId"
+@get external clientY: Xote.DomTypes.event => float = "clientY"
+@get external key: Xote.DomTypes.event => string = "key"
+@send external preventDefault: Xote.DomTypes.event => unit = "preventDefault"
+@send external getBoundingClientRect: Xote.DomTypes.node => {"height": float} = "getBoundingClientRect"
+@get external scrollHeight: Xote.DomTypes.node => float = "scrollHeight"
 
 // The code pane's height before anyone drags: at most this, less when the
 // code is shorter (see .docs-example-code-pre in site.css).

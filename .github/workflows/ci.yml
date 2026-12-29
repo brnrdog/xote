@@ -64,6 +64,9 @@ jobs:
       - name: Build & verify @xote.component ppx
         run: npm run ppx:test
 
+      - name: Check public consumer and PPX with ReScript 13 alpha.8
+        run: npm run test:compat:v13
+
       # xote-lens (lens/) is the devtools CLI and MCP server. Its tests drive a
       # fixture app compiled through the ppx built above.
       - name: Test xote-lens devtools

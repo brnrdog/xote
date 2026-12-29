@@ -24,4 +24,4 @@
 /* Mount the panel into `target` (default: `document.body`), collapsed to a
    launcher unless `expanded`. Returns the function that removes it and
    releases its reactive state. */
-let mount: (~target: Dom.element=?, ~expanded: bool=?, unit) => unit => unit
+let mount: (~target: DomTypes.node=?, ~expanded: bool=?, unit) => unit => unit

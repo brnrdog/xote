@@ -30,7 +30,7 @@ This page is an executable setup checklist for a new or existing ReScript 12 pro
 | Name | Signature | Behaviour |
 | --- | --- | --- |
 | `View.mountById` | `(View.node, string) => unit` | renders the node into the element with that id; logs `Container element not found: <id>` to the console if missing |
-| `View.mount` | `(View.node, Dom.element) => unit` | renders into a given element |
+| `View.mount` | `(View.node, Xote.DomTypes.node) => unit` | renders into a given element |
 
 ## Patterns
 

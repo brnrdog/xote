@@ -27,7 +27,7 @@ let classFor = unit =>
   | Kelvin => "temp-display temp-kelvin"
   }
 
-@get external target: Dom.event => {"value": string} = "target"
+@get external target: Xote.DomTypes.event => {"value": string} = "target"
 
 // ---- Step 1: a static display ----
 
@@ -109,7 +109,7 @@ module DomInspector = {
   let idCounter = ref(0)
   let maxEntries = 6
 
-  @val external getById: string => Nullable.t<Dom.element> = "document.getElementById"
+  @val external getById: string => Nullable.t<Xote.DomTypes.node> = "document.getElementById"
   @val external queueMicrotask: (unit => unit) => unit = "queueMicrotask"
 
   let describeTextTarget = (target: 'a): string => {
@@ -164,7 +164,7 @@ module DomInspector = {
         }
 
         let mkObserver: ('a => unit) => 'b = %raw(`handler => new MutationObserver(handler)`)
-        let observeFn: ('b, Dom.element, 'c) => unit = %raw(`(observer, el, init) => observer.observe(el, init)`)
+        let observeFn: ('b, Xote.DomTypes.node, 'c) => unit = %raw(`(observer, el, init) => observer.observe(el, init)`)
         let disconnectFn: 'b => unit = %raw(`observer => observer.disconnect()`)
         let observer = mkObserver(handler)
         let disposed = ref(false)

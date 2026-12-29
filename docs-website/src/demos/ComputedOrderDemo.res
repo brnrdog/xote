@@ -6,18 +6,18 @@ let subtotal = Computed.make(() => Signal.get(unitPrice) * Signal.get(quantity))
 let shippingCost = Computed.make(() => if Signal.get(expressShipping) { 15 } else { 0 })
 let total = Computed.make(() => Signal.get(subtotal) + Signal.get(shippingCost))
 
-let decreaseQuantity = (_evt: Dom.event) => {
+let decreaseQuantity = (_evt: Xote.DomTypes.event) => {
   Signal.update(quantity, current => if current > 1 { current - 1 } else { 1 })
 }
 
-let increaseQuantity = (_evt: Dom.event) => {
+let increaseQuantity = (_evt: Xote.DomTypes.event) => {
   Signal.update(quantity, current => current + 1)
 }
 
-let setStandard = (_evt: Dom.event) => Signal.set(unitPrice, 24)
-let setPremium = (_evt: Dom.event) => Signal.set(unitPrice, 42)
-let setStandardShipping = (_evt: Dom.event) => Signal.set(expressShipping, false)
-let setExpressShipping = (_evt: Dom.event) => Signal.set(expressShipping, true)
+let setStandard = (_evt: Xote.DomTypes.event) => Signal.set(unitPrice, 24)
+let setPremium = (_evt: Xote.DomTypes.event) => Signal.set(unitPrice, 42)
+let setStandardShipping = (_evt: Xote.DomTypes.event) => Signal.set(expressShipping, false)
+let setExpressShipping = (_evt: Xote.DomTypes.event) => Signal.set(expressShipping, true)
 
 @xote.component
 let make = () => {

@@ -494,7 +494,7 @@ let suite = Zekr.asyncSuite(
       let html = SSR.renderToString(component)
       let serverFetches = fetches.contents
       let {container} = Dom.render(html)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       fetch.resolve("ada")
       await settle()
       combineResults([

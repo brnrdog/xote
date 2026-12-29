@@ -120,7 +120,7 @@ let suite = Zekr.suite(
     test("Router.link keeps search and hash separate from pathname", () => {
       Router.init()
       let {container} = Dom.render("")
-      View.mount(
+      LegacyTestDom.mount(
         Router.link(
           ~to="/docs/api/signal?tab=read#signal-get",
           ~children=[View.text("Signal.get")],
@@ -147,7 +147,7 @@ let suite = Zekr.suite(
       let {container} = Dom.render("")
       let clicked = ref(false)
 
-      View.mount(
+      LegacyTestDom.mount(
         <Router.Link
           to="/docs/api/computed?tab=derive#computed-make"
           class="api-link"
@@ -179,7 +179,7 @@ let suite = Zekr.suite(
       Router.init()
       let {container} = Dom.render("")
 
-      View.mount(
+      LegacyTestDom.mount(
         <Router.Link
           to="/docs"
           attrs=[
@@ -207,7 +207,7 @@ let suite = Zekr.suite(
       Router.init()
       useImmediateMicrotask()
       let container = makeGlobalContainer()
-      View.mount(
+      LegacyTestDom.mount(
         Html.div(
           ~children=[
             Router.link(
@@ -236,7 +236,7 @@ let suite = Zekr.suite(
       Router.init()
       useImmediateMicrotask()
       let container = makeGlobalContainer()
-      View.mount(
+      LegacyTestDom.mount(
         <div>
           <Router.Link to="/docs/api/view#view%20text">
             {View.text("View.Text")}

@@ -58,7 +58,7 @@ let make = () => {
 
   let results = Async.make(() => searchFruits(Signal.get(query)))
 
-  let onInput = (event: Dom.event) => {
+  let onInput = (event: Xote.DomTypes.event) => {
     let target: {"value": string} = (event->Obj.magic)["target"]
     Signal.set(text, target["value"])
   }

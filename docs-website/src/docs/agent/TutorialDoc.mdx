@@ -84,13 +84,13 @@ let make = (~value: Signal.t<float>, ~unit: tempUnit) =>
 // Converter.res
 open Units
 
-@get external target: Dom.event => {"value": string} = "target"
+@get external target: Xote.DomTypes.event => {"value": string} = "target"
 
 let celsius = Signal.make(22.0)
 let fahrenheit = Computed.make(() => Signal.get(celsius)->toFahrenheit)
 let kelvin = Computed.make(() => Signal.get(celsius)->toKelvin)
 
-let onSlide = (event: Dom.event) =>
+let onSlide = (event: Xote.DomTypes.event) =>
   switch Float.fromString(target(event)["value"]) {
   | Some(value) => Signal.set(celsius, value)
   | None => ()

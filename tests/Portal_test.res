@@ -27,7 +27,7 @@ let find = (root, selector) => querySelector(root, selector)->Nullable.toOption
 let text = (root, selector) => find(root, selector)->Option.map(Zekr__DomBindings.textContent)
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 
@@ -55,8 +55,8 @@ module Modal = {
   @jsx.component
   let make = (~target: domElement, ~seen: ref<bool>) => {
     let field = View.Ref.make()
-    View.onMount(() => seen := View.Ref.peek(field)->Option.mapOr(false, isConnected))
-    <View.Portal target> <input ref=field /> </View.Portal>
+    View.onMount(() => seen := LegacyTestDom.peek(field)->Option.mapOr(false, isConnected))
+    <View.Portal target={LegacyTestDom.toNode(target)}> <input ref=field /> </View.Portal>
   }
 }
 
@@ -69,7 +69,7 @@ let suite = Zekr.suite(
       let _ = mountTo(
         <div class="host">
           <span class="before" />
-          <View.Portal target> <p class="portaled"> {View.text("Hello")} </p> </View.Portal>
+          <View.Portal target={LegacyTestDom.toNode(target)}> <p class="portaled"> {View.text("Hello")} </p> </View.Portal>
           <span class="after" />
         </div>,
         container,
@@ -96,7 +96,7 @@ let suite = Zekr.suite(
       let ticks = Signal.make(0)
       let _ = mountTo(
         <View.Show when_={MaybeSignal.reactive(shown)}>
-          <View.Portal target>
+          <View.Portal target={LegacyTestDom.toNode(target)}>
             <p class="portaled"> {View.signalText(() => Int.toString(Signal.get(ticks)))} </p>
             <p class="second" />
           </View.Portal>
@@ -118,7 +118,7 @@ let suite = Zekr.suite(
       let items = Signal.make(["a", "b"])
       let _ = mountTo(
         <View.Show when_={MaybeSignal.reactive(shown)}>
-          <View.Portal target>
+          <View.Portal target={LegacyTestDom.toNode(target)}>
             <View.KeyedFor
               each={MaybeSignal.reactive(items)}
               by={id => id}
@@ -143,7 +143,7 @@ let suite = Zekr.suite(
       let ticks = Signal.make(0)
       let _ = mountTo(
         <View.ErrorBoundary fallback={(_, _) => <p class="fallback" />}>
-          <View.Portal target>
+          <View.Portal target={LegacyTestDom.toNode(target)}>
             <p class="first" />
             <FailsFirstRun />
             <p class="ticks"> {View.signalText(() => Int.toString(Signal.get(ticks)))} </p>
@@ -169,7 +169,7 @@ let suite = Zekr.suite(
       let target = freshTarget()
       let count = Signal.make(1)
       let _ = mountTo(
-        <View.Portal target>
+        <View.Portal target={LegacyTestDom.toNode(target)}>
           <p class="count"> {View.signalText(() => Int.toString(Signal.get(count)))} </p>
         </View.Portal>,
         container,
@@ -182,7 +182,7 @@ let suite = Zekr.suite(
       let target = freshTarget()
       let _ = mountTo(
         <Context.Provider context=theme value="dark">
-          <View.Portal target>
+          <View.Portal target={LegacyTestDom.toNode(target)}>
             {View.LazyComponent(() => <p class="themed"> {View.text(Context.use(theme))} </p>)}
           </View.Portal>
         </Context.Provider>,
@@ -196,12 +196,12 @@ let suite = Zekr.suite(
       let field = View.Ref.make()
       let mounted = ref(false)
       let _ = mountTo(
-        <View.Portal target>
+        <View.Portal target={LegacyTestDom.toNode(target)}>
           {View.LazyComponent(
             () => {
               View.onMount(() =>
                 mounted :=
-                  View.Ref.peek(field)->Option.mapOr(false, element =>
+                  LegacyTestDom.peek(field)->Option.mapOr(false, element =>
                     isConnected(element) && contains(target, element)
                   )
               )
@@ -218,7 +218,7 @@ let suite = Zekr.suite(
       let target = freshTarget()
       let _ = mountTo(
         <View.ErrorBoundary fallback={(_, _) => <p class="fallback" />}>
-          <View.Portal target>
+          <View.Portal target={LegacyTestDom.toNode(target)}>
             <p class="first" />
             {View.LazyComponent(() => throw(Boom))}
           </View.Portal>
@@ -235,12 +235,12 @@ let suite = Zekr.suite(
       let component = () =>
         <div class="host">
           <span class="before" />
-          <View.Portal target> <p class="portaled" /> </View.Portal>
+          <View.Portal target={LegacyTestDom.toNode(target)}> <p class="portaled" /> </View.Portal>
           <span class="after" />
         </div>
       let html = SSR.renderToString(component)
       let {container} = Dom.render(html)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       combineResults([
         assertFalse(String.includes(html, "portaled")),
         assertTrue(find(target, ".portaled")->Option.isSome),

@@ -38,11 +38,11 @@ A Xote form is plain HTML elements bound to signals: each field's `value` (or `c
 | `disabled` prop | same as `checked` | Sets `el.disabled`. |
 | `type_` prop | string | Renders `type` (`type` is a ReScript keyword). |
 | `for_` prop | string | Renders `for` on `<label>`. |
-| `onInput`, `onChange`, `onSubmit`, `onFocus`, `onBlur`, `onKeyDown` | `Dom.event => unit` | DOM event listeners. |
+| `onInput`, `onChange`, `onSubmit`, `onFocus`, `onBlur`, `onKeyDown` | `Xote.DomTypes.event => unit` | DOM event listeners. |
 | `attrs` | `array<(string, 'a)>` | Any other attribute; all entries share one type (see Styling guide). |
 | `ref` | `View.Ref.t` | Receives the element (7.2.0). |
 | `View.Ref.make` | `unit => View.Ref.t` | Creates a ref. |
-| `View.Ref.peek` | `View.Ref.t => option<Dom.element>` | Reads the element without tracking. |
+| `View.Ref.peek` | `View.Ref.t => option<Xote.DomTypes.node>` | Reads the element without tracking. |
 | `View.onMount` | `(unit => unit) => unit` | Runs after the component's DOM is in the document; never on the server. |
 | `Signal.batch` | `(unit => 'a) => 'a` | Defers notifications until the outermost batch ends. |
 | `Computed.make` | `(unit => 'a, ~name: string=?, ~equals: ('a, 'a) => bool=?) => Signal.t<'a>` | Derived value. |
@@ -51,10 +51,10 @@ Event bindings to declare (canonical set):
 
 ```rescript
 // src/FormEvent.res
-@get external target: Dom.event => Dom.element = "target"
-@get external value: Dom.element => string = "value"
-@get external checked: Dom.element => bool = "checked"
-@send external preventDefault: Dom.event => unit = "preventDefault"
+@get external target: Xote.DomTypes.event => Xote.DomTypes.node = "target"
+@get external value: Xote.DomTypes.node => string = "value"
+@get external checked: Xote.DomTypes.node => bool = "checked"
+@send external preventDefault: Xote.DomTypes.event => unit = "preventDefault"
 ```
 
 ## Patterns
@@ -144,7 +144,7 @@ let emailError = Computed.make(() =>
 )
 let canSubmit = Computed.make(() => Signal.get(emailError) == None && !Signal.get(submitting))
 
-let submit = (evt: Dom.event) => {
+let submit = (evt: Xote.DomTypes.event) => {
   preventDefault(evt)
   if Signal.peek(canSubmit) {
     Signal.set(submitting, true)
@@ -180,7 +180,7 @@ let make = () =>
 **Focus a field when it appears** (7.2.0) — Use when: a dialog or search box opens.
 
 ```rescript
-@send external focus: Dom.element => unit = "focus"
+@send external focus: Xote.DomTypes.node => unit = "focus"
 
 @xote.component
 let make = () => {

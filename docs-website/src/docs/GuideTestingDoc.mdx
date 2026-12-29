@@ -1,4 +1,4 @@
-This guide sets up a small test suite for a Xote app: plain tests for your state, DOM tests for components, string tests for server rendering, and async tests for resources. It uses the same tools Xote uses for its own tests.
+This guide uses Zekr 1.x on ReScript 12 and sets up a small test suite for a Xote app: plain tests for your state, DOM tests for components, string tests for server rendering, and async tests for resources. It uses the same tools Xote uses for its own tests.
 
 ## Set up the tools
 
@@ -114,9 +114,13 @@ let make = (~start=0) => {
 ```
 
 ```rescript
+// Zekr 1.x on ReScript 12 only: both types describe the same actual DOM node.
+// Declare before open! Zekr, where Dom refers to Zekr's helpers.
+external testNode: Dom.element => Xote.DomTypes.node = "%identity"
+
 test("clicking the button counts up", () => {
   let {container} = Dom.render("")
-  View.mount(<Counter start=1 />, container)
+  View.mount(<Counter start=1 />, testNode(container))
   let button = Dom.Query.getByRole(container, "button")
   Dom.Event.click(button)
   Dom.Assert.toHaveTextContent(button, "Clicked 2")
@@ -127,7 +131,7 @@ Updates are synchronous, so the DOM is current as soon as the click returns. The
 
 `Dom.Query` also has `getByText`, `getByLabelText`, `getByPlaceholder` and `getByTestId`. `Dom.Event` has `typeText`, `clear`, `check` and `selectOptions` for forms. Pass `~afterEach=Dom.cleanup` to `suite` to remove each test's container when it ends.
 
-> **Info:** After `open! Zekr`, `Dom` means Zekr's DOM helpers. If you need the standard `Dom.element` type in a test file, alias it before the `open`: `type domElement = Dom.element`.
+> **Info:** After `open! Zekr`, `Dom` means Zekr's DOM helpers. Zekr 1.x uses the old ReScript 12 DOM types. Xote exposes `Xote.DomTypes.node` and `Xote.DomTypes.event`; the repository uses a test-only adapter for the same underlying DOM objects.
 
 ## Check server-rendered HTML
 

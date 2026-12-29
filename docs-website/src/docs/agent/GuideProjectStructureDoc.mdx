@@ -39,7 +39,7 @@ A Xote app is a ReScript 12 project that compiles each `.res` file to an ES modu
 | Name | Signature | Behaviour |
 | --- | --- | --- |
 | `View.mountById` | `(View.node, string) => unit` | Renders into the element with that id. |
-| `View.mount` | `(View.node, Dom.element) => unit` | Renders into an element. |
+| `View.mount` | `(View.node, Xote.DomTypes.node) => unit` | Renders into an element. |
 | `Context.make` | `'a => Context.t<'a>` | Creates a context with a default value. |
 | `Context.provide` | `(Context.t<'a>, 'a) => unit` | In a component body: provides a value to what that component renders. Raises elsewhere. |
 | `Context.use` | `Context.t<'a> => 'a` | In a component body: nearest provided value, else the default. |

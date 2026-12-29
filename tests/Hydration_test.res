@@ -45,7 +45,7 @@ let suite = Zekr.suite(
         Html.div(~children=[Html.p(~children=[View.text("Server rendered")], ())], ())
       let ssrHtml = SSR.renderToString(component)
       let {container} = Dom.render(ssrHtml)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       Dom.Assert.toHaveTextContent(container, "Server rendered")
     }),
     test("reactive text becomes interactive after hydration", () => {
@@ -57,7 +57,7 @@ let suite = Zekr.suite(
         )
       let ssrHtml = SSR.renderToString(component)
       let {container} = Dom.render(ssrHtml)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let r1 = Dom.Assert.toHaveTextContent(container, "Count: 0")
       Signal.set(count, 5)
       let r2 = Dom.Assert.toHaveTextContent(container, "Count: 5")
@@ -75,7 +75,7 @@ let suite = Zekr.suite(
         )
       let ssrHtml = SSR.renderToString(component)
       let {container} = Dom.render(ssrHtml)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       Signal.set(name, "ada")
       Dom.Assert.toHaveTextContent(container, "adaafter")
     }),
@@ -89,7 +89,7 @@ let suite = Zekr.suite(
         )
       let ssrHtml = SSR.renderToString(component)
       let {container} = Dom.render(ssrHtml)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let btn = Dom.Query.getByRole(container, "button")
       Dom.Event.click(btn)
       assertTrue(clicked.contents)
@@ -100,7 +100,7 @@ let suite = Zekr.suite(
         Html.div(~attrs=[View.signalAttr("class", cls)], ~children=[View.text("box")], ())
       let ssrHtml = SSR.renderToString(component)
       let {container} = Dom.render(ssrHtml)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let el = Dom.Query.getByText(container, "box")
       let r1 = Dom.Assert.toHaveClass(el, "initial")
       Signal.set(cls, "updated")
@@ -117,7 +117,7 @@ let suite = Zekr.suite(
         )
       let ssrHtml = SSR.renderToString(component)
       let {container} = Dom.render(ssrHtml)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let el = Dom.Query.getByText(container, "panel")
       let r1 = Dom.Assert.toHaveAttribute(el, "data-open", ~value="")
       Signal.set(open_, false)
@@ -143,7 +143,7 @@ let suite = Zekr.suite(
         )
       let ssrHtml = SSR.renderToString(component)
       let {container} = Dom.render(ssrHtml)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let heading = Dom.Query.getByRole(container, "heading")
       let r1 = Dom.Assert.toHaveTextContent(heading, "Title")
       let content = Dom.Query.getByText(container, "Content")
@@ -166,7 +166,7 @@ let suite = Zekr.suite(
       let rows = Signal.make([at(0), at(1), at(2)])
       let component = () => keyedList(rows)
       let {container} = Dom.render(SSR.renderToString(component))
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let r1 = assertEqual(rowTexts(container), ["Apple", "Banana", "Cherry"])
       stampRows(container)
       /* Reuse the instances: the reconciler rebuilds a key whose identity
@@ -190,7 +190,7 @@ let suite = Zekr.suite(
       let rows = Signal.make([at(0), at(1), at(2), at(3)])
       let component = () => keyedList(rows)
       let {container} = Dom.render(SSR.renderToString(component))
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       stampRows(container)
       /* Swapping the ends leaves b and c in order, so a minimal reconciler moves
          two nodes. Rebuilding the list from the signal instead of adopting what
@@ -230,7 +230,7 @@ let suite = Zekr.suite(
           (),
         )
       let {container} = Dom.render(SSR.renderToString(component))
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let firstRow = Dom.Query.findAllByRole(container, "listitem")->Array.getUnsafe(0)
       Dom.Event.click(firstRow)
       let clicked = assertEqual(clicks.contents, 1)
@@ -261,7 +261,7 @@ let suite = Zekr.suite(
           fallback: Html.p(~children=[View.text("empty")], ()),
         })
       let {container} = Dom.render(SSR.renderToString(component))
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let r1 = Dom.Assert.toHaveTextContent(container, "empty")
       Signal.set(show, true)
       let listed = Dom.Assert.toHaveTextContent(container, "ab")

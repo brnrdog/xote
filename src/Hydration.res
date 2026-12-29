@@ -16,19 +16,19 @@ module DOMWalker = {
   let commentNode = 8
 
   /* Get node type */
-  @get external nodeType: Dom.element => int = "nodeType"
+  @get external nodeType: DomTypes.node => int = "nodeType"
 
   /* Get node value (for comments/text) */
-  @get external nodeValue: Dom.element => Nullable.t<string> = "nodeValue"
+  @get external nodeValue: DomTypes.node => Nullable.t<string> = "nodeValue"
 
   /* Get first child */
-  @get external firstChild: Dom.element => Nullable.t<Dom.element> = "firstChild"
+  @get external firstChild: DomTypes.node => Nullable.t<DomTypes.node> = "firstChild"
 
   /* Get next sibling */
-  @get external nextSibling: Dom.element => Nullable.t<Dom.element> = "nextSibling"
+  @get external nextSibling: DomTypes.node => Nullable.t<DomTypes.node> = "nextSibling"
 
   /* Check if node is a comment with specific content */
-  let isMarker = (node: Dom.element, marker: string): bool => {
+  let isMarker = (node: DomTypes.node, marker: string): bool => {
     if nodeType(node) == commentNode {
       switch nodeValue(node)->Nullable.toOption {
       | Some(value) => value == marker
@@ -40,7 +40,7 @@ module DOMWalker = {
   }
 
   /* Check if node is a comment starting with prefix */
-  let isMarkerPrefix = (node: Dom.element, prefix: string): bool => {
+  let isMarkerPrefix = (node: DomTypes.node, prefix: string): bool => {
     if nodeType(node) == commentNode {
       switch nodeValue(node)->Nullable.toOption {
       | Some(value) => String.startsWith(value, prefix)
@@ -52,7 +52,7 @@ module DOMWalker = {
   }
 
   /* Extract key from keyed item marker <!--k:KEY--> */
-  let extractKey = (node: Dom.element): option<string> => {
+  let extractKey = (node: DomTypes.node): option<string> => {
     if nodeType(node) == commentNode {
       switch nodeValue(node)->Nullable.toOption {
       | Some(value) if String.startsWith(value, RuntimeHydrationMarkers.keyedItemPrefixContent) =>
@@ -68,12 +68,12 @@ module DOMWalker = {
 
   /* Walker state for iterating through children */
   type t = {
-    mutable current: option<Dom.element>,
-    parent: Dom.element,
+    mutable current: option<DomTypes.node>,
+    parent: DomTypes.node,
   }
 
   /* Create a walker starting at first child */
-  let make = (parent: Dom.element): t => {
+  let make = (parent: DomTypes.node): t => {
     {
       current: firstChild(parent)->Nullable.toOption,
       parent,
@@ -81,10 +81,10 @@ module DOMWalker = {
   }
 
   /* Get current node without advancing */
-  let peek = (walker: t): option<Dom.element> => walker.current
+  let peek = (walker: t): option<DomTypes.node> => walker.current
 
   /* Advance to next sibling */
-  let next = (walker: t): option<Dom.element> => {
+  let next = (walker: t): option<DomTypes.node> => {
     let current = walker.current
     switch current {
     | Some(node) => walker.current = nextSibling(node)->Nullable.toOption
@@ -94,7 +94,7 @@ module DOMWalker = {
   }
 
   /* Skip until we find a marker */
-  let skipUntilMarker = (walker: t, marker: string): option<Dom.element> => {
+  let skipUntilMarker = (walker: t, marker: string): option<DomTypes.node> => {
     let rec loop = () => {
       switch walker.current {
       | Some(node) if isMarker(node, marker) => {
@@ -112,7 +112,7 @@ module DOMWalker = {
   }
 
   /* Collect nodes until we hit a marker */
-  let collectUntilMarker = (walker: t, marker: string): array<Dom.element> => {
+  let collectUntilMarker = (walker: t, marker: string): array<DomTypes.node> => {
     let nodes = []
     let rec loop = () => {
       switch walker.current {
@@ -217,7 +217,7 @@ let rec hydrateNodeWithWalker = (node: View.node, walker: DOMWalker.t): unit => 
       RuntimeDom.setAttribute(container, "style", "display: contents")
 
       /* Get parent before moving nodes (we need it for insertion) */
-      let parent: option<Dom.element> = switch contentNodes->Array.get(0) {
+      let parent: option<DomTypes.node> = switch contentNodes->Array.get(0) {
       | Some(firstNode) => RuntimeDom.getParentNode(firstNode)->Nullable.toOption
       | None => None
       }
@@ -389,7 +389,7 @@ let rec hydrateNodeWithWalker = (node: View.node, walker: DOMWalker.t): unit => 
 /* Hydrate a server-rendered component */
 let hydrate = (
   component: unit => View.node,
-  container: Dom.element,
+  container: DomTypes.node,
   ~options: hydrateOptions={},
 ): unit => {
   let _ = options.renderId

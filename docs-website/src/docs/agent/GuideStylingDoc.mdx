@@ -123,8 +123,8 @@ let make = () =>
 ```rescript
 let theme = Signal.make("dark")
 
-@val @scope("document") external documentElement: Dom.element = "documentElement"
-@send external setAttribute: (Dom.element, string, string) => unit = "setAttribute"
+@val @scope("document") external documentElement: Xote.DomTypes.node = "documentElement"
+@send external setAttribute: (Xote.DomTypes.node, string, string) => unit = "setAttribute"
 
 if SSRContext.isClient {
   Effect.run(() => {

@@ -74,7 +74,7 @@ let watcher = (~log: array<string>, ~name: string) =>
       View.onMount(() =>
         log
         ->Array.push(
-          name ++ ":" ++ View.Ref.peek(field)->Option.mapOr("no element", wrapperDisplay),
+          name ++ ":" ++ LegacyTestDom.peek(field)->Option.mapOr("no element", wrapperDisplay),
         )
         ->ignore
       )
@@ -162,7 +162,7 @@ let recordingChain = (source: Resource.t<string>) => {
 let peek = resource => describe(Signal.peek(resource))
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 
@@ -305,13 +305,13 @@ let suite = Zekr.asyncSuite(
         </div>,
         container,
       )
-      let beforeLoad = (Array.copy(log), View.Ref.peek(field)->Option.isSome)
+      let beforeLoad = (Array.copy(log), LegacyTestDom.peek(field)->Option.isSome)
       pending.resolve("ada")
       await settle()
       combineResults([
         assertEqual(beforeLoad, (["outside:mount"], false)),
         assertEqual(log, ["outside:mount", "loader:mount"]),
-        assertTrue(View.Ref.peek(field)->Option.isSome),
+        assertTrue(LegacyTestDom.peek(field)->Option.isSome),
       ])
     }),
     asyncTest("a suspense waits for every resource, and only for their first load", async () => {
@@ -511,7 +511,7 @@ let suite = Zekr.asyncSuite(
       let _ = mountTo(
         <View.Suspense>
           {loader(~fetch=() => pending.promise, ~log=[])}
-          <View.Portal target> <p class="portaled" /> </View.Portal>
+          <View.Portal target={LegacyTestDom.toNode(target)}> <p class="portaled" /> </View.Portal>
         </View.Suspense>,
         container,
       )
@@ -1132,7 +1132,7 @@ let suite = Zekr.asyncSuite(
       let html = SSR.renderToString(component)
       let serverFetches = fetches.contents
       let {container} = Dom.render(html)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let hydrated = has(container, ".fallback")
       pending.resolve("ada")
       await settle()
