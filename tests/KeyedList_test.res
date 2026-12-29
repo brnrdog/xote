@@ -3,7 +3,7 @@ open! Zekr
 type item = {id: string, label: string}
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 

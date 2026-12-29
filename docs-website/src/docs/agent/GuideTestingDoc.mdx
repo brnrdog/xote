@@ -1,6 +1,6 @@
 ## Summary
 
-Test Xote code with [Zekr](https://www.npmjs.com/package/zekr) (a ReScript test library with DOM queries, events and assertions) on Node with [jsdom](https://www.npmjs.com/package/jsdom) providing `document`. This is the setup Xote's own suite (`tests/` in the repo) uses. Signal, computed, effect and DOM updates are synchronous, so assertions can follow a `Signal.set` or a dispatched event directly; resources settle on promise ticks and need an `await`. The one rule that matters most: load jsdom **before** any Xote module is evaluated (preload it with `node --import`), because `SSRContext.isServer`/`isClient` are decided once, at module load.
+Test Xote code with [Zekr](https://www.npmjs.com/package/zekr) (a ReScript test library with DOM queries, events and assertions) on Node with [jsdom](https://www.npmjs.com/package/jsdom) providing `document`. Zekr 1.7 uses the legacy ReScript 12 DOM types; its current suite is a v12 test setup. Xote has a separate exact v13 consumer test. This is the setup Xote's own suite (`tests/` in the repo) uses. Signal, computed, effect and DOM updates are synchronous, so assertions can follow a `Signal.set` or a dispatched event directly; resources settle on promise ticks and need an `await`. The one rule that matters most: load jsdom **before** any Xote module is evaluated (preload it with `node --import`), because `SSRContext.isServer`/`isClient` are decided once, at module load.
 
 ## Availability
 
@@ -22,9 +22,9 @@ Test Xote code with [Zekr](https://www.npmjs.com/package/zekr) (a ReScript test 
 6. Inside `Signal.batch`, dependents are notified once, when the outermost batch returns.
 7. An effect created in a test (outside a component) has no owner and runs until disposed. Create it with `Effect.runWithDisposer` and call `.dispose()` before the test ends.
 8. Module-level signals keep their values across tests in the same process. Create signals inside the test, or reset them in `~beforeEach`.
-9. `Dom.render(html)` appends a fresh container `div` to `document.body` and returns `{container, baseElement}`. Mount components into `container` with `View.mount`. Pass `~afterEach=Dom.cleanup` to `suite` to remove containers between tests.
+9. `Dom.render(html)` appends a fresh container `div` to `document.body` and returns `{container, baseElement}`. Mount components into `container` with `View.mount` after converting the same legacy DOM element to Xote's node type using the typed test adapter below. Pass `~afterEach=Dom.cleanup` to `suite` to remove containers between tests.
 10. A resource settles after its promise resolves: `await` a macrotask (`setTimeout(_, 0)`) before asserting on its state. For deterministic ordering, return promises whose resolvers the test controls.
-11. After `open! Zekr`, `Dom` refers to Zekr's DOM helpers and the standard `Dom.element`/`Dom.event` types are hidden. Alias them before the `open` (`type domElement = Dom.element`).
+11. After `open! Zekr`, `Dom` refers to Zekr's DOM helpers. Declare a legacy adapter before the open: `external testNode: Dom.element => Xote.DomTypes.node = "%identity"`. Both types refer to the same JS DOM element in these v12 fixtures; this adapter is not needed for a v13 native class binding.
 12. Assert on SSR output with `assertContains` (substrings), not full-string equality: the HTML contains hydration markers whose exact form is an implementation detail.
 
 ## API
@@ -146,6 +146,7 @@ let make = (~start=0) => {
 
 ```rescript
 // tests/Counter_test.res
+external testNode: Dom.element => Xote.DomTypes.node = "%identity"
 open! Zekr
 
 let suite = suite(
@@ -153,7 +154,7 @@ let suite = suite(
   [
     test("clicking counts up", () => {
       let {container} = Dom.render("")
-      View.mount(<Counter start=1 />, container)
+      View.mount(<Counter start=1 />, testNode(container))
       let button = Dom.Query.getByRole(container, "button")
       Dom.Event.click(button)
       Dom.Assert.toHaveTextContent(button, "Clicked 2")
@@ -233,7 +234,7 @@ let suite = asyncSuite(
 
 6. **Using `Dom.element` after `open! Zekr`.**
    Symptom: "This type constructor, `Dom.element`, can't be found."
-   Right: `type domElement = Dom.element` before `open! Zekr`.
+   Right: declare the legacy `testNode` adapter before `open! Zekr`, or annotate Xote callbacks and refs with `Xote.DomTypes`.
 
 ## Edge cases
 

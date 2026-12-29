@@ -176,8 +176,8 @@ p.muted { padding: 12px; margin: 0; }
  to render into. */
 let createHost: (
   string,
-  option<Dom.element>,
-) => (Dom.element, Dom.element) = %raw(`function (css, target) {
+  option<DomTypes.node>,
+) => (DomTypes.node, DomTypes.node) = %raw(`function (css, target) {
   var host = document.createElement("div");
   host.id = "xote-devtools";
   var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
@@ -190,17 +190,17 @@ let createHost: (
   return [host, container];
 }`)
 
-let removeNode: Dom.element => unit = %raw(`function (node) { if (node.parentNode) node.parentNode.removeChild(node) }`)
+let removeNode: DomTypes.node => unit = %raw(`function (node) { if (node.parentNode) node.parentNode.removeChild(node) }`)
 
 let nextFrame: (unit => unit) => unit = %raw(`function (fn) {
   typeof requestAnimationFrame === "function" ? requestAnimationFrame(function () { fn() }) : setTimeout(fn, 16)
 }`)
 
-let inputValue: Dom.event => string = %raw(`function (event) { return event.target.value }`)
+let inputValue: DomTypes.event => string = %raw(`function (event) { return event.target.value }`)
 
 /* One overlay for the page: the picker's hover and a binding's target under
  the pointer. */
-let showOutline: (Dom.element, string) => unit = %raw(`function (el, color) {
+let showOutline: (DomTypes.node, string) => unit = %raw(`function (el, color) {
   if (!el || !el.getBoundingClientRect) return
   var box = document.getElementById("xote-devtools-outline")
   if (!box) {
@@ -222,7 +222,7 @@ let hideOutline: unit => unit = %raw(`function () {
 }`)
 
 /* A short-lived highlight over a node a binding just wrote. */
-let flashElement: Dom.element => unit = %raw(`function (el) {
+let flashElement: DomTypes.node => unit = %raw(`function (el) {
   var node = el && el.nodeType === 3 ? el.parentNode : el
   if (!node || !node.getBoundingClientRect) return
   var r = node.getBoundingClientRect()
@@ -235,7 +235,7 @@ let flashElement: Dom.element => unit = %raw(`function (el) {
   setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box) }, 650)
 }`)
 
-let revealElement: Dom.element => unit = %raw(`function (el) {
+let revealElement: DomTypes.node => unit = %raw(`function (el) {
   var node = el && el.nodeType === 3 ? el.parentNode : el
   if (node && node.scrollIntoView) node.scrollIntoView({ block: "center", inline: "nearest" })
 }`)
@@ -244,9 +244,9 @@ let revealElement: Dom.element => unit = %raw(`function (el) {
    click outside the panel to `onPick` instead of the page. Returns the
    function that stops picking. */
 let startPicking: (
-  Dom.element,
-  Dom.element => unit,
-  Dom.element => unit,
+  DomTypes.node,
+  DomTypes.node => unit,
+  DomTypes.node => unit,
   unit => unit,
 ) => unit => unit = %raw(`function (host, onPick, show, hide) {
   function inPanel(node) { return node === host || host.contains(node) }
@@ -278,7 +278,7 @@ let listenForToggle: (unit => unit) => unit => unit = %raw(`function (toggle) {
 }`)
 
 /* Drag the panel's top-left corner to resize it. */
-let startResize: (Dom.event, ((int, int)) => unit) => unit = %raw(`function (event, onSize) {
+let startResize: (DomTypes.event, ((int, int)) => unit) => unit = %raw(`function (event, onSize) {
   event.preventDefault()
   var panel = event.target.parentNode
   var startX = event.clientX, startY = event.clientY
@@ -300,7 +300,7 @@ let saveSize: ((int, int)) => unit = %raw(`function (size) {
 
 /* The element and its children: a binding writes either a text node or the
  element itself, when that text is its only child. */
-let withChildren: Dom.element => array<Dom.element> = %raw(`function (element) {
+let withChildren: DomTypes.node => array<DomTypes.node> = %raw(`function (element) {
   return [element].concat(Array.from(element.childNodes))
 }`)
 
@@ -1075,7 +1075,7 @@ let tabButton = (state: state, tab: tab, name: string, ~count=?) =>
     {count->Option.mapOr(View.null(), count => countBadge("count", count))}
   </button>
 
-let panel = (state: state, ~host: Dom.element, ~issueCount: Signal.t<int>) => {
+let panel = (state: state, ~host: DomTypes.node, ~issueCount: Signal.t<int>) => {
   let stopPicking = ref(() => ())
   let onPick = target =>
     Signal.batch(() => {
@@ -1268,10 +1268,10 @@ let groupEvents = (events: array<Devtools.event>, counter: ref<int>): array<tran
   out
 }
 
-let setItems = (set: Set.t<int>) => set->Set.values->Iterator.toArray
+let setItems = (set: Set.t<int>) => set->Set.toArray
 let keepLast = log => log->Array.slice(~start=Math.Int.max(0, Array.length(log) - transactionLimit))
 
-let mount = (~target: option<Dom.element>=?, ~expanded: bool=false, ()): (unit => unit) => {
+let mount = (~target: option<DomTypes.node>=?, ~expanded: bool=false, ()): (unit => unit) => {
   if !Devtools.installed() {
     let _ = Devtools.install()
   }

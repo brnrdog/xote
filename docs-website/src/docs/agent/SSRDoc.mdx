@@ -46,7 +46,7 @@ Server rendering turns a component into an HTML string (`SSR.renderToString`, `S
 | `SSR.renderToStringWithRoot` | `(unit => View.node, ~rootId: string=?, ~options: renderOptions=?) => string` | Same, wrapped in root comment markers (default id `"root"`). |
 | `SSR.renderDocument` | `(~head: string=?, ~bodyAttrs: string=?, ~scripts: array<string>=?, ~styles: array<string>=?, ~stateScript: string=?, ~nonce: string=?, unit => View.node) => string` | Full HTML document, app in `<div id="root">`. |
 | `SSR.generateHydrationScript` | `(~nonce: string=?) => string` | `<script>window.__XOTE_HYDRATED__=false;</script>`. |
-| `Hydration.hydrate` | `(unit => View.node, Dom.element, ~options: hydrateOptions=?) => unit` | Attach to existing markup in an element. |
+| `Hydration.hydrate` | `(unit => View.node, Xote.DomTypes.node, ~options: hydrateOptions=?) => unit` | Attach to existing markup in an element. |
 | `Hydration.hydrateById` | `(unit => View.node, string, ~options: hydrateOptions=?) => unit` | `hydrate` by element id. |
 | `Hydration.hydrateOptions` | `{renderId?: string, onHydrated?: unit => unit}` | `onHydrated` runs once after hydration. |
 | `SSRState.register` | `(string, Signal.t<'a>, Codec.t<'a>) => unit` | Server: record the current value. |

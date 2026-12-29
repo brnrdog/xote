@@ -550,7 +550,7 @@ module HiddenClean = {
 
 /* Case 30: the escape hatches. Neither `attrs`, `data`, nor an event handler
    is a value leaf — `attrs` is an `array<(string, 'a)>`, `data` an `Obj.t`,
-   and a handler a `Dom.event => unit`, so none of these props can hold a thunk
+   and a handler a `Xote.DomTypes.event => unit`, so none of these props can hold a thunk
    — and the ppx leaves all three exactly as written. An entry carries its own
    reactivity (a `() => …`, a signal, `View.signalAttr`), and an eager read in
    any of these positions is a one-shot read like any other argument. Thunking
@@ -561,7 +561,7 @@ let hatchTheme = Signal.make("light")
 let hatchStep = Signal.make(2)
 let hatchClicks = Signal.make(0)
 let hatchData = Signal.make("light")
-let stepHandler = (step: int) => (_evt: Dom.event) => Signal.update(hatchClicks, c => c + step)
+let stepHandler = (step: int) => (_evt: Xote.DomTypes.event) => Signal.update(hatchClicks, c => c + step)
 /* A `ref` is a handle the renderer writes to, never a value leaf: an eager read
    choosing which ref is a one-shot read, not a thunk the prop cannot hold. */
 let hatchRefs = [View.Ref.make(), View.Ref.make()]

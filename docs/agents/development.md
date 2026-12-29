@@ -16,6 +16,8 @@ Commands, key files, pitfalls, code style, tests, benchmarks, devtools and the d
 - `npm run test` - Compile ReScript, run the zekr suites, then the two public API guardrails. Tests are built on the [zekr](https://www.npmjs.com/package/zekr) framework (see `tests/Tests.res`; suites with asynchronous tests run from `tests/AsyncTests.res`, a separate entry because zekr's synchronous runner ends the process) and include snapshot fixtures under `tests/__snapshots__/`.
 - `npm run test:exports` - Assert the JS export surface of each public module matches its snapshot.
 - `npm run test:boundary` - Compile `tests/consumer` against a staged copy of the publishable package to check the public API boundary from outside.
+- `npm run test:boundary:v13` - The same boundary probes plus native DOM class coercion and reactive mount/SSR/hydration on the exact released ReScript 13.0.0-alpha.8 compiler. Installs the compiler/runtime in a temporary directory, separately from the v12 Zekr suite.
+- `npm run test:compat:v13` - Also compiles and runs the PPX example's runtime, golden and sitemap tests in that v13 toolchain. Build the native PPX first.
 
 ## PPX (`@xote.component`)
 - `npm run ppx:build` - Compile the native PPX binary from `ppx/ppx.ml` (needs `ocamlopt`)

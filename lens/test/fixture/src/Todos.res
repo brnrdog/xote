@@ -2,7 +2,7 @@
 
 type todo = {id: string, title: string}
 
-let inputValue: Dom.event => string = %raw(`function (event) { return event.target.value }`)
+let inputValue: Xote.DomTypes.event => string = %raw(`function (event) { return event.target.value }`)
 
 let todos = Signal.make([{id: "a", title: "Write"}, {id: "b", title: "Test"}], ~name="todos")
 let draft = Signal.make("", ~name="draft")

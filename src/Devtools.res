@@ -162,7 +162,7 @@ let preview: 'a => string = %raw(`function (value) {
 /* Up to the nearest id, at most four steps, preferring a class over a
    position, and skipping the `display: contents` wrappers fragments render
    into. */
-let pathOf: Dom.element => string = %raw(`function (node) {
+let pathOf: DomTypes.node => string = %raw(`function (node) {
   function isWrapper(n) {
     return n.nodeType === 1 && n.tagName === "DIV" && !n.id && !n.className &&
       n.getAttribute("style") === "display: contents"
@@ -235,10 +235,10 @@ let messageOf: Obj.t => string = %raw(`function (error) {
 }`)
 
 type weakRef
-let makeWeakRef: Dom.element => weakRef = %raw(`function (target) {
+let makeWeakRef: DomTypes.node => weakRef = %raw(`function (target) {
   return typeof WeakRef === "function" ? new WeakRef(target) : { deref: function () { return target } }
 }`)
-@send @return(nullable) external deref: weakRef => option<Dom.element> = "deref"
+@send @return(nullable) external deref: weakRef => option<DomTypes.node> = "deref"
 
 type weakMap<'v>
 @new external makeWeakMap: unit => weakMap<'v> = "WeakMap"
@@ -541,29 +541,41 @@ let rec scopeReleased = (id: int): bool =>
   | Some(info) => info.disposed || info.parent->Option.mapOr(false, scopeReleased)
   }
 
+/* Map.forEach has the same insertion order as values()/keys(). Collect the
+   snapshot before applying predicates, as the old iterator conversion did. */
+let mapValues = map => {
+  let values = []
+  map->Map.forEach(value => values->Array.push(value)->ignore)
+  values
+}
+
+let mapKeys = map => {
+  let keys = []
+  map->Map.forEachWithKey((_, key) => keys->Array.push(key)->ignore)
+  keys
+}
+
 let scopes = (): array<scope> =>
   scopeInfos
-  ->Map.values
-  ->Iterator.toArray
+  ->mapValues
   ->Array.filterMap(info =>
     scopeMuted(info.id) ? None : Some({...info, disposed: scopeReleased(info.id)})
   )
 
 let snapshot = (): snapshot => {
   nodes: nodes
-  ->Map.keys
-  ->Iterator.toArray
+  ->mapKeys
   ->Array.filterMap(id => nodeMuted(id) ? None : inspect(id)),
   scopes: scopes(),
 }
 
-let targetOf = (id: int): option<Dom.element> =>
+let targetOf = (id: int): option<DomTypes.node> =>
   nodes
   ->Map.get(id)
   ->Option.flatMap(info => info.binding)
   ->Option.flatMap(((target, _)) => target->deref)
 
-let writersOf = (element: Dom.element): array<int> =>
+let writersOf = (element: DomTypes.node): array<int> =>
   writers.contents->weakGet(Obj.magic(element))->Option.mapOr([], Array.copy)
 
 let countEvents = (events: array<event>): counts =>
@@ -738,8 +750,7 @@ let why = (id: int): option<cause> =>
 
 let leaks = (): array<leak> =>
   nodes
-  ->Map.values
-  ->Iterator.toArray
+  ->mapValues
   ->Array.filterMap(info =>
     nodeMuted(info.id)
       ? None

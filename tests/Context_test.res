@@ -15,7 +15,7 @@ let find = (container, selector) =>
   querySelector(container, selector)->Nullable.toOption->Option.getOrThrow
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 
@@ -255,7 +255,7 @@ let suite = Zekr.suite(
           },
         )
       let raised = try {
-        let _ = View.mount(failing(), Dom.render("").container)
+        let _ = LegacyTestDom.mount(failing(), Dom.render("").container)
         false
       } catch {
       | _ => true
@@ -275,7 +275,7 @@ let suite = Zekr.suite(
         </Context.Provider>
       let html = SSR.renderToString(component)
       let {container} = Dom.render(html)
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       let hydrated = texts(container, ".badge")
       Signal.set(visible, false)
       Signal.set(visible, true)

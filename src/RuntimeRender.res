@@ -11,7 +11,7 @@ open RuntimeOwner
 type keyedItem<'a> = {
   key: string,
   mutable item: 'a,
-  mutable element: Dom.element,
+  mutable element: DomTypes.node,
   /* Everything reactive the row created; disposed when the row goes. */
   mutable owner: owner,
   /* Where the row stood after the last pass. Rows are placed in list order,
@@ -184,7 +184,7 @@ let longestIncreasingSubsequence = (values: array<int>, ~skip: int): array<int> 
   result
 }
 
-let insertOrAppend = (parent: Dom.element, element: Dom.element, before: Nullable.t<Dom.element>) =>
+let insertOrAppend = (parent: DomTypes.node, element: DomTypes.node, before: Nullable.t<DomTypes.node>) =>
   switch before->Nullable.toOption {
   | Some(node) => RuntimeDom.insertBefore(parent, element, node)
   | None => parent->RuntimeDom.appendChild(element)
@@ -197,9 +197,9 @@ let insertOrAppend = (parent: Dom.element, element: Dom.element, before: Nullabl
    never be "already in place", so it is always inserted. Returns how many
    nodes it inserted, for devtools. */
 let placeInOrder = (
-  ~parent: Dom.element,
+  ~parent: DomTypes.node,
   ~items: array<keyedItem<Obj.t>>,
-  ~tail: Nullable.t<Dom.element>,
+  ~tail: Nullable.t<DomTypes.node>,
 ): int => {
   let inserted = ref(0)
   let positions = items->Array.map(item => item.index)
@@ -236,11 +236,11 @@ let placeInOrder = (
    one call before the surviving row that follows it — in document order, so
    that a row is never inserted ahead of one the browser has just laid out. */
 let insertFresh = (
-  ~parent: Dom.element,
+  ~parent: DomTypes.node,
   ~items: array<keyedItem<Obj.t>>,
-  ~tail: Nullable.t<Dom.element>,
+  ~tail: Nullable.t<DomTypes.node>,
 ): unit => {
-  let run: ref<Nullable.t<Dom.element>> = ref(Nullable.null)
+  let run: ref<Nullable.t<DomTypes.node>> = ref(Nullable.null)
   let count = Array.length(items)
   let index = ref(0)
   while index.contents < count {
@@ -292,13 +292,13 @@ let insertFresh = (
    move set is computed — see `placeInOrder`. */
 let reconcileKeyed = (
   ~region: region,
-  ~parent: Dom.element,
+  ~parent: DomTypes.node,
   ~count: int,
   ~keyAt: int => string,
   ~itemAt: int => Obj.t,
   ~sameIdentity: (Obj.t, Obj.t) => bool,
-  ~build: Obj.t => Dom.element,
-  ~tail: Nullable.t<Dom.element>,
+  ~build: Obj.t => DomTypes.node,
+  ~tail: Nullable.t<DomTypes.node>,
 ): unit => {
   let items = region.items
   region.pass = region.pass + 1
@@ -414,7 +414,7 @@ let keyedChildIdentity = (child: keyedChild): Obj.t => Obj.magic(child)
 let rec reconcileKeyedChildren = (
   ~keyedChildren: array<keyedChild>,
   ~region: region,
-  ~parent: Dom.element,
+  ~parent: DomTypes.node,
 ): unit =>
   reconcileKeyed(
     ~region,
@@ -437,7 +437,7 @@ let rec reconcileKeyedChildren = (
   )
 
 /* Render a virtual node to a DOM element */
-and render = (node: node): Dom.element => {
+and render = (node: node): DomTypes.node => {
   switch node {
   | Text(content) => RuntimeDom.createTextNode(content)
 
@@ -580,13 +580,13 @@ and render = (node: node): Dom.element => {
    effect remembers what it last wrote and skips the DOM when a run lands on
    the same value: a thousand rows react to one selection change, and all but
    two of them compute the class they already have. */
-and applyAttr = (el: Dom.element, key: string, value: attrValue): unit =>
+and applyAttr = (el: DomTypes.node, key: string, value: attrValue): unit =>
   switch resolveAttr(value) {
   | ReadStatic(value) => RuntimeDom.setAttrOrProp(el, key, value)
   | ReadReactive(read) => attachAttr(el, key, read)
   }
 
-and attachAttr = (el: Dom.element, key: string, read: unit => Nullable.t<string>): unit => {
+and attachAttr = (el: DomTypes.node, key: string, read: unit => Nullable.t<string>): unit => {
   let last: ref<Nullable.t<string>> = ref(Nullable.undefined)
   let written = ref(false)
   if RuntimeDevtools.enabled.contents {
@@ -611,7 +611,7 @@ and attachAttr = (el: Dom.element, key: string, read: unit => Nullable.t<string>
    the node shows now, so a first run that lands on it writes nothing; null
    when that is unknown and the first run must write. */
 and attachText = (
-  node: Dom.element,
+  node: DomTypes.node,
   signal: Signal.t<string>,
   current: Nullable.t<string>,
 ): unit => {
@@ -634,7 +634,7 @@ and attachText = (
 
 /* Render a node that belongs to a region — a keyed row, a fragment's child —
    through the region's templates, so repeated shapes are cloned. */
-and renderInRegion = (region: region, node: node): Dom.element =>
+and renderInRegion = (region: region, node: node): DomTypes.node =>
   RuntimeTemplate.render(
     region.templates,
     node,
@@ -649,7 +649,7 @@ and renderInRegion = (region: region, node: node): Dom.element =>
    runs — a `View.signalText` leaf built by a `tracked` block, an effect a
    component body set up — is released with the pass that made it. The region
    itself is released with whatever region rendered the fragment. */
-and driveSignalFragment = (~container: Dom.element, ~signal: Signal.t<array<node>>): unit => {
+and driveSignalFragment = (~container: DomTypes.node, ~signal: Signal.t<array<node>>): unit => {
   let region = makeRegion()
   ownComputed(signal)
   track(addDisposer, () => disposeRegion(region))
@@ -681,7 +681,7 @@ and attachKeyedList = (
   ~signal: Signal.t<array<Obj.t>>,
   ~keyFn: Obj.t => string,
   ~renderItem: Obj.t => node,
-  ~endAnchor: Dom.element,
+  ~endAnchor: DomTypes.node,
 ): unit => {
   ownComputed(signal)
   if RuntimeDevtools.enabled.contents {
@@ -705,7 +705,7 @@ and attachKeyedList = (
    the reconciler and must be retired here, or a `Show` fallback stays in the
    DOM next to the keyed list that replaces it. */
 and renderFragmentChildren = (
-  ~container: Dom.element,
+  ~container: DomTypes.node,
   ~children: array<node>,
   ~region: region,
   ~passOwner: owner,
@@ -740,7 +740,7 @@ and reconcileKeyedList = (
   ~signal: Signal.t<array<Obj.t>>,
   ~keyFn: Obj.t => string,
   ~renderItem: Obj.t => node,
-  ~endAnchor: Dom.element,
+  ~endAnchor: DomTypes.node,
 ): unit => {
   switch RuntimeDom.getParentNode(endAnchor)->Nullable.toOption {
   | None => ()

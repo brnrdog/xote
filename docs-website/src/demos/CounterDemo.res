@@ -1,8 +1,8 @@
 let count = Signal.make(0)
 
-let increment = (_evt: Dom.event) => Signal.update(count, n => n + 1)
-let decrement = (_evt: Dom.event) => Signal.update(count, n => n - 1)
-let reset = (_evt: Dom.event) => Signal.set(count, 0)
+let increment = (_evt: Xote.DomTypes.event) => Signal.update(count, n => n + 1)
+let decrement = (_evt: Xote.DomTypes.event) => Signal.update(count, n => n - 1)
+let reset = (_evt: Xote.DomTypes.event) => Signal.set(count, 0)
 
 /* Pure derivations of the count — no thunks, no signal reads here. */
 let toneClass = value =>

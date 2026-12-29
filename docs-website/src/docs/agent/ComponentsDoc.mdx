@@ -35,7 +35,7 @@ Configuration required in `rescript.json` for everything on this page: `"jsx": {
 | --- | --- | --- |
 | `@xote.component` | attribute on `let make` | Derives props like `@jsx.component` and decomposes the file's JSX into reactive leaves. |
 | `@jsx.component` | attribute on `let make` | Derives props; no decomposition (reactivity only via thunks, signals, `View.*` primitives). |
-| `View.mount` | `(node, Dom.element) => unit` | Renders `node` into the element, replacing its contents. |
+| `View.mount` | `(node, Xote.DomTypes.node) => unit` | Renders `node` into the element, replacing its contents. |
 | `View.mountById` | `(node, string) => unit` | `mount` by element id; no-op when the id is absent. |
 | `View.null` / `View.empty` | `unit => node` | Renders nothing (an empty text node that keeps the position). |
 | `View.fragment` | `array<node> => node` | Groups nodes without a wrapper element. |

@@ -17,7 +17,7 @@ let querySelectorAll: ('a, string) => array<'b> = %raw(`function (el, selector) 
 @get external childNodeCount: 'a => int = "childElementCount"
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 
@@ -355,7 +355,7 @@ let suite = Zekr.suite(
       let {container} = Dom.render("")
       let items = Signal.make(build(["1", "2", "3", "4"]))
       let created = countDomCalls("createTextNode", () =>
-        View.mount(
+        LegacyTestDom.mount(
           Html.ul(
             ~children=[
               View.eachWithKey(items, item => item.id, item => Html.li(~children=[View.text(item.label)], ())),

@@ -1,7 +1,7 @@
-@get external target: Dom.event => Dom.element = "target"
-@get external value: Dom.element => string = "value"
-@get external checked: Dom.element => bool = "checked"
-@send external preventDefault: Dom.event => unit = "preventDefault"
+@get external target: Xote.DomTypes.event => Xote.DomTypes.node = "target"
+@get external value: Xote.DomTypes.node => string = "value"
+@get external checked: Xote.DomTypes.node => bool = "checked"
+@send external preventDefault: Xote.DomTypes.event => unit = "preventDefault"
 
 let name = Signal.make("")
 let plan = Signal.make("free")
@@ -19,7 +19,7 @@ let reset = () => {
   Signal.set(agreed, false)
 }
 
-let submit = (evt: Dom.event) => {
+let submit = (evt: Xote.DomTypes.event) => {
   preventDefault(evt)
   if Signal.peek(canSubmit) {
     Signal.set(submitted, Some(Signal.peek(name) ++ " joined the " ++ Signal.peek(plan) ++ " plan."))

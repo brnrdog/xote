@@ -11,7 +11,7 @@ let saveStatus = Signal.make("Start typing to queue a save")
 let savedDrafts: Signal.t<array<saveEntry>> = Signal.make([])
 let saveCounter = ref(0)
 
-let handleInput = (evt: Dom.event) => {
+let handleInput = (evt: Xote.DomTypes.event) => {
   let target: {"value": string} = (evt->Obj.magic)["target"]
   Signal.set(draft, target["value"])
 }

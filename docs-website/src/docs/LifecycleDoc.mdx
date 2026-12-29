@@ -25,7 +25,7 @@ Whatever you set up in `onMount` should be undone in `onCleanup`: timers, listen
 Create a ref with [`View.Ref.make`](/docs/api/view#view-ref) and pass it to an element's `ref` prop. The element is filled in before any `onMount` runs.
 
 ```rescript
-@send external focus: Dom.element => unit = "focus"
+@send external focus: Xote.DomTypes.node => unit = "focus"
 
 @xote.component
 let make = () => {

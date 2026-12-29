@@ -174,11 +174,11 @@ let holdsProfile = () => {
 
 let fieldRef: Xote.View.Ref.t = Xote.View.Ref.make()
 let callbackRef: Xote.View.elementRef = Xote.View.Ref.fromCallback(_element => ())
-let currentField: option<Dom.element> = Xote.View.Ref.get(fieldRef)
-let peekedField: option<Dom.element> = Xote.View.Ref.peek(callbackRef)
+let currentField: option<Xote.DomTypes.node> = Xote.View.Ref.get(fieldRef)
+let peekedField: option<Xote.DomTypes.node> = Xote.View.Ref.peek(callbackRef)
 let refElement = Xote.View.element("input", ~ref=fieldRef, ())
 let portaled = <Xote.View.Portal> {Xote.View.text("in body")} </Xote.View.Portal>
-let targeted = (target: Dom.element) =>
+let targeted = (target: Xote.DomTypes.node) =>
   <Xote.View.Portal target> {Xote.View.text("in target")} </Xote.View.Portal>
 let lifecycleComponent = Xote.View.LazyComponent(
   () => {
@@ -273,7 +273,7 @@ let () = Xote.SSRState.clear()
 /* --------------------------------------------------------------- hydration */
 
 let hydrateOptions: Xote.Hydration.hydrateOptions = {}
-let hydrate: (unit => Xote.View.node, Dom.element) => unit = (component, container) =>
+let hydrate: (unit => Xote.View.node, Xote.DomTypes.node) => unit = (component, container) =>
   Xote.Hydration.hydrate(component, container, ~options=hydrateOptions)
 let hydrateById: (unit => Xote.View.node) => unit = component =>
   Xote.Hydration.hydrateById(component, "root")
@@ -291,7 +291,7 @@ let mdxText = Xote.Mdx.childrenToText(mdxChildren)
 
 /* --------------------------------------------------------------- mounting */
 
-let mount: Dom.element => unit = container => Xote.View.mount(group, container)
+let mount: Xote.DomTypes.node => unit = container => Xote.View.mount(group, container)
 let mountById = () => Xote.View.mountById(group, "root")
 
 /* ------------------------------------------------------------------ devtools */

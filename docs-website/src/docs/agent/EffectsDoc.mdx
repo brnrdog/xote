@@ -199,7 +199,7 @@ Symptom: the page hangs (rule 9). Fix: do the write in an event handler, or use 
 
 ```rescript
 let query = Signal.make("")
-let onFocus = (_: Dom.event) =>
+let onFocus = (_: Xote.DomTypes.event) =>
   Effect.run(() => { // new, unowned effect on every focus
     Console.log(Signal.get(query))
     None

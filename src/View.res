@@ -29,7 +29,7 @@ type rec node = RuntimeNode.node =
   | Element({
       tag: string,
       attrs: array<(string, attrValue)>,
-      events: array<(string, Dom.event => unit)>,
+      events: array<(string, DomTypes.event => unit)>,
       children: array<node>,
       ref?: elementRef,
     })
@@ -446,14 +446,14 @@ module Ref = {
 
   let make = (): t => {element: Signal.make(None), callback: Nullable.null}
 
-  let fromCallback = (callback: Dom.element => unit): t => {
+  let fromCallback = (callback: DomTypes.node => unit): t => {
     element: Signal.make(None),
     callback: Nullable.make(callback),
   }
 
-  let get = (ref: t): option<Dom.element> => Signal.get(ref.element)
+  let get = (ref: t): option<DomTypes.node> => Signal.get(ref.element)
 
-  let peek = (ref: t): option<Dom.element> => Signal.peek(ref.element)
+  let peek = (ref: t): option<DomTypes.node> => Signal.peek(ref.element)
 }
 
 /* Lifecycle */
@@ -474,7 +474,7 @@ let onCleanup = RuntimeLifecycle.onCleanup
    On the server nothing renders. */
 module Portal = {
   type props = {
-    target?: Dom.element,
+    target?: DomTypes.node,
     children?: node,
   }
 
@@ -506,7 +506,7 @@ module Portal = {
 let element = (
   tag: string,
   ~attrs: array<(string, attrValue)>=[],
-  ~events: array<(string, Dom.event => unit)>=[],
+  ~events: array<(string, DomTypes.event => unit)>=[],
   ~children: array<node>=[],
   ~ref: option<Ref.t>=?,
   (),
@@ -517,7 +517,7 @@ let null = () => text("")
 let empty = null
 
 /* Mounting */
-let mount = (node: node, container: Dom.element): unit =>
+let mount = (node: node, container: DomTypes.node): unit =>
   RuntimeLifecycle.rendering(~root=true, () => {
     let el = RuntimeRender.render(node)
     container->DOM.appendChild(el)

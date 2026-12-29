@@ -133,7 +133,7 @@ let suite = Zekr.asyncSuite(
         let {container} = Zekr.Dom.render("")
         let count = Signal.make(1, ~name="count")
         let doubled = Computed.make(() => Signal.get(count) * 2, ~name="doubled")
-        View.mount(
+        LegacyTestDom.mount(
           Html.p(~children=[View.signalText(() => Int.toString(Signal.get(doubled)))], ()),
           container,
         )

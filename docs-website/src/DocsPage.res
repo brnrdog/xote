@@ -280,9 +280,9 @@ module LayerNote = {
 // One window listener tracks which heading of the current page was scrolled
 // past last; the TOC links read it to mark themselves active.
 module TocSpy = {
-  @val external getById: string => Nullable.t<Dom.element> = "document.getElementById"
-  @send external getBoundingClientRect: Dom.element => {"top": float} = "getBoundingClientRect"
-  @get external offsetParent: Dom.element => Nullable.t<Dom.element> = "offsetParent"
+  @val external getById: string => Nullable.t<Xote.DomTypes.node> = "document.getElementById"
+  @send external getBoundingClientRect: Xote.DomTypes.node => {"top": float} = "getBoundingClientRect"
+  @get external offsetParent: Xote.DomTypes.node => Nullable.t<Xote.DomTypes.node> = "offsetParent"
   @val @scope("window") external scrollY: float = "scrollY"
   @val @scope("window") external innerHeight: float = "innerHeight"
   @val @scope(("document", "documentElement")) external scrollHeight: float = "scrollHeight"

@@ -15,7 +15,7 @@ let todos = Signal.make([
 let draft = Signal.make("")
 let nextId = ref(4)
 
-@get external target: Dom.event => {..} = "target"
+@get external target: Xote.DomTypes.event => {..} = "target"
 
 let remaining = Computed.make(() =>
   Signal.get(todos)->Array.filter(todo => !Signal.get(todo.done))->Array.length

@@ -45,7 +45,7 @@ let node = Html.div(
 */
 let div: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -65,7 +65,7 @@ let node = Html.span(
 */
 let span: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -85,7 +85,7 @@ let node = Html.button(
 */
 let button: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -105,7 +105,7 @@ let node = Html.input(
 */
 let input: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   unit,
 ) => View.node
 
@@ -124,7 +124,7 @@ let node = Html.h1(
 */
 let h1: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -144,7 +144,7 @@ let node = Html.h2(
 */
 let h2: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -164,7 +164,7 @@ let node = Html.h3(
 */
 let h3: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -184,7 +184,7 @@ let node = Html.p(
 */
 let p: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -204,7 +204,7 @@ let node = Html.ul(
 */
 let ul: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -224,7 +224,7 @@ let node = Html.li(
 */
 let li: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node
@@ -244,7 +244,7 @@ let node = Html.a(
 */
 let a: (
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   unit,
 ) => View.node

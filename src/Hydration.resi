@@ -41,7 +41,7 @@ instead when rendering from scratch in the browser.
 @val external document: {..} = "document"
 
 let app = () => <p> {View.text("Hello")} </p>
-let container: Dom.element = document["getElementById"]("root")
+let container: DomTypes.node = document["getElementById"]("root")
 
 Hydration.hydrate(app, container)
 
@@ -53,7 +53,7 @@ Hydration.hydrate(
 )
 ```
 */
-let hydrate: (unit => View.node, Dom.element, ~options: hydrateOptions=?) => unit
+let hydrate: (unit => View.node, DomTypes.node, ~options: hydrateOptions=?) => unit
 
 /**
 `hydrate` by element id. Does nothing when no element has that id.

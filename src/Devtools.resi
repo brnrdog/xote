@@ -111,9 +111,9 @@ let scopes: unit => array<scope>
 let snapshot: unit => snapshot
 /* The effects that write to a DOM node: one per binding (its text, each
  reactive attribute), oldest first. */
-let writersOf: Dom.element => array<int>
+let writersOf: DomTypes.node => array<int>
 /* The DOM node a binding writes, while it is alive. */
-let targetOf: int => option<Dom.element>
+let targetOf: int => option<DomTypes.node>
 
 type counts = {
   /* Writes that changed a value. */
@@ -188,4 +188,4 @@ let leaks: unit => array<leak>
 /* A short, cycle-safe rendering of any value. */
 let preview: 'a => string
 /* A CSS-like path to a DOM node. */
-let pathOf: Dom.element => string
+let pathOf: DomTypes.node => string

@@ -324,9 +324,9 @@ module Ref: {
   type t = View.elementRef
 
   let make: unit => t
-  let fromCallback: (Dom.element => unit) => t
-  let get: t => option<Dom.element>
-  let peek: t => option<Dom.element>
+  let fromCallback: (Xote.DomTypes.node => unit) => t
+  let get: t => option<Xote.DomTypes.node>
+  let peek: t => option<Xote.DomTypes.node>
 }
 ```
 
@@ -365,7 +365,7 @@ Runs a callback when the calling component is removed. Call it in a component bo
 ```rescript
 module Portal: {
   type props = {
-    target?: Dom.element,
+    target?: Xote.DomTypes.node,
     children?: View.node,
   }
 
@@ -403,7 +403,7 @@ Catches what its subtree throws while rendering or updating and renders `fallbac
 let element: (
   string,
   ~attrs: array<(string, View.attrValue)>=?,
-  ~events: array<(string, Dom.event => unit)>=?,
+  ~events: array<(string, Xote.DomTypes.event => unit)>=?,
   ~children: array<View.node>=?,
   ~ref: View.elementRef=?,
   unit,
@@ -437,7 +437,7 @@ Alias for [`View.null`](#view-null).
 ### View.mount
 
 ```rescript
-let mount: (View.node, Dom.element) => unit
+let mount: (View.node, Xote.DomTypes.node) => unit
 ```
 
 Render a node into a DOM element.

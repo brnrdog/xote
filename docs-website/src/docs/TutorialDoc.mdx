@@ -79,7 +79,7 @@ Then a converter component owns the signal and the slider:
       caption="Drag the slider: the number follows."
       code={`let celsius = Signal.make(22.0)
 
-@get external target: Dom.event => {"value": string} = "target"
+@get external target: Xote.DomTypes.event => {"value": string} = "target"
 
 let onSlide = evt =>
   switch Float.fromString(target(evt)["value"]) {

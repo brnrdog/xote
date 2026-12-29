@@ -10,25 +10,35 @@
  * Run with `npm run test:boundary`.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureRoot = join(repoRoot, "tests", "consumer");
 const forbiddenDir = join(fixtureRoot, "forbidden");
 const deprecatedDir = join(fixtureRoot, "deprecated");
 const probeDir = join(fixtureRoot, "probe");
-const rescriptBin = join(repoRoot, "node_modules", ".bin", "rescript");
+const v13 = process.argv.includes("--v13");
+const toolchainRoot = v13 ? mkdtempSync(join(tmpdir(), "xote-v13-")) : repoRoot;
+const rescriptBin = join(toolchainRoot, "node_modules", ".bin", "rescript");
+
+function installV13() {
+  const signals = JSON.parse(readFileSync(join(repoRoot, "node_modules/rescript-signals/package.json"), "utf8")).version;
+  execFileSync("npm", [
+    "install", "--prefix", toolchainRoot, "--no-audit", "--no-fund", "--ignore-scripts",
+    "rescript@13.0.0-alpha.8", "@rescript/runtime@13.0.0-alpha.8", "rescript-signals@" + signals,
+  ], { stdio: "inherit" });
+}
 
 /* `files` from the root package.json, minus `dist` - the fixture builds from
    source rather than from the bundled output. */
 const PUBLISHED = ["src", "rescript.json", "package.json"];
 
 /* Dependencies the staged package and the fixture both resolve against. */
-const LINKED_DEPS = ["rescript", "rescript-signals"];
+const LINKED_DEPS = ["rescript", "rescript-signals", "@rescript/runtime"];
 
 const green = (s) => `[32m${s}[0m`;
 const red = (s) => `[31m${s}[0m`;
@@ -48,7 +58,7 @@ function stagePackage() {
   }
 
   for (const dep of LINKED_DEPS) {
-    const target = join(repoRoot, "node_modules", dep);
+    const target = join(toolchainRoot, "node_modules", dep);
     if (!existsSync(target)) {
       throw new Error(`missing dependency ${dep} - run npm install first`);
     }
@@ -69,18 +79,18 @@ function build(staging) {
   rmSync(workDir, { recursive: true, force: true });
   cpSync(fixtureRoot, workDir, { recursive: true });
   mkdirSync(join(workDir, "probe"), { recursive: true });
+  if (v13) {
+    cpSync(join(fixtureRoot, "v13", "NativeInterop.res"), join(workDir, "allowed", "NativeInterop.res"));
+  }
   symlinkSync(join(staging, "node_modules"), join(workDir, "node_modules"));
 
-  try {
-    const stdout = execFileSync(rescriptBin, ["build"], {
-      cwd: workDir,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return { ok: true, output: stdout };
-  } catch (error) {
-    return { ok: false, output: `${error.stdout ?? ""}${error.stderr ?? ""}` };
-  }
+  // ReScript 13 reports successful-build diagnostics on stderr, too.
+  const result = spawnSync(rescriptBin, ["build"], {
+    cwd: workDir,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ?? ""}` };
 }
 
 function expectedSymbol(source, marker) {
@@ -92,7 +102,7 @@ function expectedSymbol(source, marker) {
 }
 
 /* Returns the number of failed probes. */
-function runProbes(staging) {
+async function runProbes(staging) {
   let failures = 0;
 
   rmSync(probeDir, { recursive: true, force: true });
@@ -114,6 +124,21 @@ function runProbes(staging) {
     return 1;
   }
   process.stdout.write(`   ${green("✓")} documented API compiles from a consumer package\n`);
+
+  if (v13) {
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM('<div id="root"></div>', { url: "https://xote.test/" });
+    for (const name of ["window", "document", "HTMLElement", "Node", "Event", "MouseEvent", "KeyboardEvent", "InputEvent"]) {
+      globalThis[name] = name === "window" ? dom.window : dom.window[name];
+    }
+    const test = await import(pathToFileURL(join(staging, "fixture", "allowed", "NativeInterop.res.mjs")).href);
+    try {
+      test.run();
+      process.stdout.write(`   ${green("✓")} independent native DOM classes, events, reactive mount and hydration\n`);
+    } finally {
+      dom.window.close();
+    }
+  }
 
   const deprecatedCases = readdirSync(deprecatedDir).filter((f) => f.endsWith(".res")).sort();
   for (const file of deprecatedCases) {
@@ -172,14 +197,39 @@ function runProbes(staging) {
   return failures;
 }
 
-const staging = stagePackage();
-let failures = 0;
+function runV13Ppx(staging) {
+  const example = join(staging, "ppx-example");
+  const source = join(repoRoot, "ppx", "example");
+  const ppx = join(repoRoot, "ppx");
+  if (!existsSync(join(ppx, "ppx"))) throw new Error("Run npm run ppx:build first");
+  mkdirSync(example, { recursive: true });
+  for (const entry of ["rescript.json", "package.json", "verify.mjs", "golden.mjs", "sitemap.mjs", "src"]) {
+    cpSync(join(source, entry), join(example, entry), {
+      recursive: true,
+      filter: file => !file.endsWith(".res.mjs"),
+    });
+  }
+  symlinkSync(join(staging, "node_modules"), join(example, "node_modules"));
+  symlinkSync(ppx, join(staging, "node_modules", "xote-tracked-ppx"));
+  symlinkSync(join(repoRoot, "node_modules", "jsdom"), join(staging, "node_modules", "jsdom"));
+  execFileSync(rescriptBin, ["build"], { cwd: example, stdio: "inherit" });
+  for (const script of ["verify.mjs", "golden.mjs", "sitemap.mjs"]) {
+    execFileSync(process.execPath, [script], { cwd: example, stdio: "inherit" });
+  }
+}
 
+let staging;
+let failures = 0;
 try {
-  failures = runProbes(staging);
+  if (v13) installV13();
+  console.log("ReScript", JSON.parse(readFileSync(join(toolchainRoot, "node_modules/rescript/package.json"), "utf8")).version);
+  staging = stagePackage();
+  failures = await runProbes(staging);
+  if (v13 && process.argv.includes("--ppx") && failures === 0) runV13Ppx(staging);
 } finally {
   rmSync(probeDir, { recursive: true, force: true });
-  rmSync(staging, { recursive: true, force: true });
+  if (staging) rmSync(staging, { recursive: true, force: true });
+  if (v13) rmSync(toolchainRoot, { recursive: true, force: true });
 }
 
 process.exit(failures > 0 ? 1 : 0);

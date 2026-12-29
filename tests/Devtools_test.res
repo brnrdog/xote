@@ -39,7 +39,7 @@ let graphTest = (name, fn) =>
 
 let mount = node => {
   let {container} = Dom.render("")
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 
@@ -244,7 +244,7 @@ let suite = Zekr.suite(
       let full = Computed.make(() => Signal.get(first) ++ " " ++ Signal.get(last), ~name="full")
       let container = mount(paragraph(() => Signal.get(full)))
       Signal.set(last, "Byron")
-      let writer = Devtools.writersOf(find(container, "p"))->Array.get(0)
+      let writer = Devtools.writersOf(find(container, "p")->LegacyTestDom.toNode)->Array.get(0)
       switch writer->Option.flatMap(Devtools.why)->Option.map(flatten) {
       | Some([binding, leaf, "full:recomputed", "last:written"]) =>
         combineResults([

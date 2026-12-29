@@ -203,7 +203,7 @@ let schedule = (queue: array<entry>, ~eager: array<entry>, run: unit => unit): u
 /* Hand `element` to `ref` once it is inserted, and take it back when the
    region that rendered it is released — unless the ref has since moved on to
    another element. */
-let attachRef = (ref: RuntimeNode.elementRef, element: Dom.element): unit => {
+let attachRef = (ref: RuntimeNode.elementRef, element: DomTypes.node): unit => {
   schedule(refs, ~eager=eagerRefs, () => {
     Signal.set(ref.element, Some(element))
     switch ref.callback->Nullable.toOption {

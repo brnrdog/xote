@@ -7,6 +7,7 @@
       "subdirs": true,
       "public": [
         "View",
+        "DomTypes",
         "Html",
         "XoteJSX",
         "MaybeSignal",

@@ -17,7 +17,7 @@ type event =
   /* An owner released; a region goes with the owner it belongs to. */
   | ScopeDisposed({scope: Obj.t})
   /* `what` is "text" or "attr:<name>". */
-  | DomWrite({target: Dom.element, what: string})
+  | DomWrite({target: DomTypes.node, what: string})
   | Reconciled({scope: Obj.t, kept: int, rebuilt: int, created: int, removed: int, moved: int})
   | Caught({error: Obj.t})
   | HydrationWarning({message: string})
@@ -34,14 +34,14 @@ let emit = (event: event): unit => listener.contents->Option.forEach(listener =>
    `Effect.run`, whose `Created` event `rescript-signals` emits synchronously,
    and `Devtools` takes it there: that pairs an effect with its DOM target
    without the binding knowing the effect's id. */
-type binding = {target: Dom.element, what: string}
+type binding = {target: DomTypes.node, what: string}
 let pendingBinding: ref<option<binding>> = ref(None)
 
-let bind = (target: Dom.element, what: string): unit => pendingBinding := Some({target, what})
+let bind = (target: DomTypes.node, what: string): unit => pendingBinding := Some({target, what})
 
 let scopeCreated = (scope: 'scope, kind, ~key=?, ~parent: option<'parent>) =>
   emit(ScopeCreated({scope: Obj.magic(scope), kind, key, parent: Obj.magic(parent)}))
 
 let scopeDisposed = (scope: 'scope) => emit(ScopeDisposed({scope: Obj.magic(scope)}))
 
-let domWrite = (target: Dom.element, what: string) => emit(DomWrite({target, what}))
+let domWrite = (target: DomTypes.node, what: string) => emit(DomWrite({target, what}))

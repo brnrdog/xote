@@ -24,7 +24,7 @@ let find = (container, selector): domElement =>
 let has = (container, selector) => querySelector(container, selector)->Nullable.toOption->Option.isSome
 
 let mountTo = (node, container) => {
-  View.mount(node, container)
+  LegacyTestDom.mount(node, container)
   container
 }
 
@@ -36,7 +36,7 @@ module Probe = {
   let make = (~log: array<string>, ~name: string="probe") => {
     let field = View.Ref.make()
     View.onMount(() => {
-      let connected = View.Ref.peek(field)->Option.mapOr(false, isConnected)
+      let connected = LegacyTestDom.peek(field)->Option.mapOr(false, isConnected)
       log->Array.push(name ++ ":mount:" ++ (connected ? "connected" : "detached"))->ignore
       View.onCleanup(() => log->Array.push(name ++ ":cleanup-from-mount")->ignore)
     })
@@ -153,12 +153,12 @@ let suite = Zekr.suite(
     test("a ref holds its element once mounted", () => {
       let {container} = Dom.render("")
       let field = View.Ref.make()
-      let before = View.Ref.peek(field)
+      let before = LegacyTestDom.peek(field)
       let _ = mountTo(<div> <input ref=field class="field" /> </div>, container)
       combineResults([
         assertTrue(before->Option.isNone),
         assertTrue(
-          View.Ref.peek(field)->Option.mapOr(false, element => element === find(container, ".field")),
+          LegacyTestDom.peek(field)->Option.mapOr(false, element => element === find(container, ".field")),
         ),
       ])
     }),
@@ -169,7 +169,7 @@ let suite = Zekr.suite(
       let _ = mountTo(
         View.LazyComponent(
           () => {
-            View.onMount(() => seen := View.Ref.peek(field)->Option.isSome)
+            View.onMount(() => seen := LegacyTestDom.peek(field)->Option.isSome)
             <section> <div> <input ref=field /> </div> </section>
           },
         ),
@@ -202,7 +202,7 @@ let suite = Zekr.suite(
       let visible = Signal.make(true)
       let seen = []
       Effect.run(() => {
-        seen->Array.push(View.Ref.get(field)->Option.isSome)->ignore
+        seen->Array.push(LegacyTestDom.get(field)->Option.isSome)->ignore
         None
       })
       let _ = mountTo(
@@ -215,7 +215,7 @@ let suite = Zekr.suite(
     test("a callback ref is called with the element once it is in the document", () => {
       let {container} = Dom.render("")
       let calls = []
-      let canvas = View.Ref.fromCallback(element => calls->Array.push(isConnected(element))->ignore)
+      let canvas = View.Ref.fromCallback(element => calls->Array.push(isConnected(LegacyTestDom.toElement(element)))->ignore)
       let _ = mountTo(<div> <canvas ref=canvas /> </div>, container)
       assertEqual(calls, [true])
     }),
@@ -343,7 +343,7 @@ let suite = Zekr.suite(
       let {container} = Dom.render("")
       let log = []
       let raised = try {
-        View.mount(
+        LegacyTestDom.mount(
           <div>
             <Logs name="first" log fails=true />
             <Logs name="second" log />
@@ -361,7 +361,7 @@ let suite = Zekr.suite(
       let log = []
       let broken = View.Ref.fromCallback(_ => throw(Boom))
       let raised = try {
-        View.mount(<div> <input ref=broken /> <Logs name="mounted" log /> </div>, container)
+        LegacyTestDom.mount(<div> <input ref=broken /> <Logs name="mounted" log /> </div>, container)
         false
       } catch {
       | Boom => true
@@ -378,20 +378,20 @@ let suite = Zekr.suite(
         Dom.render("").container,
       )
       let app = () => {
-        View.onMount(() => seen->Array.push(View.Ref.peek(field)->Option.mapOr(false, isConnected))->ignore)
+        View.onMount(() => seen->Array.push(LegacyTestDom.peek(field)->Option.mapOr(false, isConnected))->ignore)
         View.element("input", ~ref=field, ())
       }
       let node = app()
       Signal.set(unrelated, 1)
       let afterUpdate = Array.copy(seen)
-      View.mount(node, container)
+      LegacyTestDom.mount(node, container)
       combineResults([assertEqual(afterUpdate, []), assertEqual(seen, [true])])
     }),
     test("nothing is scheduled where there is no document", () => {
       let {container} = Dom.render("")
       let ran = ref(false)
       withoutDocument(() => View.onMount(() => ran := true))
-      View.mount(<div />, container)
+      LegacyTestDom.mount(<div />, container)
       assertFalse(ran.contents)
     }),
     test("a failing onMount goes to the error boundary", () => {
@@ -409,10 +409,10 @@ let suite = Zekr.suite(
       let field = View.Ref.make()
       let connected = ref(false)
       let app = () => {
-        View.onMount(() => connected := View.Ref.peek(field)->Option.mapOr(false, isConnected))
+        View.onMount(() => connected := LegacyTestDom.peek(field)->Option.mapOr(false, isConnected))
         View.element("input", ~ref=field, ())
       }
-      View.mount(app(), container)
+      LegacyTestDom.mount(app(), container)
       assertTrue(connected.contents)
     }),
     test("server rendering runs no hooks; hydration hands over the server's elements", () => {
@@ -424,14 +424,14 @@ let suite = Zekr.suite(
           <input ref=field class="hydrated" />
         </div>
       let html = SSR.renderToString(component)
-      let afterServer = (Array.copy(log), View.Ref.peek(field)->Option.isNone)
+      let afterServer = (Array.copy(log), LegacyTestDom.peek(field)->Option.isNone)
       let {container} = Dom.render(html)
       let serverElement = find(container, ".hydrated")
-      Hydration.hydrate(component, container)
+      LegacyTestDom.hydrate(component, container)
       combineResults([
         assertEqual(afterServer, ([], true)),
         assertEqual(log, ["probe:mount:connected"]),
-        assertTrue(View.Ref.peek(field)->Option.mapOr(false, element => element === serverElement)),
+        assertTrue(LegacyTestDom.peek(field)->Option.mapOr(false, element => element === serverElement)),
       ])
     }),
   ],

@@ -5,25 +5,25 @@
 
 @val external queueMicrotask: (unit => unit) => unit = "queueMicrotask"
 @val external decodeURIComponent: string => string = "decodeURIComponent"
-@val external getById: string => Nullable.t<Dom.element> = "document.getElementById"
-@send external scrollIntoView: (Dom.element, {"block": string}) => unit = "scrollIntoView"
-@send external focus: Dom.element => unit = "focus"
+@val external getById: string => Nullable.t<Xote.DomTypes.node> = "document.getElementById"
+@send external scrollIntoView: (Xote.DomTypes.node, {"block": string}) => unit = "scrollIntoView"
+@send external focus: Xote.DomTypes.node => unit = "focus"
 @val @scope("window")
-external addEventListenerCapture: (string, Dom.event => unit, {"capture": bool}) => unit =
+external addEventListenerCapture: (string, Xote.DomTypes.event => unit, {"capture": bool}) => unit =
   "addEventListener"
 @val @scope("window")
-external removeEventListenerCapture: (string, Dom.event => unit, {"capture": bool}) => unit =
+external removeEventListenerCapture: (string, Xote.DomTypes.event => unit, {"capture": bool}) => unit =
   "removeEventListener"
 
-let eventKey = (_evt: Dom.event): string => %raw(`_evt.key || ""`)
-let eventValue = (_evt: Dom.event): string => %raw(`_evt.target.value`)
-let shiftKey = (_evt: Dom.event): bool => %raw(`!!_evt.shiftKey`)
-let preventDefault = (_evt: Dom.event) => {
+let eventKey = (_evt: Xote.DomTypes.event): string => %raw(`_evt.key || ""`)
+let eventValue = (_evt: Xote.DomTypes.event): string => %raw(`_evt.target.value`)
+let shiftKey = (_evt: Xote.DomTypes.event): bool => %raw(`!!_evt.shiftKey`)
+let preventDefault = (_evt: Xote.DomTypes.event) => {
   let _ = %raw(`_evt.preventDefault()`)
 }
-let isEscapeEvent = (_evt: Dom.event): bool =>
+let isEscapeEvent = (_evt: Xote.DomTypes.event): bool =>
   %raw(`_evt.key === "Escape" || _evt.key === "Esc" || _evt.keyCode === 27`)
-let isCommandKEvent = (_evt: Dom.event): bool =>
+let isCommandKEvent = (_evt: Xote.DomTypes.event): bool =>
   %raw(`(_evt.ctrlKey || _evt.metaKey) && ((_evt.key && _evt.key.toLowerCase() === "k") || _evt.code === "KeyK")`)
 
 // ---- Open state ----
@@ -284,7 +284,7 @@ module Modal = {
       // Escape closes it from anywhere on the page.
       Effect.run(() =>
         if Signal.get(isOpen) {
-          let onEscape = (evt: Dom.event) =>
+          let onEscape = (evt: Xote.DomTypes.event) =>
             if isEscapeEvent(evt) {
               preventDefault(evt)
               reset()
@@ -297,7 +297,7 @@ module Modal = {
       )
     }
 
-    let onKeyDown = (evt: Dom.event) =>
+    let onKeyDown = (evt: Xote.DomTypes.event) =>
       switch eventKey(evt) {
       | "ArrowDown" =>
         preventDefault(evt)
@@ -527,7 +527,7 @@ module Modal = {
 
 // ---- Global Cmd/Ctrl+K (client only) ----
 if SSRContext.isClient {
-  let onShortcut = (evt: Dom.event) =>
+  let onShortcut = (evt: Xote.DomTypes.event) =>
     if isCommandKEvent(evt) {
       preventDefault(evt)
       Signal.peek(isOpen) ? close() : open_()

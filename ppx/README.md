@@ -360,7 +360,7 @@ themselves.
 Event handlers, `attrs` and `data` are not thunked either — none of these
 props can hold a thunk (`attrs` is an `array<(string, 'a)>`, `data` an
 `Obj.t` expanded entry-wise into `data-*` attributes, a handler a
-`Dom.event => unit`), so all three are left exactly as written. An `attrs` or
+`Xote.DomTypes.event => unit`), so all three are left exactly as written. An `attrs` or
 `data` entry carries its own reactivity, which the runtime reads on every
 update:
 
