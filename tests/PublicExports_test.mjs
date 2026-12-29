@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const snapshotPath = join(repoRoot, "tests", "__snapshots__", "public-exports.json");
 
-/* The documented public modules, in the order they appear in AGENTS.md. */
+/* The documented public modules, in the order they appear in docs/agents/public-api.md. */
 const PUBLIC_MODULES = [
   "View",
   "Html",

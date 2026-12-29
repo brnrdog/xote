@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented, not yet released; builds on rescript-signals 3.3. Current behaviour is documented in `src/Async.resi` and [`AGENTS.md`](../../AGENTS.md), which are the sources of truth. |
+| **Status** | Implemented, not yet released; builds on rescript-signals 3.3. Current behaviour is documented in `src/Async.resi` and [`docs/agents/reactivity.md`](../agents/reactivity.md), which are the sources of truth. |
 | **Scope** | Step 3 of 3 toward async values in the reactive graph, Xote's side. Steps 1 and 2 are [`suspense-pending.md`](./suspense-pending.md) and [`derived-resources.md`](./derived-resources.md). The library side is `docs/superpowers/specs/2026-11-20-async-values-design.md` in brnrdog/rescript-signals. |
 
 ## Summary

@@ -73,7 +73,7 @@ When `count` changes, only the text that reads it updates. The full walkthrough,
 
 ## Contributing
 
-See [`AGENTS.md`](AGENTS.md) for the project architecture and workflow, and [`docs/RELEASING.md`](docs/RELEASING.md) for how releases are published.
+See [`AGENTS.md`](AGENTS.md) for the workflow and where the architecture is documented, and [`docs/RELEASING.md`](docs/RELEASING.md) for how releases are published.
 
 ## License
 

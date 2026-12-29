@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phases 1 and 2 shipped. This document is kept for the design record — the *why*, the rejected options, and the one phase still unbuilt. Current behaviour is documented in [`ppx/README.md`](../../ppx/README.md) and [`AGENTS.md`](../../AGENTS.md), which are the sources of truth. |
+| **Status** | Phases 1 and 2 shipped. This document is kept for the design record — the *why*, the rejected options, and the one phase still unbuilt. Current behaviour is documented in [`ppx/README.md`](../../ppx/README.md) and [`docs/agents/components.md`](../agents/components.md), which are the sources of truth. |
 | **Related** | [brnrdog/rescript-signals#34](https://github.com/brnrdog/rescript-signals/pull/34) — auto-tracking for React and the `@tracked` annotation; [RFC #141](https://github.com/brnrdog/xote/issues/141) — adoption and distribution decision |
 
 ## Summary

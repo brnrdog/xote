@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented, not yet released. This document keeps the design record — the *why*, the rejected options and the open questions. Current behaviour is documented in `src/Resource.resi` and [`AGENTS.md`](../../AGENTS.md), which are the sources of truth. |
+| **Status** | Implemented, not yet released. This document keeps the design record — the *why*, the rejected options and the open questions. Current behaviour is documented in `src/Resource.resi` and [`docs/agents/public-api.md`](../agents/public-api.md), which are the sources of truth. |
 | **Scope** | Step 2 of 3 toward async values in the reactive graph. Step 1 is [`suspense-pending.md`](./suspense-pending.md). Everything here is built in Xote on top of `Resource`; nothing changes in `rescript-signals`. |
 
 ## Summary
@@ -125,7 +125,7 @@ value and leaves the source alone; `mutate(chain, v)` sets its own value.
 > any more, and `chain` fetches when its source's *value* changes (`===`), not
 > on every `Ready`. This section and the `chain` mechanics above record the
 > first implementation; current behaviour is in `src/Resource.resi` and
-> [`AGENTS.md`](../../AGENTS.md).
+> [`docs/agents/public-api.md`](../agents/public-api.md).
 
 `make` became `makeWith(~suspends=true, () => Some(fetch()))`. To let `run`
 return `None` without side effects, the fetch effect now calls `run` *before*

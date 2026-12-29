@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Step 1 implemented, not yet released. This document keeps the design record — the *why*, the rejected options and the open questions. Current behaviour is documented in `src/View.resi`, `src/Resource.resi` and [`AGENTS.md`](../../AGENTS.md), which are the sources of truth. |
+| **Status** | Step 1 implemented, not yet released. This document keeps the design record — the *why*, the rejected options and the open questions. Current behaviour is documented in `src/View.resi`, `src/Resource.resi` and [`docs/agents/reactivity.md`](../agents/reactivity.md), which are the sources of truth. |
 | **Scope** | Step 1 of 3 toward async values in the reactive graph. This step changes only Xote; steps 2 and 3 are sketched under [Later steps](#later-steps) so this one does not close doors on them. |
 | **Prior art** | SolidJS 2.0 (release candidate at the time of writing): `isPending`, the reworked Suspense boundary, async computeds. Its exact API names were not checked against final docs and are cited only for the idea. |
 
