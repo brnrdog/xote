@@ -1,3 +1,10 @@
+## [7.3.1](https://github.com/brnrdog/xote/compare/v7.3.0...v7.3.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* shorten the agent guide that ships in the package to 6 KB ([#202](https://github.com/brnrdog/xote/issues/202)) ([267e8b9](https://github.com/brnrdog/xote/commit/267e8b93dc2aec9f2421f66d6e42073645c52cc8))
+
 # [7.3.0](https://github.com/brnrdog/xote/compare/v7.2.1...v7.3.0) (2026-12-15)
 
 
