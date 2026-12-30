@@ -14,7 +14,7 @@ let at = Date.UTC.makeWithYMDHM(~year=2026, ~month=11, ~day=1, ~hours=9, ~minute
 let carl: Ticket.person = {id: "carl", name: "Carl"}
 let dora: Ticket.person = {id: "dora", name: "Dora"}
 
-let ticket = (id, subject, customer, text, ~hours, ~status=Ticket.Open): Ticket.t => {
+let ticket = (id, subject, customer, text, ~hours, ~status=Ticket.Open, ~priority=Ticket.Normal): Ticket.t => {
   let at = at +. hours *. 3_600_000.
   {
     id,
@@ -22,16 +22,17 @@ let ticket = (id, subject, customer, text, ~hours, ~status=Ticket.Open): Ticket.
     customer,
     assignee: None,
     status,
+    priority,
     messages: [{author: customer, at, text}],
     updatedAt: at,
   }
 }
 
 let tickets = [
-  ticket("t1", "Cannot print invoices", carl, "The print button does nothing.", ~hours=1.),
+  ticket("t1", "Cannot print invoices", carl, "The print button does nothing.", ~hours=1., ~priority=High),
   ticket("t2", "Wrong address on my order", dora, "Please change it to 5 Hill Road.", ~hours=2.),
   ticket("t3", "Password reset mail is late", carl, "It took an hour to arrive.", ~hours=3.),
-  ticket("t4", "Thanks!", dora, "All good now.", ~hours=0., ~status=Closed),
+  ticket("t4", "Thanks!", dora, "All good now.", ~hours=0., ~status=Closed, ~priority=Low),
 ]
 
 let fill = async (

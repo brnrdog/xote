@@ -48,5 +48,6 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 - `~assume` can be applied to data that already has the change. Setting a value twice is fine, adding a message twice is not.
 - A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.
 - `@xote.component` and `.resi` do not go together: the PPX fails with `End_of_file`.
+- A `View.null()` in front of other elements shifts them at hydration: their handlers and refs land on the wrong ones after a page load, with a warning in the console and no failed test. Leave the element out of an array instead, as `TicketList.Search` does.
 - A module that another package uses has to be under `public` in `rescript.json`.
 - After changing Xote's own `src/`, run `npm install` here: it is a packed copy.

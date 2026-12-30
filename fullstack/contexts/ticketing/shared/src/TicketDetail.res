@@ -76,6 +76,40 @@ module Assign = {
   }
 }
 
+/* The choices stay when the priority changes under somebody who is choosing: a list
+   of the other ones would switch to another choice by itself. */
+module ChangePriority = {
+  @xote.component
+  let make = (~page: Kit.Page.t<data>) => {
+    let {ticket} = Signal.peek(page.data)
+    let action = page->Kit.Page.action(Api.commands)
+    let isAllowed =
+      page->Kit.Page.select(data =>
+        Ticket.priorities->Array.some(priority =>
+          decide(data, SetPriority({priority: priority}), ~at=0.)->Result.isOk
+        )
+      )
+    let choice = View.Ref.make()
+    let submit = event => {
+      TicketForm.preventDefault(event)
+      TicketForm.PriorityChoice.chosen(choice)->Option.forEach(priority => {
+        let what = Ticket.SetPriority({priority: priority})
+        let at = Date.now()
+        action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
+      })
+    }
+    <div class="action">
+      <form class="inline" hidden={() => !Signal.get(isAllowed)} onSubmit=submit>
+        <TicketForm.PriorityChoice
+          id="new-priority" label="Change priority to" element=choice initial=ticket.priority
+        />
+        <TicketForm.Button label="Change" class="plain" state=action.state />
+      </form>
+      <Kit.Outcome state=action.state refused=TicketText.error />
+    </div>
+  }
+}
+
 module CloseTicket = {
   @xote.component
   let make = (~page: Kit.Page.t<data>, ~heading: View.Ref.t) => {
@@ -158,6 +192,8 @@ module Content = {
       <dl class="facts">
         <dt> {"Status"} </dt>
         <dd> {TicketText.status(Signal.get(page.data).ticket.status)} </dd>
+        <dt> {"Priority"} </dt>
+        <dd id="priority"> {TicketText.priority(Signal.get(page.data).ticket.priority)} </dd>
         <dt> {"Customer"} </dt>
         <dd> {Signal.get(page.data).ticket.customer.name} </dd>
         <dt> {"Assigned to"} </dt>
@@ -165,6 +201,7 @@ module Content = {
       </dl>
       <div class="actions">
         <Assign page heading />
+        <ChangePriority page />
         <CloseTicket page heading />
       </div>
       <ol class="messages">

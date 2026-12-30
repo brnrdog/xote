@@ -12,6 +12,7 @@ let ticket: t = {
   customer: carl,
   assignee: None,
   status: Open,
+  priority: Normal,
   messages: [{author: carl, at: 1., text: "It is on fire."}],
   updatedAt: 1.,
 }
@@ -20,6 +21,7 @@ let closed = {...ticket, status: Closed}
 let decide = (current, action, by) =>
   decide(current, {ticketId: "t1", action}, {by, at: 2., agents: [ada, grace]})
 let assignToGrace = Assign({agentId: "grace"})
+let raise = SetPriority({priority: High})
 
 test("an agent assigns a ticket to any agent", () =>
   equal(
@@ -27,8 +29,29 @@ test("an agent assigns a ticket to any agent", () =>
     Ok({...ticket, assignee: Some(grace), updatedAt: 2.}),
   )
 )
-test("a closed ticket cannot be assigned, replied to or closed", () =>
-  [assignToGrace, Reply({text: "Hello"}), Close]->Array.forEach(action =>
+test("an agent sets any priority but the one it has", () => {
+  priorities->Array.forEach(from =>
+    priorities->Array.forEach(priority =>
+      equal(
+        decide(Some({...ticket, priority: from}), SetPriority({priority: priority}), Agent(ada)),
+        from == priority ? Error(AlreadyThatPriority) : Ok({...ticket, priority, updatedAt: 2.}),
+      )
+    )
+  )
+})
+test("every priority can be chosen", () => {
+  /* The compiler refuses this without a case for a new one, which then belongs in
+     `priorities` and in the list below too. */
+  let place = priority =>
+    switch priority {
+    | Low => 0
+    | Normal => 1
+    | High => 2
+    }
+  equal(priorities->Array.map(place), [0, 1, 2])
+})
+test("a closed ticket cannot be assigned, given a priority, replied to or closed", () =>
+  [assignToGrace, raise, Reply({text: "Hello"}), Close]->Array.forEach(action =>
     equal(decide(Some(closed), action, Agent(ada)), Error(TicketClosed))
   )
 )
@@ -43,7 +66,7 @@ test("assigning twice is refused", () => {
   equal(decide(Some(assigned), assignToGrace, Agent(ada)), Error(AlreadyAssigned))
 })
 test("nobody learns that somebody else's ticket exists", () =>
-  [assignToGrace, Reply({text: ""}), Close]->Array.forEach(action => {
+  [assignToGrace, raise, Reply({text: ""}), Close]->Array.forEach(action => {
     equal(decide(None, action, Customer(dora)), Error(NoSuchTicket))
     equal(decide(Some(ticket), action, Customer(dora)), Error(NoSuchTicket))
     equal(decide(Some(closed), action, Customer(dora)), Error(NoSuchTicket))
@@ -80,7 +103,7 @@ test("agents see every ticket, customers their own", () => {
 /* Every command, by everyone, in every state. A line that is missing here is a
    rule nobody decided on. */
 let newId = "0123456789abcdef0123456789abcdef"
-let draft = {subject: "Printer", text: "It is on fire."}
+let draft = {subject: "Printer", text: "It is on fire.", priority: Normal}
 let assigned = {...ticket, assignee: Some(grace)}
 let agent = Agent(ada)
 let owner = Customer(carl)
@@ -95,6 +118,7 @@ let word = decided =>
   | Error(CustomersOnly) => "customers only"
   | Error(UnknownAgent) => "unknown agent"
   | Error(AlreadyAssigned) => "already assigned"
+  | Error(AlreadyThatPriority) => "already that priority"
   | Error(AlreadyExists) => "already exists"
   | Error(BadId) => "bad id"
   }
@@ -112,6 +136,10 @@ test("who may do what, and when", () => {
   equal(row(assignToGrace, agent), [none, "ok", "already assigned", "closed"])
   equal(row(assignToGrace, owner), [none, "agents only", "agents only", "closed"])
   equal(row(assignToGrace, stranger), [none, none, none, none])
+  equal(row(raise, agent), [none, "ok", "ok", "closed"])
+  equal(row(raise, owner), [none, "agents only", "agents only", "closed"])
+  equal(row(raise, stranger), [none, none, none, none])
+  equal(row(SetPriority({priority: Normal}), agent), [none, "already that priority", "already that priority", "closed"])
   equal(row(Reply({text: "Hi"}), agent), [none, "ok", "ok", "closed"])
   equal(row(Reply({text: "Hi"}), owner), [none, "ok", "ok", "closed"])
   equal(row(Reply({text: "Hi"}), stranger), [none, none, none, none])
@@ -122,16 +150,24 @@ test("who may do what, and when", () => {
 
 let openAs = (~id=newId, ~current=None, draft) =>
   Ticket.decide(current, {ticketId: id, action: OpenNew(draft)}, {by: owner, at: 1., agents: []})
-test("a customer opens a ticket of their own", () =>
-  equal(openAs({subject: " Printer ", text: "It is on fire.\n"}), Ok({...ticket, id: newId}))
+test("a customer opens a ticket of their own, with the priority they chose", () =>
+  priorities->Array.forEach(priority =>
+    equal(
+      openAs({subject: " Printer ", text: "It is on fire.\n", priority}),
+      Ok({...ticket, id: newId, priority}),
+    )
+  )
 )
 test("opening the same ticket twice changes nothing, and another text is refused", () => {
   equal(openAs(~current=Some(assigned), draft), Ok(assigned))
+  /* An agent changed the priority before the command came again. */
+  let raised = {...ticket, priority: High}
+  equal(openAs(~current=Some(raised), draft), Ok(raised))
   equal(openAs(~current=Some(ticket), {...draft, text: "Other"}), Error(AlreadyExists))
 })
 test("a new ticket needs both texts, and an id like the ones we make", () => {
   equal(
-    openAs({subject: " ", text: ""}),
+    openAs({...draft, subject: " ", text: ""}),
     Error(Invalid([(Subject, "Give it a subject."), (Text, "Describe the problem.")])),
   )
   equal(word(openAs({...draft, subject: "a"->String.repeat(maxSubjectLength + 1)})), "invalid")
@@ -144,8 +180,9 @@ test("a filter's parts all have to match", () => {
   let mine = {...summary(ticket), assignee: Some(ada)}
   let shown = filter => mine->matches(filter, ~by=agent)
   equal(shown(everything), true)
-  equal(shown({status: Some(Open), assignment: Some(Me), text: " PRINT "}), true)
+  equal(shown({status: Some(Open), priority: Some(Normal), assignment: Some(Me), text: " PRINT "}), true)
   equal(shown({...everything, status: Some(Closed)}), false)
+  equal(shown({...everything, priority: Some(High)}), false)
   equal(shown({...everything, assignment: Some(Unassigned)}), false)
   equal(shown({...everything, text: "scanner"}), false)
   equal(mine->matches({...everything, assignment: Some(Me)}, ~by=Agent(grace)), false)

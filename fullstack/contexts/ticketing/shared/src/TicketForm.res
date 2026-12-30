@@ -59,6 +59,33 @@ module Field = {
   }
 }
 
+/* A choice of priority. Nothing depends on it before the form is sent, so it has no
+   signal: read it then, with `chosen`. That way what somebody chose before the page
+   was live counts too. */
+module PriorityChoice = {
+  let chosen = element =>
+    View.Ref.peek(element)->Option.flatMap(element =>
+      TicketCodec.priority.decode(String(value(element)))
+    )
+
+  @xote.component
+  let make = (~id: string, ~label: string, ~element: View.Ref.t, ~initial: Ticket.priority) =>
+    <>
+      <label for_=id> {View.text(label)} </label>
+      <select ref=element id>
+        {View.fragment(
+          Ticket.priorities->Array.map(priority =>
+            <option
+              value={TicketCodec.priorityName(priority)}
+              attrs=[("selected", priority == initial ? Some("") : None)]>
+              {View.text(TicketText.priority(priority))}
+            </option>
+          ),
+        )}
+      </select>
+    </>
+}
+
 /* Every button that sends a command. It submits its form, or else calls `onClick`.
    It is off until the page is live: the browser would send the form itself, and
    there is nobody to receive it. While a command is on its way it only looks and

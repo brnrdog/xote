@@ -10,6 +10,7 @@ let ticket: t = {
   customer: {id: "carl", name: "Carl"},
   assignee: Some(ada),
   status: Closed,
+  priority: High,
   messages: [{author: ada, at: 1.5, text: "Two\nlines"}],
   updatedAt: 2.,
 }
@@ -18,18 +19,28 @@ let check = (name, codec: Kit.Codec.t<'a>, values) =>
     roundTrip(~encode=codec.encode, ~decode=codec.decode, values)
   )
 
-check("ticket", TicketCodec.ticket, [ticket, {...ticket, assignee: None, status: Open}])
+check("ticket", TicketCodec.ticket, [
+  ticket,
+  {...ticket, assignee: None, status: Open, priority: Normal},
+  {...ticket, priority: Low},
+])
 check("summary", TicketCodec.summary, [summary(ticket)])
 check("filter", TicketCodec.filter, [
   everything,
-  {status: Some(Open), assignment: Some(Me), text: "a"},
-  {status: Some(Closed), assignment: Some(Unassigned), text: ""},
+  {status: Some(Open), priority: Some(Low), assignment: Some(Me), text: "a"},
+  {status: Some(Closed), priority: Some(High), assignment: Some(Unassigned), text: ""},
 ])
 check("people", TicketCodec.people, [{me: Agent(ada), agents: [ada]}, {me: Customer(ada), agents: []}])
 check(
   "command",
   TicketCodec.command,
-  [OpenNew({subject: "A", text: "B"}), Assign({agentId: "ada"}), Reply({text: "Hi"}), Close]->Array.map(action => {ticketId: "t1", action}),
+  [
+    OpenNew({subject: "A", text: "B", priority: High}),
+    Assign({agentId: "ada"}),
+    SetPriority({priority: Low}),
+    Reply({text: "Hi"}),
+    Close,
+  ]->Array.map(action => {ticketId: "t1", action}),
 )
 check(
   "error",
@@ -41,6 +52,7 @@ check(
     AgentsOnly,
     UnknownAgent,
     AlreadyAssigned,
+    AlreadyThatPriority,
     CustomersOnly,
     BadId,
     AlreadyExists,
@@ -49,7 +61,7 @@ check(
 test("an address and its filter agree", () =>
   [
     everything,
-    {status: Some(Open), assignment: Some(Unassigned), text: "50% & more?"},
+    {status: Some(Open), priority: Some(High), assignment: Some(Unassigned), text: "50% & more?"},
     {...everything, assignment: Some(Me)},
   ]->Array.forEach(filter => {
     let search = TicketUrl.search(filter)

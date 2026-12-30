@@ -55,6 +55,7 @@ let migrations = [
      text TEXT NOT NULL,
      PRIMARY KEY (ticket_id, position)
    )`,
+  "ALTER TABLE tickets ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'",
 ]
 
 let summaryOfRow = (row): Ticket.summary =>
@@ -67,6 +68,7 @@ let summaryOfRow = (row): Ticket.summary =>
       "assignee_id": assigneeId,
       "assignee_name": assigneeName,
       "status": JSON.String(status),
+      "priority": JSON.String(priority),
       "updated_at": JSON.Number(updatedAt),
     } => {
       id,
@@ -79,6 +81,10 @@ let summaryOfRow = (row): Ticket.summary =>
       status: switch TicketCodec.status.decode(String(status)) {
       | Some(status) => status
       | None => JsError.throwWithMessage(`Ticket ${id} has the unknown status "${status}".`)
+      },
+      priority: switch TicketCodec.priority.decode(String(priority)) {
+      | Some(priority) => priority
+      | None => JsError.throwWithMessage(`Ticket ${id} has the unknown priority "${priority}".`)
       },
       updatedAt,
     }
@@ -104,22 +110,23 @@ let sqlite = (db): t => {
     db->Sqlite.rows("SELECT * FROM tickets WHERE id = ?", [String(id)])
     ->Array.get(0)
     ->Option.map(row => {
-      let {id, subject, customer, assignee, status, updatedAt} = summaryOfRow(row)
+      let {id, subject, customer, assignee, status, priority, updatedAt} = summaryOfRow(row)
       let messages =
         db->Sqlite.rows("SELECT * FROM messages WHERE ticket_id = ? ORDER BY position", [
           String(id),
         ])->Array.map(messageOfRow)
-      {Ticket.id, subject, customer, assignee, status, updatedAt, messages}
+      {Ticket.id, subject, customer, assignee, status, priority, updatedAt, messages}
     })
 
   let write = (ticket: Ticket.t) => {
     db->Sqlite.write(
-      `INSERT INTO tickets (id, subject, customer_id, customer_name, assignee_id, assignee_name, status, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tickets (id, subject, customer_id, customer_name, assignee_id, assignee_name, status, priority, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          assignee_id = excluded.assignee_id,
          assignee_name = excluded.assignee_name,
          status = excluded.status,
+         priority = excluded.priority,
          updated_at = excluded.updated_at`,
       [
         String(ticket.id),
@@ -129,6 +136,7 @@ let sqlite = (db): t => {
         ticket.assignee->Option.mapOr(JSON.Null, person => String(person.id)),
         ticket.assignee->Option.mapOr(JSON.Null, person => String(person.name)),
         String(TicketCodec.statusName(ticket.status)),
+        String(TicketCodec.priorityName(ticket.priority)),
         Number(ticket.updatedAt),
       ],
     )
@@ -157,6 +165,10 @@ let sqlite = (db): t => {
       }
       let status =
         filter.status->Option.mapOr(JSON.Null, status => String(TicketCodec.statusName(status)))
+      let priority =
+        filter.priority->Option.mapOr(JSON.Null, priority => String(
+          TicketCodec.priorityName(priority),
+        ))
       /* `""` stands for nobody. */
       let assigneeId = switch filter.assignment {
       | None => JSON.Null
@@ -168,8 +180,9 @@ let sqlite = (db): t => {
          WHERE (?1 IS NULL OR customer_id = ?1)
            AND (?2 IS NULL OR status = ?2)
            AND (?3 IS NULL OR ifnull(assignee_id, '') = ?3)
+           AND (?4 IS NULL OR priority = ?4)
          ORDER BY updated_at DESC`,
-        [customerId, status, assigneeId],
+        [customerId, status, assigneeId, priority],
       )
       ->Array.map(summaryOfRow)
       /* Not in SQL: SQLite ignores the case of the letters a to z only. */

@@ -28,6 +28,17 @@ module Filters = {
           ("Closed", {...filter, status: Some(Closed)}),
         ],
       )}
+      {links(
+        ~label="Priority",
+        ~filter,
+        [
+          ("Any", {...filter, priority: None}),
+          ...Ticket.priorities->Array.map(priority => (
+            TicketText.priority(priority),
+            {...filter, priority: Some(priority)},
+          )),
+        ],
+      )}
       {switch me {
       | Customer(_) => View.null()
       | Agent(_) =>
@@ -49,8 +60,17 @@ module Search = {
   @xote.component
   let make = (~filter: Ticket.filter) => {
     let field = View.Ref.make()
-    let kept = (name, value) =>
-      value->Option.mapOr(View.null(), value => <input type_="hidden" name value />)
+    /* Only those there are. A `View.null()` in front of the search field would shift
+       it at hydration: the server's page has no node for one, and `field` would stay
+       empty. */
+    let kept =
+      [
+        (TicketUrl.status, filter.status->Option.map(TicketCodec.statusName(_))),
+        (TicketUrl.priority, filter.priority->Option.map(TicketCodec.priorityName(_))),
+        (TicketUrl.assignee, filter.assignment->Option.map(TicketCodec.assignmentName(_))),
+      ]->Array.filterMap(((name, value)) =>
+        value->Option.map(value => <input type_="hidden" name value />)
+      )
     let submit = event => {
       TicketForm.preventDefault(event)
       View.Ref.peek(field)->Option.forEach(field => {
@@ -59,8 +79,7 @@ module Search = {
       })
     }
     <form class="inline" role="search" action=TicketUrl.tickets method="get" onSubmit=submit>
-      {kept(TicketUrl.status, filter.status->Option.map(TicketCodec.statusName(_)))}
-      {kept(TicketUrl.assignee, filter.assignment->Option.map(TicketCodec.assignmentName(_)))}
+      {View.fragment(kept)}
       <label for_="search"> {"Subject contains"} </label>
       <input ref=field id="search" type_="search" name=TicketUrl.text value=filter.text />
       <button type_="submit" class="plain"> {"Search"} </button>
@@ -74,6 +93,7 @@ module Row = {
     <article class="ticket-row">
       <Router.Link to={TicketUrl.ticket(ticket.id)}> {View.text(ticket.subject)} </Router.Link>
       <span class="badge"> {TicketText.status(ticket.status)} </span>
+      <span class="badge"> {`${TicketText.priority(ticket.priority)} priority`} </span>
       <p class="quiet">
         {`${ticket.customer.name} · assigned to ${TicketText.assignee(ticket.assignee)} · ${TicketText.time(ticket.updatedAt)}`}
       </p>

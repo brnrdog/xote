@@ -17,9 +17,14 @@ module Form = {
     let {state} = action
     let subject = Signal.make("")
     let text = Signal.make("")
+    let priority = View.Ref.make()
     /* One id for this form, however often it is sent. */
     let id = Lazy.make(newId)
-    let draft = () => {Ticket.subject: Signal.get(subject), text: Signal.get(text)}
+    let draft = () => {
+      Ticket.subject: Signal.get(subject),
+      text: Signal.get(text),
+      priority: TicketForm.PriorityChoice.chosen(priority)->Option.getOr(Normal),
+    }
     /* Problems show once the person has tried to send. */
     let hasTried = Signal.make(false)
     let problems = Computed.make(() => Signal.get(hasTried) ? Ticket.draftProblems(draft()) : [])
@@ -40,6 +45,11 @@ module Form = {
       <TicketForm.Field
         name="text" label="What is the problem?" text field=Text problems state rows=6
       />
+      <div class="field">
+        <TicketForm.PriorityChoice
+          id="priority" label="Priority" element=priority initial=Normal
+        />
+      </div>
       <TicketForm.Button label="Open ticket" state />
       <Kit.Outcome state refused=TicketText.error />
     </form>

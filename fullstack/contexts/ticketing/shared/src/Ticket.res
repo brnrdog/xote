@@ -3,6 +3,12 @@
 type person = {id: string, name: string}
 type actor = Agent(person) | Customer(person)
 type status = Open | Closed
+type priority = Low | Normal | High
+
+/* Every one, in the order they are offered. The compiler does not notice when one
+   is missing: `Ticket_test` does. */
+let priorities = [Low, Normal, High]
+
 type message = {author: person, at: float, text: string}
 
 /* A line of the list. */
@@ -12,6 +18,7 @@ type summary = {
   customer: person,
   assignee: option<person>,
   status: status,
+  priority: priority,
   updatedAt: float,
 }
 
@@ -35,11 +42,12 @@ let personOf = actor =>
 /* Commands */
 
 /* What a customer fills in to open a ticket. */
-type draft = {subject: string, text: string}
+type draft = {subject: string, text: string, priority: priority}
 
 type action =
   | OpenNew(draft)
   | Assign({agentId: string})
+  | SetPriority({priority: priority})
   | Reply({text: string})
   | Close
 
@@ -56,6 +64,7 @@ type error =
   | AgentsOnly
   | UnknownAgent
   | AlreadyAssigned
+  | AlreadyThatPriority
   | CustomersOnly
   | BadId
   | AlreadyExists
@@ -77,7 +86,7 @@ let textProblems = (text, ~field, ~missing, ~max) =>
 
 /* The forms show these while somebody types, and `decide` refuses what has any. */
 let replyProblems = textProblems(_, ~field=ReplyText, ~missing="Write a reply first.", ~max=maxTextLength)
-let draftProblems = ({subject, text}) => [
+let draftProblems = ({subject, text, priority: _}) => [
   ...subject->textProblems(~field=Subject, ~missing="Give it a subject.", ~max=maxSubjectLength),
   ...text->textProblems(~field=Text, ~missing="Describe the problem.", ~max=maxTextLength),
 ]
@@ -89,7 +98,8 @@ let isNewId = id =>
 /* What a rule needs to know besides the ticket. */
 type facts = {by: actor, at: float, agents: array<person>}
 
-let isOpenedWith = (ticket: t, {subject, text}) =>
+/* Not the priority: an agent may have changed it before the command comes again. */
+let isOpenedWith = (ticket: t, {subject, text, priority: _}) =>
   ticket.subject == subject->String.trim &&
     ticket.messages[0]->Option.mapOr(false, first => first.text == text->String.trim)
 
@@ -109,6 +119,7 @@ let openNew = (current, id, draft, {by, at}): result<t, error> =>
         customer,
         assignee: None,
         status: Open,
+        priority: draft.priority,
         messages: [{author: customer, at, text: draft.text->String.trim}],
         updatedAt: at,
       })
@@ -122,16 +133,22 @@ let openNew = (current, id, draft, {by, at}): result<t, error> =>
 let decide = (current: option<t>, {ticketId, action}, facts): result<t, error> =>
   switch (current, action) {
   | (_, OpenNew(draft)) => openNew(current, ticketId, draft, facts)
-  | (None, Assign(_) | Reply(_) | Close) => Error(NoSuchTicket)
+  | (None, Assign(_) | SetPriority(_) | Reply(_) | Close) => Error(NoSuchTicket)
   /* Said also of a ticket that exists, so that nobody can find out ids. */
   | (Some(ticket), _) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
-  | (Some({status: Closed}), Assign(_) | Reply(_) | Close) => Error(TicketClosed)
+  | (Some({status: Closed}), Assign(_) | SetPriority(_) | Reply(_) | Close) => Error(TicketClosed)
   | (Some(ticket), Assign({agentId})) =>
     switch (facts.by, facts.agents->Array.find(agent => agent.id == agentId)) {
     | (Customer(_), _) => Error(AgentsOnly)
     | (Agent(_), None) => Error(UnknownAgent)
     | (Agent(_), Some(agent)) if ticket.assignee == Some(agent) => Error(AlreadyAssigned)
     | (Agent(_), Some(agent)) => Ok({...ticket, assignee: Some(agent), updatedAt: facts.at})
+    }
+  | (Some(ticket), SetPriority({priority})) =>
+    switch facts.by {
+    | Customer(_) => Error(AgentsOnly)
+    | Agent(_) if ticket.priority == priority => Error(AlreadyThatPriority)
+    | Agent(_) => Ok({...ticket, priority, updatedAt: facts.at})
     }
   | (Some(ticket), Reply({text})) =>
     switch replyProblems(text) {
@@ -145,26 +162,33 @@ let decide = (current: option<t>, {ticketId, action}, facts): result<t, error> =
 
 /* Reading */
 
-let summary = ({id, subject, customer, assignee, status, updatedAt}: t): summary => {
+let summary = ({id, subject, customer, assignee, status, priority, updatedAt}: t): summary => {
   id,
   subject,
   customer,
   assignee,
   status,
+  priority,
   updatedAt,
 }
 
 /* `None` leaves a part out, and so does an empty text. */
 type assignment = Me | Unassigned
-type filter = {status: option<status>, assignment: option<assignment>, text: string}
+type filter = {
+  status: option<status>,
+  priority: option<priority>,
+  assignment: option<assignment>,
+  text: string,
+}
 
-let everything = {status: None, assignment: None, text: ""}
+let everything = {status: None, priority: None, assignment: None, text: ""}
 
 let includesText = (ticket: summary, text) =>
   ticket.subject->String.toLowerCase->String.includes(text->String.trim->String.toLowerCase)
 
 let matches = (ticket: summary, filter, ~by) =>
   filter.status->Option.mapOr(true, status => ticket.status == status) &&
+  filter.priority->Option.mapOr(true, priority => ticket.priority == priority) &&
   switch filter.assignment {
   | None => true
   | Some(Me) => ticket.assignee->Option.mapOr(false, person => person.id == personOf(by).id)

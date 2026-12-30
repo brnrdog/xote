@@ -43,17 +43,19 @@ form[role=search] { margin: .75rem 0 1.25rem; }
 }
 .ticket-row a { font-weight: 600; margin-right: .5rem; overflow-wrap: anywhere; }
 .badge { font-size: .8rem; border: 1px solid var(--line); border-radius: 99px; padding: .05rem .5rem; }
+.badge + .badge { margin-left: .35rem; }
 .empty { color: var(--quiet); }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0 0 1rem; }
 .facts dt { color: var(--quiet); }
 .facts dd { margin: 0; }
 .actions { display: grid; gap: .75rem; margin-bottom: 1.5rem; }
 .action { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.action:not(:has(button, .outcome:not(:empty))) { display: none; }
+.action:not(:has(button:not([hidden] *), .outcome:not(:empty))) { display: none; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0 0; }
 .stack { display: grid; gap: .75rem; justify-items: start; margin-top: 1.5rem; }
 .field { width: 100%; }
 .field label { font-weight: 600; }
+.field select { display: block; }
 input, textarea, select {
   font: inherit; padding: .45rem .6rem; border: 1px solid #8b93a1; border-radius: 6px; background: #fff; color: inherit;
 }

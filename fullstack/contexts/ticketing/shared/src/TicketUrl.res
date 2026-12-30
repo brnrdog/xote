@@ -6,6 +6,7 @@ let tickets = "/tickets"
 
 /* The names are also those of the fields of the search form in `TicketList`. */
 let status = "status"
+let priority = "priority"
 let assignee = "assignee"
 let text = "q"
 
@@ -13,6 +14,7 @@ let search = (filter: Ticket.filter) => {
   let params =
     [
       (status, filter.status->Option.mapOr("", TicketCodec.statusName(_))),
+      (priority, filter.priority->Option.mapOr("", TicketCodec.priorityName(_))),
       (assignee, filter.assignment->Option.mapOr("", TicketCodec.assignmentName(_))),
       (text, filter.text),
     ]
@@ -26,6 +28,7 @@ let filterOf = (location): Ticket.filter => {
   let param = name => location->Kit.Location.param(name)
   {
     status: param(status)->Option.flatMap(name => TicketCodec.status.decode(String(name))),
+    priority: param(priority)->Option.flatMap(name => TicketCodec.priority.decode(String(name))),
     assignment: param(assignee)->Option.flatMap(name =>
       TicketCodec.assignment.decode(String(name))
     ),

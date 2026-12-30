@@ -530,6 +530,84 @@ test("nothing is wider than a screen of 320 pixels", async () => {
   await context.close();
 });
 
+test("a customer picks a priority, an agent changes it, and the list is filtered by it", async () => {
+  const own = await startServer();
+  const carl = await signIn(browser, own.url, "carl", "/tickets/new");
+  const ada = await signIn(browser, own.url, "ada", "/tickets?priority=high");
+  const priority = (page) => page.locator("#priority");
+  assert.equal(await carl.page.getByLabel("Priority").inputValue(), "normal");
+  await carl.page.getByLabel("Subject").fill("Smoke in the office");
+  await carl.page.getByLabel("What is the problem?").fill("A lot of it.");
+  await carl.page.getByLabel("Priority").selectOption("High");
+  await carl.page.getByRole("button", { name: "Open ticket" }).click();
+  await carl.page.locator("h1", { hasText: "Smoke in the office" }).waitFor();
+  assert.equal(await priority(carl.page).textContent(), "High");
+  assert.equal(await carl.page.getByLabel("Change priority to").isVisible(), false);
+
+  const row = ada.page.locator(".tickets li", { hasText: "Smoke in the office" });
+  await row.getByText("High priority").waitFor();
+  await row.getByRole("link").click();
+  const choice = ada.page.getByLabel("Change priority to");
+  const change = ada.page.getByRole("button", { name: "Change" });
+  assert.equal(await choice.inputValue(), "high");
+  await change.click();
+  await ada.page.getByText("The ticket already has that priority.").waitFor();
+  await choice.selectOption("Low");
+  const release = await holdCommands(ada.page);
+  await change.click();
+  assert.equal(await priority(ada.page).textContent(), "Low");
+  assert.equal(await priority(carl.page).textContent(), "High");
+  release();
+  await until(async () => (await priority(carl.page).textContent()) === "Low", "Carl's screen");
+
+  await ada.page.getByRole("link", { name: "Support desk" }).click();
+  await ada.page.getByRole("link", { name: "Low", exact: true }).click();
+  await ada.page.waitForURL("**/tickets?priority=low");
+  await until(async () => (await ada.page.locator(".tickets a").allTextContents()).join() === "Smoke in the office,Thanks!", "the filter");
+  await ada.page.getByRole("link", { name: "Open", exact: true }).click();
+  await ada.page.waitForURL("**/tickets?status=open&priority=low");
+  await until(async () => (await row.count()) === 1 && (await ada.page.locator(".tickets li").count()) === 1, "both filters");
+  assert.deepEqual(carl.problems, []);
+  /* The browser itself reports the refusal above. */
+  assert.deepEqual(ada.problems.filter((problem) => !problem.includes("422")), []);
+  await carl.context.close();
+  await ada.context.close();
+  await own.remove();
+});
+
+test("searching works on a page that was just loaded, whatever the filters", async () => {
+  const own = await startServer();
+  const { page, context } = await signIn(browser, own.url, "ada");
+  const warnings = [];
+  page.on("console", (message) => message.text().includes("Hydration") && warnings.push(message.text()));
+  for (const [search, found] of [["", "?q=late"], ["?priority=normal", "?priority=normal&q=late"], ["?status=open&priority=normal", "?status=open&priority=normal&q=late"]]) {
+    const streamed = page.waitForRequest("**/_live*");
+    await page.goto(`${own.url}/tickets${search}`);
+    await streamed;
+    await page.getByLabel("Subject contains").fill("late");
+    await page.getByLabel("Subject contains").press("Enter");
+    await page.waitForURL(`**/tickets${found}`);
+    await page.getByRole("link", { name: "Password reset mail is late" }).waitFor();
+  }
+  assert.deepEqual(warnings, []);
+  await context.close();
+  await own.remove();
+});
+
+test("a priority chosen before the script runs is kept", async () => {
+  const { page, context } = await person("carl");
+  const release = await holdScript(page);
+  await page.goto(`${server.url}/tickets/new`, { waitUntil: "commit" });
+  await page.getByLabel("Priority").selectOption("Low");
+  release();
+  await page.getByLabel("Subject").fill("Early choice");
+  await page.getByLabel("What is the problem?").fill("Not urgent.");
+  await page.getByRole("button", { name: "Open ticket" }).click();
+  await page.locator("h1", { hasText: "Early choice" }).waitFor();
+  assert.equal(await page.locator("#priority").textContent(), "Low");
+  await context.close();
+});
+
 test("a real deploy: a new bundle behind the same address", async () => {
   const own = await startServer();
   const { page, context } = await signIn(browser, own.url, "carl", "/tickets/t1");

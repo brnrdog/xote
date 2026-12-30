@@ -95,12 +95,28 @@ test("the rules hold for commands sent by hand", async () => {
   assert.equal(answer.summary.assignee.name, "Ada");
 });
 
+test("only an agent changes a priority, and only to one there is", async () => {
+  const { signIn, command, get, ticketStore } = await start();
+  const carl = await signIn("carl@example.test");
+  const ada = await signIn("ada@desk.test");
+  const low = { type: "setPriority", priority: "low" };
+  assert.deepEqual((await command(carl, "t3", low)).result, { refused: "agentsOnly" });
+  assert.equal((await command(ada, "t3", { ...low, priority: "urgent" })).status, 400);
+  assert.equal((await ticketStore.find("t3")).priority, "Normal");
+  assert.equal((await command(ada, "t3", low)).result, "done");
+  assert.deepEqual((await command(ada, "t3", low)).result, { refused: "alreadyThatPriority" });
+  assert.match(await (await get("/tickets?priority=low", carl)).text(), /Password reset/);
+  assert.doesNotMatch(await (await get("/tickets?priority=high", carl)).text(), /Password reset/);
+  /* An address with a priority there is not shows them all, as with a status. */
+  assert.match(await (await get("/tickets?priority=urgent", carl)).text(), /Password reset/);
+});
+
 test("a customer opens a ticket once, however often it is sent", async () => {
   const { signIn, command, ticketStore, get } = await start();
   const carl = await signIn("carl@example.test");
   const ada = await signIn("ada@desk.test");
   const id = "0123456789abcdef0123456789abcdef";
-  const open = { type: "openNew", subject: "Scanner", text: "Only black pages." };
+  const open = { type: "openNew", subject: "Scanner", text: "Only black pages.", priority: "high" };
   assert.deepEqual((await command(ada, id, open)).result, { refused: "customersOnly" });
   assert.deepEqual((await command(carl, "mine", open)).result, { refused: "badId" });
   assert.deepEqual((await command(carl, id, { ...open, subject: " " })).result, { refused: { invalid: [["subject", "Give it a subject."]] } });
@@ -254,7 +270,7 @@ test("addresses that show nothing have a status that says so", async () => {
 test("every question that a screen of the app asks has an answer", async () => {
   const { get, signIn, log } = await start();
   const cookies = [await signIn("ada@desk.test"), await signIn("carl@example.test")];
-  for (const path of ["/", "/tickets", "/tickets?status=open&assignee=me&q=a", "/tickets/new", "/tickets/t1", "/sign-in"])
+  for (const path of ["/", "/tickets", "/tickets?status=open&priority=high&assignee=me&q=a", "/tickets/new", "/tickets/t1", "/sign-in"])
     for (const cookie of cookies) assert.equal((await get(path, cookie)).status, 200, `${path}: ${log.at(-1)?.details}`);
   assert.deepEqual(log, []);
 });
@@ -290,7 +306,7 @@ test("streams and replies of several people, all at once, never mix", async () =
   const stamps = await Promise.all(cookies.map(stampOf));
   const questions = [
     { query: "accounts.me", input: null },
-    { query: "ticketing.tickets", input: { status: null, assignment: null, text: "" } },
+    { query: "ticketing.tickets", input: { status: null, priority: null, assignment: null, text: "" } },
   ];
   let checked = 0;
   const check = ({ answers }, who) => {
