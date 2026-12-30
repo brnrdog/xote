@@ -1,0 +1,40 @@
+{
+  "name": "accounts",
+  "namespace": "Accounts",
+  "sources": [
+    {
+      "dir": "src",
+      "public": [
+        "User",
+        "Api",
+        "SignIn"
+      ]
+    },
+    {
+      "dir": "tests",
+      "type": "dev"
+    }
+  ],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote",
+    "xote-fullstack"
+  ],
+  "dev-dependencies": [
+    "xote-fullstack-testing"
+  ],
+  "compiler-flags": [
+    "-open Xote"
+  ],
+  "jsx": {
+    "version": 4,
+    "module": "XoteJSX"
+  },
+  "ppx-flags": [
+    "xote-ppx/ppx/ppx"
+  ]
+}

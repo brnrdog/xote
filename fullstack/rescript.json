@@ -1,0 +1,18 @@
+{
+  "name": "xote-fullstack-poc",
+  "sources": [],
+  "package-specs": { "module": "esmodule", "in-source": true },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote-fullstack",
+    "xote-fullstack-server",
+    "xote-fullstack-testing",
+    "accounts",
+    "accounts-server",
+    "ticketing",
+    "ticketing-server",
+    "support-desk",
+    "support-desk-server"
+  ],
+  "jsx": { "version": 4, "module": "XoteJSX" }
+}

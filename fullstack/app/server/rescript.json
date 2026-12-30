@@ -1,0 +1,28 @@
+{
+  "name": "support-desk-server",
+  "namespace": "DeskServer",
+  "sources": [
+    {
+      "dir": "src",
+      "public": []
+    }
+  ],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote",
+    "xote-fullstack",
+    "xote-fullstack-server",
+    "accounts",
+    "accounts-server",
+    "ticketing",
+    "ticketing-server",
+    "support-desk"
+  ],
+  "compiler-flags": [
+    "-open Xote"
+  ]
+}

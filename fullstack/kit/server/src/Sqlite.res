@@ -1,0 +1,43 @@
+type t
+type statement
+
+@module("node:sqlite") @new external openFile: string => t = "DatabaseSync"
+@send external exec: (t, string) => unit = "exec"
+@send external prepare: (t, string) => statement = "prepare"
+@send @variadic external run: (statement, array<JSON.t>) => unit = "run"
+@send @variadic external all: (statement, array<JSON.t>) => array<dict<JSON.t>> = "all"
+
+let rows = (db, sql, values) => db->prepare(sql)->all(values)
+let write = (db, sql, values) => db->prepare(sql)->run(values)
+
+let transaction = (db, fn) => {
+  db->exec("BEGIN IMMEDIATE")
+  switch fn() {
+  | result =>
+    db->exec("COMMIT")
+    result
+  | exception error =>
+    db->exec("ROLLBACK")
+    throw(error)
+  }
+}
+
+let open_ = file => {
+  let db = openFile(file)
+  db->exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000")
+  db->exec("CREATE TABLE IF NOT EXISTS migrations (context TEXT PRIMARY KEY, done REAL NOT NULL)")
+  db
+}
+
+let migrate = (db, ~context, steps) =>
+  db->transaction(() => {
+    let done = switch db->rows("SELECT done FROM migrations WHERE context = ?", [String(context)]) {
+    | [dict{"done": JSON.Number(done)}] => Float.toInt(done)
+    | _ => 0
+    }
+    steps->Array.slice(~start=done)->Array.forEach(step => db->exec(step))
+    db->write(
+      "INSERT OR REPLACE INTO migrations VALUES (?, ?)",
+      [String(context), Number(Array.length(steps)->Int.toFloat)],
+    )
+  })

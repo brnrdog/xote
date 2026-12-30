@@ -1,0 +1,19 @@
+/* What the app is. The server and the browser start from the same value. */
+
+let screen = location =>
+  switch Kit.Location.segments(location) {
+  | [] | ["tickets"] => Shell.frame(Ticketing.TicketList.screen(Ticketing.TicketUrl.filterOf(location)))
+  | ["tickets", id] => Shell.frame(Ticketing.TicketDetail.screen(id))
+  | ["sign-in"] =>
+    Accounts.SignIn.screen(
+      ~next=location->Kit.Location.param("next")->Option.getOr("/"),
+      ~failed=location->Kit.Location.param("failed")->Option.isSome,
+    )
+  | _ => Shell.denied(NotFound)
+  }
+
+let app: Kit.App.t = {
+  screen,
+  denied: Shell.denied,
+  signIn: location => `/sign-in?next=${encodeURIComponent(Kit.Location.href(location))}`,
+}

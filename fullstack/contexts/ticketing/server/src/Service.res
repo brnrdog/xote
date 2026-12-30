@@ -1,0 +1,56 @@
+/* Ticketing on the server. It answers the queries of `Ticketing.Api` and carries
+   out its commands. The rules are in `Ticketing.Ticket`. */
+
+open KitServer
+open Kit.Denied
+
+module Api = Ticketing.Api
+module Ticket = Ticketing.Ticket
+
+type t<'viewer> = {answers: array<Answer.t<'viewer>>, handler: Handler.t<'viewer>}
+
+/* `agents` and `actor` come from outside this context: `main` connects them. */
+let make = (
+  ~store: TicketStore.t,
+  ~agents: unit => promise<array<Ticket.person>>,
+  ~actor: 'viewer => option<Ticket.actor>,
+): t<'viewer> => {
+  let signedIn = async (viewer, next) =>
+    switch actor(viewer) {
+    | Some(by) => await next(by)
+    | None => Error(NotSignedIn)
+    }
+
+  {
+    answers: [
+      Answer.make(Api.ticket, (viewer, id) =>
+        viewer->signedIn(async by =>
+          switch await store.find(id) {
+          | Some(ticket) if Ticket.canSee(ticket, by) => Ok(ticket)
+          | _ => Error(NotFound)
+          }
+        )
+      ),
+      Answer.make(Api.tickets, (viewer, filter) =>
+        viewer->signedIn(async by => Ok(await store.list(~visibleTo=by, filter)))
+      ),
+      Answer.make(Api.desk, (viewer, ()) =>
+        viewer->signedIn(async by =>
+          switch by {
+          | Agent(_) => Ok({Ticket.me: by, agents: await agents()})
+          | Customer(_) => Ok({Ticket.me: by, agents: []})
+          }
+        )
+      ),
+    ],
+    handler: Handler.make(Api.commands, (viewer, command) =>
+      viewer->signedIn(async by => {
+        let facts: Ticket.facts = {by, at: Date.now(), agents: await agents()}
+        let decided = await store.update(command.ticketId, current =>
+          Ticket.decide(current, command, facts)
+        )
+        Ok(decided->Result.map(_ => ()))
+      })
+    ),
+  }
+}

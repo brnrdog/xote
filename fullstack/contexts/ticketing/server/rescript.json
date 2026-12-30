@@ -1,0 +1,34 @@
+{
+  "name": "ticketing-server",
+  "namespace": "TicketingServer",
+  "sources": [
+    {
+      "dir": "src",
+      "public": [
+        "Service",
+        "TicketStore"
+      ]
+    },
+    {
+      "dir": "tests",
+      "type": "dev"
+    }
+  ],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote",
+    "xote-fullstack",
+    "xote-fullstack-server",
+    "ticketing"
+  ],
+  "dev-dependencies": [
+    "xote-fullstack-testing"
+  ],
+  "compiler-flags": [
+    "-open Xote"
+  ]
+}

@@ -1,0 +1,95 @@
+/* Plants a violation of every rule in a copy of the sources, to show that the
+   check can fail. */
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { after, test } from "node:test";
+import { build } from "vite";
+import config from "../app/ui/vite.config.mjs";
+import { boundaryProblems, bundleProblems, readBundle } from "../scripts/check-boundaries.mjs";
+
+const root = resolve(import.meta.dirname, "..");
+const temporary = [];
+const directory = () => {
+  const path = mkdtempSync(join(tmpdir(), "boundaries-"));
+  temporary.push(path);
+  return path;
+};
+after(() => temporary.forEach((path) => rmSync(path, { recursive: true })));
+
+const copy = () => {
+  const path = directory();
+  for (const part of ["kit", "contexts", "app"])
+    cpSync(join(root, part), join(path, part), {
+      recursive: true,
+      filter: (source) => !/\/(node_modules|lib|dist)$|\.mjs$/.test(source),
+    });
+  return path;
+};
+
+test("the sources keep every rule", () => assert.deepEqual(boundaryProblems(root), []));
+
+const plant = (name, file, change, expected) =>
+  test(`caught: ${name}`, () => {
+    const path = copy();
+    const text = readFileSync(join(path, file), "utf8");
+    writeFileSync(join(path, file), change(text));
+    const problems = boundaryProblems(path);
+    assert.equal(problems.length, 1, problems.join("\n"));
+    assert.match(problems[0], expected);
+  });
+const append = (code) => (text) => `${text}\n${code}\n`;
+const depend = (name) => (text) => {
+  const config = JSON.parse(text);
+  config.dependencies.push(name);
+  return JSON.stringify(config);
+};
+
+const ticketing = "contexts/ticketing/shared";
+plant("shared code on a server package", `${ticketing}/rescript.json`, depend("ticketing-server"), /cannot depend on server/);
+plant("a context on another", `${ticketing}/rescript.json`, depend("accounts"), /contexts do not know each other/);
+plant("a context's server on another's", "contexts/ticketing/server/rescript.json", depend("accounts-server"), /contexts do not/);
+plant("the kit on a context", "kit/shared/rescript.json", depend("ticketing"), /the kit does not know/);
+plant("a module that is not public", "app/ui/src/App.res", append("let x = Ticketing.TicketText.error"), /App\.res:\d+ .*TicketText.*not in "public"/);
+plant("the same through `open`", "app/server/src/Main.res", append("let x = Live.make"), /KitServer\.Live.*not in "public"/);
+plant("renaming a context", "app/server/src/Wiring.res", append("module T = Ticketing"), /renames all of Ticketing/);
+plant("a clock in the domain", `${ticketing}/src/Ticket.res`, append("let now = () => Date.now()"), /uses Date/);
+plant("a signal in the domain", `${ticketing}/src/Ticket.res`, append("let f = x => Signal.get(x)"), /uses Signal/);
+plant("Node in shared code", `${ticketing}/src/Api.res`, append('@module("node:fs") external read: string => string = "read"'), /uses Node/);
+plant("an effect in a component body", `${ticketing}/src/TicketList.res`, append("let f = () => { Effect.run(() => None) }"), /outside View\.onMount/);
+plant("a signal every request shares", `${ticketing}/src/TicketList.res`, append("let count = Signal.make(0)"), /Signal\.make.*module level/);
+plant("the same inside a module", `${ticketing}/src/TicketList.res`, append("module M = {\n  let seen: ref<int> = ref(0)\n}"), /ref.*module level/);
+plant("another context's table", "contexts/ticketing/server/src/TicketStore.res", append('let q = "SELECT * FROM accounts"'), /table "accounts"/);
+
+test("an effect inside View.onMount is allowed", () => {
+  const path = copy();
+  const file = join(path, ticketing, "src/TicketList.res");
+  writeFileSync(file, readFileSync(file, "utf8") + "\nlet f = () => View.onMount(() => Effect.run(() => None))\n");
+  assert.deepEqual(boundaryProblems(path), []);
+});
+
+test("the client bundle has no server code", () =>
+  assert.deepEqual(bundleProblems(root, readBundle(join(root, "app/ui/dist"))), []));
+
+test("caught: a client that imports a server module", async () => {
+  const path = directory();
+  const entry = join(path, "entry.mjs");
+  const password = join(root, "contexts/accounts/server/src/Password.res.mjs");
+  symlinkSync(join(root, "node_modules"), join(path, "node_modules"));
+  writeFileSync(entry, `import * as Password from ${JSON.stringify(password)}; globalThis.leak = () => Password.hash("x");`);
+  await build({
+    ...config,
+    configFile: false,
+    logLevel: "silent",
+    build: {
+      ...config.build,
+      outDir: join(path, "dist"),
+      rollupOptions: { ...config.build.rollupOptions, input: entry, external: /^node:/ },
+    },
+  });
+  const problems = bundleProblems(root, readBundle(join(path, "dist"))).join("\n");
+  assert.match(problems, /contains contexts\/accounts\/server\/src\/Password\.res\.mjs/);
+  assert.match(problems, /contains \/scrypt\//);
+  assert.match(problems, /contains .*node:/);
+});

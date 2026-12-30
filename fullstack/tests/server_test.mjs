@@ -1,0 +1,149 @@
+/* The whole server in this process, with storage in memory and no socket. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as Wiring from "../app/server/src/Wiring.res.mjs";
+import * as Seed from "../app/server/src/Seed.res.mjs";
+import * as AccountsStore from "../contexts/accounts/server/src/AccountsStore.res.mjs";
+import * as TicketStore from "../contexts/ticketing/server/src/TicketStore.res.mjs";
+
+const origin = "http://desk.test";
+const slowly = (store) =>
+  Object.fromEntries(
+    Object.entries(store).map(([name, fn]) => [
+      name,
+      async (...args) => {
+        await new Promise((resolve) => setTimeout(resolve, Math.random() * 5));
+        return fn(...args);
+      },
+    ]),
+  );
+
+const start = async ({ wrap = (store) => store } = {}) => {
+  const log = [];
+  const accountsStore = AccountsStore.memory();
+  const ticketStore = TicketStore.memory();
+  await Seed.fill(accountsStore, ticketStore);
+  const handle = Wiring.make(
+    wrap(accountsStore),
+    wrap(ticketStore),
+    { build: "build1", serve: () => new Response("") },
+    false,
+    (reference, details) => log.push({ reference, details }),
+  );
+  const get = (path, cookie = "") => handle(new Request(origin + path, { headers: { cookie } }));
+  const post = (path, body, { cookie = "", from = origin } = {}) =>
+    handle(new Request(origin + path, { method: "POST", body, headers: { cookie, origin: from } }));
+  const signIn = async (email) => {
+    const response = await post("/sign-in", new URLSearchParams({ email, password: "demo", next: "/tickets" }).toString());
+    assert.equal(response.headers.get("location"), "/tickets");
+    return response.headers.get("set-cookie").split(";")[0];
+  };
+  const stampOf = async (cookie) =>
+    JSON.parse((await (await get("/tickets", cookie)).text()).match(/id="page-data">(.*?)<\/script>/)[1]).stamp;
+  const command = async (cookie, ticketId, action, options = {}) => {
+    const body = JSON.stringify({
+      stamp: options.stamp ?? (await stampOf(cookie)),
+      context: options.context ?? "ticketing",
+      command: { ticketId, action },
+      questions: options.questions ?? [{ query: "ticketing.ticket", input: ticketId }],
+    });
+    const response = await post("/_command", body, { cookie, ...options });
+    const text = await response.text();
+    return { status: response.status, ...(text.startsWith("{") ? JSON.parse(text) : { text }) };
+  };
+  return { handle, get, post, signIn, stampOf, command, log, ticketStore };
+};
+
+const people = [
+  ["ada@desk.test", "Ada"],
+  ["grace@desk.test", "Grace"],
+  ["carl@example.test", "Carl"],
+  ["dora@example.test", "Dora"],
+];
+
+test("400 page loads at once show each person only their own data", async () => {
+  const { get, signIn } = await start({ wrap: slowly });
+  const cookies = await Promise.all(people.map(([email]) => signIn(email)));
+  await Promise.all(
+    Array.from({ length: 400 }, async (_, i) => {
+      const who = i % 4;
+      const html = await (await get(i % 3 ? "/tickets" : "/tickets?status=open", cookies[who])).text();
+      assert.match(html, new RegExp(`class="who">(<!--.*?-->)?${people[who][1]} \\(`));
+      if (who === 2) assert.doesNotMatch(html, /Dora|Hill Road|Wrong address/);
+      if (who === 3) assert.doesNotMatch(html, /Carl|Cannot print/);
+      if (who < 2) assert.match(html, /Cannot print[^]*|Wrong address/);
+      if (i % 3 === 0) assert.doesNotMatch(html, /Thanks!/);
+    }),
+  );
+});
+
+test("the rules hold for commands sent by hand", async () => {
+  const { signIn, command, ticketStore } = await start();
+  const carl = await signIn("carl@example.test");
+  const assign = { type: "assign", agentId: "ada" };
+  assert.deepEqual((await command(carl, "t1", assign)).result, { refused: "agentsOnly" });
+  assert.deepEqual((await command(carl, "t2", assign)).result, { refused: "noSuchTicket" });
+  const foreign = await command(carl, "t2", { type: "close" });
+  assert.deepEqual(foreign.result, { refused: "noSuchTicket" });
+  assert.deepEqual(Object.values(foreign.shown.answers), [{ denied: "notFound" }]);
+  assert.equal((await ticketStore.find("t2")).status, "Open");
+
+  const ada = await signIn("ada@desk.test");
+  const done = await command(ada, "t1", assign);
+  assert.equal(done.result, "done");
+  const [{ answer }] = Object.values(done.shown.answers);
+  assert.equal(answer.summary.assignee.name, "Ada");
+});
+
+test("a command is turned away when it is not from this site, or out of date", async () => {
+  const { signIn, stampOf, command, ticketStore, log } = await start();
+  const ada = await signIn("ada@desk.test");
+  const grace = await signIn("grace@desk.test");
+  const close = { type: "close" };
+  assert.equal((await command(ada, "t1", close, { from: "https://evil.test" })).status, 403);
+  const own = await stampOf(ada);
+  assert.deepEqual((await command(ada, "t1", close, { stamp: own.replace("build1", "build0") })).result, { stale: "build" });
+  /* The page was made for Ada, and Grace has signed in since. */
+  assert.deepEqual((await command(grace, "t1", close, { stamp: own })).result, { stale: "viewer" });
+  assert.deepEqual((await command("", "t1", close, { stamp: own })).result, { stale: "viewer" });
+  assert.equal((await command(ada, "t1", { type: "explode" })).status, 400);
+  assert.match(log.at(-1).details, /A command of "ticketing" does not decode.*explode/);
+  assert.equal((await command(ada, "t1", close, { context: "billing" })).status, 400);
+  const many = Array.from({ length: 21 }, () => ({ query: "ticketing.desk", input: null }));
+  assert.equal((await command(ada, "t1", close, { questions: many })).status, 400);
+  assert.equal((await ticketStore.find("t1")).status, "Open");
+});
+
+test("a visitor is sent to sign in, and gets no answers from the stream", async () => {
+  const { get, stampOf, post } = await start();
+  const page = await get("/tickets/t1");
+  assert.equal(page.status, 303);
+  assert.equal(page.headers.get("location"), "/sign-in?next=%2Ftickets%2Ft1");
+  const stamp = JSON.parse((await (await get("/sign-in")).text()).match(/id="page-data">(.*?)<\/script>/)[1]).stamp;
+  const questions = JSON.stringify([{ query: "ticketing.ticket", input: "t1" }]);
+  const live = await get(`/_live?${new URLSearchParams({ stamp, questions })}`);
+  const reader = live.body.getReader();
+  assert.match(new TextDecoder().decode((await reader.read()).value), /"denied":"notSignedIn"/);
+  await reader.cancel();
+  assert.equal((await get("/%")).status, 500);
+  const wrong = await post("/sign-in", "email=ada@desk.test&password=no&next=//evil.test");
+  assert.equal(wrong.headers.get("location"), "/sign-in?failed=1&next=%2F");
+  assert.equal(wrong.headers.get("set-cookie"), null);
+});
+
+test("a stream answers at once, after a change, and ends when its person signs out", async () => {
+  const { get, post, signIn, stampOf, command } = await start();
+  const ada = await signIn("ada@desk.test");
+  const carl = await signIn("carl@example.test");
+  const questions = JSON.stringify([{ query: "ticketing.ticket", input: "t1" }]);
+  const live = await get(`/_live?${new URLSearchParams({ stamp: await stampOf(carl), questions })}`, carl);
+  assert.equal(live.headers.get("content-type"), "text/event-stream");
+  const reader = live.body.getReader();
+  const next = async () => new TextDecoder().decode((await reader.read()).value);
+  assert.match(await next(), /^event: answers\ndata: .*"assignee":null/);
+  await command(ada, "t1", { type: "assign", agentId: "grace" });
+  assert.match(await next(), /"assignee":\{"id":"grace"/);
+  await post("/sign-out", "", { cookie: carl });
+  assert.equal(await next(), 'event: stale\ndata: "viewer"\n\n');
+  assert.equal((await reader.read()).done, true);
+});

@@ -1,0 +1,21 @@
+{
+  "name": "xote-fullstack-poc",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "workspaces": ["kit/*", "contexts/*/*", "app/*"],
+  "scripts": {
+    "build": "rescript && vite build --config app/ui/vite.config.mjs",
+    "start": "npm run --silent build && node app/server/src/Main.res.mjs",
+    "test": "node scripts/test.mjs",
+    "test:domain": "rescript && node --test \"contexts/*/shared/tests/*_test.res.mjs\" \"kit/shared/tests/*_test.res.mjs\"",
+    "check": "node scripts/check-boundaries.mjs"
+  },
+  "dependencies": {
+    "rescript": "12.3.1",
+    "rescript-signals": "^3.3.0",
+    "xote": "file:..",
+    "xote-ppx": "npm:xote@7.3.1"
+  },
+  "devDependencies": { "vite": "^8.1.7" }
+}

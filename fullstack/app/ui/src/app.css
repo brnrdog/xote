@@ -1,0 +1,54 @@
+:root {
+  --ink: #1d2430;
+  --quiet: #5b6472;
+  --line: #d9dde3;
+  --accent: #1f5fbf;
+  --bad: #a4262c;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: #f6f7f9;
+}
+main { max-width: 46rem; margin: 1.5rem auto; padding: 0 1rem; }
+main.narrow { max-width: 22rem; margin-top: 4rem; }
+h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 1rem; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.screen:focus { outline: none; }
+.bar {
+  display: flex; align-items: center; gap: 1rem;
+  padding: .6rem 1rem; background: #fff; border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 600; text-decoration: none; color: inherit; margin-right: auto; }
+.status { max-width: 46rem; margin: 0 auto; padding: 0 1rem; min-height: 1.5rem; color: var(--quiet); }
+.quiet { color: var(--quiet); font-size: .9rem; margin: .15rem 0 0; }
+.filters { display: flex; gap: 1rem; margin-bottom: 1rem; }
+.filters a[aria-current] { color: inherit; font-weight: 600; text-decoration: none; }
+.tickets, .messages { list-style: none; margin: 0; padding: 0; }
+.tickets li, .messages li {
+  background: #fff; border: 1px solid var(--line); border-radius: 8px;
+  padding: .75rem 1rem; margin-bottom: .5rem;
+}
+.ticket-row a { font-weight: 600; margin-right: .5rem; }
+.badge { font-size: .8rem; border: 1px solid var(--line); border-radius: 99px; padding: .05rem .5rem; }
+.empty { color: var(--quiet); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0 0 1rem; }
+.facts dt { color: var(--quiet); }
+.facts dd { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; margin-bottom: 1rem; }
+.actions button { margin-right: .75rem; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0 0; }
+.stack { display: grid; gap: .4rem; justify-items: start; }
+input, textarea {
+  font: inherit; width: 100%; padding: .5rem; border: 1px solid #8b93a1; border-radius: 6px; background: #fff;
+}
+button {
+  font: inherit; padding: .45rem .9rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: default; }
+button.plain { background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+.outcome { color: var(--bad); margin: 0; min-height: 1.5rem; }

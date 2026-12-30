@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { loadPlaywright, signIn, startServer } from "./harness.mjs";
+
+let browser, server;
+
+before(async () => {
+  server = await startServer();
+  browser = await loadPlaywright().chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await server?.remove();
+});
+
+const person = (name, path) => signIn(browser, server.url, name, path);
+const assignee = (page) => page.locator("#assignee");
+const until = async (check, what) => {
+  for (let i = 0; i < 100; i++) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.fail(`Waited 5 s for: ${what}`);
+};
+/* Holds the sender's command until `release` is called. */
+const holdCommands = async (page) => {
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+  await page.route("**/_command", async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+};
+
+test("the page arrives rendered, and hydration keeps its elements", async () => {
+  const { page, problems } = await person("ada", "/tickets/t1");
+  const html = await (await page.request.get(`${server.url}/tickets/t1`)).text();
+  assert.match(html, /<h1>.*Cannot print invoices/);
+
+  /* Marks the server's elements before the script runs. */
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+  await page.route("**/assets/client.js*", async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "commit" });
+  await page.getByLabel("Reply", { exact: true }).fill("typed early");
+  await page.evaluate(() => {
+    window.before = [".screen", "h1", "#reply", ".messages li"].map((s) => document.querySelector(s));
+  });
+  const streamed = page.waitForRequest("**/_live*");
+  release();
+  await streamed;
+  const kept = await page.evaluate(() =>
+    [".screen", "h1", "#reply", ".messages li"].map((s, i) => document.querySelector(s) === window.before[i]),
+  );
+  assert.deepEqual(kept, [true, true, true, true]);
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await page.locator(".messages").getByText("typed early").waitFor();
+  assert.deepEqual(problems, []);
+});
+
+test("assigning shows at once, is confirmed, and reaches another person's screen", async () => {
+  const ada = await person("ada", "/tickets/t1");
+  const carl = await person("carl", "/tickets/t1");
+  const grace = await person("grace");
+  const row = grace.page.locator(".tickets li", { hasText: "Cannot print invoices" });
+
+  const release = await holdCommands(ada.page);
+  await ada.page.getByRole("button", { name: "Assign to me" }).click();
+  assert.equal(await assignee(ada.page).textContent(), "Ada");
+  assert.equal(await assignee(carl.page).textContent(), "Nobody");
+  release();
+
+  await until(async () => (await assignee(carl.page).textContent()) === "Ada", "Carl's screen");
+  await until(async () => (await row.textContent()).includes("assigned to Ada"), "Grace's list");
+  assert.equal(await assignee(ada.page).textContent(), "Ada");
+  assert.equal(await ada.page.getByRole("button", { name: "Assign to me" }).count(), 0);
+  assert.equal(await carl.page.getByRole("button", { name: "Assign to me" }).count(), 0);
+  for (const { problems, context } of [ada, carl, grace]) {
+    assert.deepEqual(problems, []);
+    await context.close();
+  }
+});
+
+test("a refused assignment is taken back, with a message", async () => {
+  const ada = await person("ada", "/tickets/t2");
+  const grace = await person("grace", "/tickets/t2");
+  /* Ada's screen does not hear of it: her stream is cut off. */
+  await ada.page.route("**/_live*", (route) => route.abort());
+  await ada.page.reload();
+  const release = await holdCommands(ada.page);
+  await ada.page.getByRole("button", { name: "Assign to me" }).click();
+  assert.equal(await assignee(ada.page).textContent(), "Ada");
+  await grace.page.getByRole("button", { name: "Close ticket" }).click();
+  await until(async () => (await grace.page.locator("dd").first().textContent()) === "Closed", "closing");
+  release();
+  await ada.page.getByText("This ticket has been closed.").waitFor();
+  assert.equal(await assignee(ada.page).textContent(), "Nobody");
+  assert.equal(await ada.page.locator("dd").first().textContent(), "Closed");
+  assert.equal(await ada.page.getByLabel("Reply", { exact: true }).isVisible(), false);
+  await ada.context.close();
+  await grace.context.close();
+});
+
+test("a push keeps typed text, focus and list rows", async () => {
+  const ada = await person("ada", "/tickets/t3");
+  const grace = await person("grace", "/tickets");
+  const carl = await person("carl", "/tickets/t3");
+  const reply = carl.page.getByLabel("Reply", { exact: true });
+  await reply.click();
+  await reply.pressSequentially("half a sen");
+  const link = grace.page.getByRole("link", { name: "Cannot print invoices" });
+  await link.focus();
+  await link.evaluate((element) => (window.link = element));
+
+  await ada.page.getByRole("button", { name: "Assign to me" }).click();
+  await until(async () => (await assignee(carl.page).textContent()) === "Ada", "the push");
+  await carl.page.keyboard.type("tence");
+  assert.equal(await reply.inputValue(), "half a sentence");
+
+  await grace.page.getByText("Password reset mail is late").waitFor();
+  await until(
+    async () => (await grace.page.locator(".tickets li").first().textContent()).includes("Password reset"),
+    "the changed ticket to move to the top",
+  );
+  assert.equal(await grace.page.evaluate(() => document.activeElement === window.link), true);
+
+  /* Validation is shared; then the reply is shown to the other person. */
+  await reply.fill("  ");
+  await carl.page.getByRole("button", { name: "Send reply" }).click();
+  await carl.page.getByText("Write a reply first.").waitFor();
+  await reply.fill("It arrived.");
+  await carl.page.getByRole("button", { name: "Send reply" }).click();
+  await ada.page.locator(".messages").getByText("It arrived.").waitFor();
+  /* Ada may see it before Carl's own response is back, which clears the form. */
+  await until(async () => (await reply.inputValue()) === "", "the form to clear");
+  for (const { problems, context } of [ada, grace, carl]) {
+    assert.deepEqual(problems, []);
+    await context.close();
+  }
+});
+
+test("links, filters and the back button change the screen without a page load", async () => {
+  const { page, problems, context } = await person("ada");
+  await page.evaluate(() => (window.samePage = true));
+  await page.getByRole("link", { name: "Closed" }).click();
+  await page.waitForURL("**/tickets?status=closed");
+  await page.getByText("Thanks!").waitFor();
+  await until(async () => (await page.getByText("Password reset").count()) === 0, "the filter");
+  await page.getByText("Thanks!").click();
+  await page.locator("h1", { hasText: "Thanks!" }).waitFor();
+  assert.equal(await page.title(), "Thanks!");
+  assert.equal(await page.evaluate(() => document.activeElement.className), "screen");
+  await page.goBack();
+  await page.locator("h1", { hasText: "Tickets" }).waitFor();
+  await page.goForward();
+  await page.locator("h1", { hasText: "Thanks!" }).waitFor();
+  assert.equal(await page.evaluate(() => window.samePage), true);
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test("a ticket of somebody else is not found, by page load and by link", async () => {
+  const { page, context } = await person("dora");
+  assert.equal((await page.goto(`${server.url}/tickets/t1`)).status(), 404);
+  await page.getByRole("heading", { name: "Not found" }).waitFor();
+  await context.close();
+});
+
+test("signing out in one tab reloads the other", async () => {
+  const { page, context } = await person("ada", "/tickets/t1");
+  const other = await context.newPage();
+  await other.goto(`${server.url}/tickets`);
+  await other.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL("**/sign-in?next=%2Ftickets%2Ft1");
+  await context.close();
+});
+
+test("a restarted server is found again, and a click without one is explained", async () => {
+  const own = await startServer();
+  const { page, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
+  await own.stop();
+  await page.getByText("No connection to the server.").waitFor();
+  await page.getByRole("button", { name: "Assign to me" }).click();
+  await page.getByText("Your change may have been made").waitFor();
+  assert.equal(await assignee(page).textContent(), "Nobody");
+  const again = await startServer({ port: own.port, directory: own.directory });
+  await until(async () => (await page.getByRole("status").textContent()) === "", "the stream");
+  await page.getByRole("button", { name: "Assign to me" }).click();
+  await until(async () => (await page.getByRole("button", { name: "Assign to me" }).count()) === 0, "it");
+  assert.equal(await assignee(page).textContent(), "Ada");
+  await context.close();
+  await again.remove();
+});

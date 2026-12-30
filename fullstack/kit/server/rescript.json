@@ -1,0 +1,36 @@
+{
+  "name": "xote-fullstack-server",
+  "namespace": "KitServer",
+  "sources": [
+    {
+      "dir": "src",
+      "public": [
+        "Web",
+        "Answer",
+        "Handler",
+        "Server",
+        "NodeHttp",
+        "Sqlite"
+      ]
+    },
+    {
+      "dir": "tests",
+      "type": "dev"
+    }
+  ],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote",
+    "xote-fullstack"
+  ],
+  "compiler-flags": [
+    "-open Xote"
+  ],
+  "dev-dependencies": [
+    "xote-fullstack-testing"
+  ]
+}

@@ -1,0 +1,52 @@
+/* People and tickets to try the app with. */
+
+module Ticket = Ticketing.Ticket
+
+let password = "demo"
+let people: array<(Accounts.User.t, string)> = [
+  ({id: "ada", name: "Ada", role: Agent}, "ada@desk.test"),
+  ({id: "grace", name: "Grace", role: Agent}, "grace@desk.test"),
+  ({id: "carl", name: "Carl", role: Customer}, "carl@example.test"),
+  ({id: "dora", name: "Dora", role: Customer}, "dora@example.test"),
+]
+
+let at = Date.UTC.makeWithYMDHM(~year=2026, ~month=11, ~day=1, ~hours=9, ~minutes=0)
+let carl: Ticket.person = {id: "carl", name: "Carl"}
+let dora: Ticket.person = {id: "dora", name: "Dora"}
+
+let ticket = (id, subject, customer, text, ~hours, ~status=Ticket.Open): Ticket.t => {
+  let at = at +. hours *. 3_600_000.
+  {
+    id,
+    subject,
+    customer,
+    assignee: None,
+    status,
+    messages: [{author: customer, at, text}],
+    updatedAt: at,
+  }
+}
+
+let tickets = [
+  ticket("t1", "Cannot print invoices", carl, "The print button does nothing.", ~hours=1.),
+  ticket("t2", "Wrong address on my order", dora, "Please change it to 5 Hill Road.", ~hours=2.),
+  ticket("t3", "Password reset mail is late", carl, "It took an hour to arrive.", ~hours=3.),
+  ticket("t4", "Thanks!", dora, "All good now.", ~hours=0., ~status=Closed),
+]
+
+let fill = async (
+  ~accountsStore: AccountsServer.AccountsStore.t,
+  ~ticketStore: TicketingServer.TicketStore.t,
+) => {
+  if (await accountsStore.agents()) == [] {
+    let passwordHash = AccountsServer.Password.hash(password)
+    for i in 0 to Array.length(people) - 1 {
+      let (user, email) = people->Array.getUnsafe(i)
+      await accountsStore.addAccount({user, email, passwordHash})
+    }
+    for i in 0 to Array.length(tickets) - 1 {
+      let ticket = tickets->Array.getUnsafe(i)
+      let _ = await ticketStore.update(ticket.id, _ => Ok(ticket))
+    }
+  }
+}

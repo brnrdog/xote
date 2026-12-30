@@ -1,0 +1,43 @@
+{
+  "name": "ticketing",
+  "namespace": "Ticketing",
+  "sources": [
+    {
+      "dir": "src",
+      "public": [
+        "Ticket",
+        "Api",
+        "TicketList",
+        "TicketDetail",
+        "TicketCodec",
+        "TicketUrl"
+      ]
+    },
+    {
+      "dir": "tests",
+      "type": "dev"
+    }
+  ],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote",
+    "xote-fullstack"
+  ],
+  "dev-dependencies": [
+    "xote-fullstack-testing"
+  ],
+  "compiler-flags": [
+    "-open Xote"
+  ],
+  "jsx": {
+    "version": 4,
+    "module": "XoteJSX"
+  },
+  "ppx-flags": [
+    "xote-ppx/ppx/ppx"
+  ]
+}
