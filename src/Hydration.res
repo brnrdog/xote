@@ -216,22 +216,16 @@ let rec hydrateNodeWithWalker = (node: View.node, walker: DOMWalker.t): unit => 
       let container = RuntimeDom.createElement("div")
       RuntimeDom.setAttribute(container, "style", "display: contents")
 
-      /* Get parent before moving nodes (we need it for insertion) */
-      let parent: option<Dom.element> = switch contentNodes->Array.get(0) {
-      | Some(firstNode) => RuntimeDom.getParentNode(firstNode)->Nullable.toOption
-      | None => None
-      }
-
       /* Move content nodes into container */
       contentNodes->Array.forEach(node => {
         container->RuntimeDom.appendChild(node)
       })
 
-      /* Insert container where the markers were */
-      switch (parent, DOMWalker.peek(walker)) {
-      | (Some(p), Some(nextNode)) => RuntimeDom.insertBefore(p, container, nextNode)
-      | (Some(p), None) => RuntimeDom.appendChild(p, container)
-      | (None, _) => () /* No content nodes, nothing to do */
+      /* Insert container where the markers were, also when there was nothing
+         between them */
+      switch DOMWalker.peek(walker) {
+      | Some(nextNode) => RuntimeDom.insertBefore(walker.parent, container, nextNode)
+      | None => RuntimeDom.appendChild(walker.parent, container)
       }
 
       /* Set up reactivity: the same pass the render path runs, including the

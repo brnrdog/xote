@@ -271,6 +271,31 @@ let suite = Zekr.suite(
       Signal.set(show, false)
       combineResults([r1, listed, fallbackGone, Dom.Assert.toHaveTextContent(container, "empty")])
     }),
+    test("a block that was empty on the server appears after hydration", () => {
+      /* The server leaves two markers with nothing between them, so hydration has
+         no node there to tell it where the block belongs. */
+      let between = Signal.make(false)
+      let onlyChild = Signal.make(false)
+      let block = (shown, label) =>
+        View.tracked(() => Signal.get(shown) ? <b> {View.text(label)} </b> : View.null())
+      let component = () =>
+        <div>
+          {View.text("before")}
+          {block(between, "[1]")}
+          <i> {View.text("after")} </i>
+          <p> {block(onlyChild, "[2]")} </p>
+        </div>
+      let {container} = Dom.render(SSR.renderToString(component))
+      Hydration.hydrate(component, container)
+      let r1 = Dom.Assert.toHaveTextContent(container, "beforeafter")
+      Signal.set(between, true)
+      let r2 = Dom.Assert.toHaveTextContent(container, "before[1]after")
+      Signal.set(onlyChild, true)
+      let r3 = Dom.Assert.toHaveTextContent(container, "before[1]after[2]")
+      Signal.set(between, false)
+      let r4 = Dom.Assert.toHaveTextContent(container, "beforeafter[2]")
+      combineResults([r1, r2, r3, r4])
+    }),
   ],
   ~afterEach=() => Dom.cleanup(),
 )
