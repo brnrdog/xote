@@ -112,14 +112,22 @@ module ReplyForm = {
       TicketForm.preventDefault(event)
       Signal.set(hasTried, true)
       if Signal.peek(problems) == [] {
-        action.run({ticketId: ticket.id, action: Reply({text: Signal.peek(text)})}, ~onDone=() =>
+        action.run({ticketId: ticket.id, action: Reply({text: Signal.peek(text)})})
+      }
+    }
+    /* Not `onDone`, which is skipped for somebody who is leaving: they can come
+       back to this form, and would send the reply again. */
+    View.onMount(() =>
+      Effect.run(() => {
+        if Signal.get(state) == Done {
           Signal.batch(() => {
             Signal.set(hasTried, false)
             Signal.set(text, "")
           })
-        )
-      }
-    }
+        }
+        None
+      })
+    )
     /* The ticket can be closed under somebody who is writing. What they wrote, and
        the answer to it, must not vanish with the reason for the refusal. */
     let isNeeded = Computed.make(() => {

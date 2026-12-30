@@ -9,6 +9,9 @@
       ]
     }
   ],
+  "warnings": {
+    "error": "+8"
+  },
   "package-specs": {
     "module": "esmodule",
     "in-source": true

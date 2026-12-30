@@ -63,6 +63,8 @@ plant("the bundler's variables", `${ticketing}/src/Api.res`, append("let key = %
 plant("the same as a binding", `${ticketing}/src/Api.res`, append('@val @scope(("import", "meta")) external env: dict<string> = "env"'), /import\.meta/);
 plant("a package of nobody", `${ticketing}/rescript.json`, depend("secrets"), /knows no such package/);
 plant("a condition on page.data", `${ticketing}/src/TicketList.res`, append("let f = page =>\n  switch Signal.get(page.data).tickets {\n  | _ => 1\n  }"), /condition on page\.data/);
+plant("the same with an arrow", `${ticketing}/src/TicketList.res`, append("let f = page =>\n  switch page.data->Signal.get {\n  | _ => 1\n  }"), /condition on page\.data/);
+plant("the same with a question mark", `${ticketing}/src/TicketList.res`, append("let f = page => Signal.get(page.data).tickets == [] ? <p /> : <ul />"), /condition on page\.data/);
 plant("an effect in a component body", `${ticketing}/src/TicketList.res`, append("let f = () => { Effect.run(() => None) }"), /outside View\.onMount/);
 plant("a signal every request shares", `${ticketing}/src/TicketList.res`, append("let count = Signal.make(0)"), /Signal\.make.*module level/);
 plant("the same inside a module", `${ticketing}/src/TicketList.res`, append("module M = {\n  let seen: ref<int> = ref(0)\n}"), /ref.*module level/);

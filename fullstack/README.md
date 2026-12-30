@@ -22,7 +22,7 @@ npm test
 
 ## What a screen looks like
 
-A trimmed `NewTicket.res`, with the query it needs. This is all of the client's and the contract's side:
+A trimmed `NewTicket.res`, with the query it needs. This is the client's and the contract's side, without the codecs:
 
 ```rescript
 /* Api.res: a query has a name, and says how both its ends travel. */
@@ -139,11 +139,11 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 
 ## How to add…
 
-**A command.** Add a case to `action` in the domain module. The compiler then points at `decide` and at `encode` in the codec. Add the case to `decode` too, which it does **not** point at, and a value to the round-trip test. A variant without contents needs neither: add it to the list given to `Codec.named`. Then call it from a component with `Page.action`. The server needs nothing.
+**A command.** Add a case to `action` in the domain module. The compiler then refuses `decide` and `encode` in the codec until they have it. Add the case to `decode` too, which the compiler does **not** ask for, and a value to the round-trip test, which finds it missing. Then call it from a component with `Page.action`. The server needs nothing.
 
 **A query.** Declare it in the context's `Api.res`, answer it in the context's `Service.res`, and ask it with `Needs.ask`. If you forget the answer, the screen fails and the log names the query and the file. `server_test.mjs` opens every screen to find that out: add the address of a new one there.
 
-**A field of something stored.** Add it to the type and follow the compiler: rules, both halves of the codec, stores, tests. In `encode` you decide whether a browser may have it: write `field: _` if not. Add a step to the **end** of `migrations`, with a default for the rows that exist, and never edit an old step. The columns are named in `summaryOfRow` and in both halves of the `INSERT`; the compiler sees neither. If the field can change, it also goes under `DO UPDATE SET`. The store's contract test runs on both stores, so give it a value there.
+**A field of something stored.** Add it to the type and follow the compiler: rules, both halves of the codec, stores, tests. What a browser may not have does not go on this type: give it a type of its own on the server, as `AccountsStore` does with the password hash. If the field is a variant whose cases all have no contents, its codec is `Codec.named` with a list of the cases. The compiler does not notice a case missing from that list, so give each one to the round-trip test. Add a step to the **end** of `migrations`, with a default for the rows that exist, and never edit an old step. The columns are named in `summaryOfRow` and in both halves of the `INSERT`; the compiler sees neither. If the field can change, it also goes under `DO UPDATE SET`. The store's contract test runs on both stores, so give the field a value there that is not the default, and another one in `changed`.
 
 **A screen.** A module with `let screen = Kit.Screen.make(…)`, named under `public` in the context's `rescript.json`, and a line in `App.res`.
 

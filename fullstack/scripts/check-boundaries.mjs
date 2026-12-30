@@ -119,6 +119,10 @@ const moduleValues = (text) => {
 const keepsState =
   /\b(?:Signal|MaybeSignal|Computed|Async|Resource|Map|Set|WeakMap|Dict|Array)\.make\b|\b(?:Map|Set|Dict)\.from\w+|\bBelt\.(?:Mutable|Hash)\w+|\bref\(|\{\s*contents:|(?<!~\w+=)\bdict\{\s*\}|=\s*\[\s*\]|%raw\(`new\b/;
 
+/* `if`, `switch` or `? :` on the whole of `page.data`, however it is read. */
+const conditionOnData =
+  /\b(?:if|switch) [^{]*(?:Signal\.get\(page\.data\)|page\.data->Signal\.get)|(?:Signal\.get\(page\.data\)|page\.data->Signal\.get)[^{}\n]* \? /g;
+
 export const boundaryProblems = (root) => {
   const packages = packagesOf(root);
   const problems = [];
@@ -162,7 +166,7 @@ export const boundaryProblems = (root) => {
         [...code.matchAll(/\bimport\.meta\b|"import",\s*"meta"/g)].forEach((found) =>
           report(where, code, found.index, "uses import.meta. The bundler writes the values of `.env` files there."),
         );
-        each(/\b(?:if|switch) [^{]*Signal\.get\(page\.data\)/g, (_, index) =>
+        each(conditionOnData, (_, index) =>
           report(where, text, index, "has a condition on page.data, which is made anew after every change. Read a `page->Page.select(…)`."),
         );
         if (!mayRunEffects.includes(where)) {

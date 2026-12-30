@@ -42,6 +42,7 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 
 ## Pitfalls
 
+- In JSX, `{let x = Signal.get(page.data).x; …}` is read once and never updates. Write the read where the value is shown, or use a `Computed`.
 - The compiler checks that `encode` names every field, in a file with `@@warning("+9")` in a package with that error in its `rescript.json`. It does not check that `decode` knows every case. The round-trip test does, if you add a value.
 - Nor does it check SQL. The contract test in `TicketStore_test.res` runs on both stores.
 - `~assume` can be applied to data that already has the change. Setting a value twice is fine, adding a message twice is not.

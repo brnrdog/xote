@@ -459,6 +459,24 @@ test("a command that finishes later leaves the person where they went", async ()
   await context.close();
 });
 
+test("a reply that finished while its writer was leaving is not left to be sent again", async () => {
+  const { page, problems, context } = await person("carl", "/tickets/t1");
+  const reply = page.getByLabel("Reply", { exact: true });
+  await reply.fill("Only once.");
+  await page.route("**/_live*", () => {});
+  const release = await holdCommands(page);
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await page.getByRole("link", { name: "Support desk" }).click();
+  await page.getByRole("status").getByText("Loading…").waitFor();
+  const settled = page.waitForResponse("**/_command");
+  release();
+  await (await settled).finished();
+  await page.goBack();
+  await until(async () => (await reply.inputValue()) === "", "the field to be empty");
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
 test("going back before the next screen arrives keeps what was typed", async () => {
   const { page, problems, context } = await person("carl", "/tickets/t1");
   const reply = page.getByLabel("Reply", { exact: true });

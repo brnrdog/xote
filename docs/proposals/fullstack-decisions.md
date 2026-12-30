@@ -284,7 +284,7 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Decision.** The kit calls `onDone` only if the sender's screen is on show and no other was asked for.
 - **Why.** It is where a form navigates. Late, it took people away from what they were doing and lost what they had typed.
 - **Rejected.** Leaving it to each form, which every new one would forget.
-- **Gave up.** Whoever leaves while a reply is being sent, and comes back before the next screen has arrived, finds the reply sent and its text still in the field.
+- **Gave up.** What has to happen in any case cannot go in `onDone`. The reply form empties its field when `state` becomes `Done`.
 
 ## 41. Answers and errors keep their codecs
 
@@ -362,6 +362,20 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 | 8 names | Done, entry 45 |
 | 9 settings with one value | `maxBytes` is a constant. `rootId` and `App.denied` stay: the app writes the root element, and `denied` is a screen like any other |
 | 10 the documents | The README shows code and explains its words. "Relatives" in `fullstack.md`. That document was not cut down |
+
+## Findings of review 3d
+
+| Finding | Outcome |
+|---|---|
+| 1 `field: _` in `encode` | README corrected: a private value gets a type of its own |
+| 2 advice on `Codec.named` | README corrected, and moved to "A field" |
+| 3 a forgotten case is only a warning | Fixed: warning 8 is an error in every package |
+| 4 the contract test needs the right value | Said in the README. The test cannot know the default |
+| 5 a reply can be sent twice | Fixed: the field is emptied by `state`, with a browser test |
+| 6 conditions on `page.data` | The check also sees `->Signal.get` and `? :` |
+| 7 a `let` inside JSX | Under "Pitfalls" in `AGENTS.md` |
+| 8 "all of the client's side" | Fixed: "without the codecs" |
+| `[0]` at module level | Not caught. The pattern would refuse every constant list |
 
 ## Findings of review 2a
 
