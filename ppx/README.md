@@ -436,36 +436,30 @@ The npm package ships the PPX **prebuilt** for the common platforms, under
 | Linux arm64 | `ppx-linux-arm64.exe` |
 | macOS x64 (Intel) | `ppx-darwin-x64.exe` |
 | macOS arm64 (Apple Silicon) | `ppx-darwin-arm64.exe` |
-| Windows x64 | `ppx-win32-x64.exe` |
+| Windows x64 | `ppx.exe`, one directory up |
 
 The binaries are compiled in CI by
 [`.github/workflows/ppx-binaries.yml`](../.github/workflows/ppx-binaries.yml)
-and injected into the tarball by the release workflow. On install, Xote's
-`postinstall` script ([`postinstall.js`](./postinstall.js)) copies the binary
-matching `process.platform`-`process.arch` to `ppx/ppx` (`ppx/ppx.exe` on
-Windows), which is the path consumers reference:
+and injected into the tarball by the release workflow. The path consumers
+reference is a small shell launcher, [`ppx/ppx`](./ppx), which runs the binary
+matching the machine:
 
 ```json
 { "ppx-flags": ["xote/ppx/ppx"] }
 ```
 
-That one line in your `rescript.json` is the whole setup — no OCaml toolchain
-required. Two edge cases:
+That one line in your `rescript.json` is the whole setup: no OCaml toolchain,
+and **no install script**. npm 12 and pnpm don't run the install scripts of
+dependencies unless told to, so the package can't rely on one. Three details:
 
-- **Install scripts disabled.** Some package managers skip dependency install
-  scripts (pnpm does by default). Approve them for `xote`
-  (`pnpm approve-builds`) or run `node node_modules/xote/ppx/postinstall.js`
-  once. When nothing could be installed, the script leaves an executable stub
-  at `ppx/ppx` so the failure reports itself at build time with that fix,
-  instead of ReScript's `try_package_path: upward traversal did not find`,
-  which names neither xote nor the remedy. (Not on Windows, where the path is
-  `ppx.exe` and a shell stub would not execute.)
-- **Unsupported platform.** If no prebuilt binary matches — or the matching
-  one does not execute on the host (the install script smoke-runs it; the
-  Linux prebuilts are glibc-linked, so musl systems like Alpine fall through
-  here) — the script falls back to compiling `ppx.ml` from source when
-  `ocamlopt` is on the `PATH`, and otherwise prints instructions without
-  failing the install.
+- **Windows** can't execute the launcher. `cmd.exe` resolves the same path to
+  `ppx/ppx.exe`, so the binary itself ships there. ReScript only checks that
+  `ppx/ppx` exists, which is why both files are needed.
+- **Linux** binaries are linked statically, so they run on glibc and musl
+  (Alpine) alike.
+- **Any other platform** gets an error from the launcher at build time that
+  names the fix: [build from source](#build-from-source), once after each
+  install.
 
 A `ppx-flags` entry is deliberately **not** in Xote's own published
 `rescript.json`: a ReScript consumer recompiles a dependency's sources during
@@ -478,11 +472,14 @@ exactly like the `jsx` configuration you already mirror.
 ## Build from source
 
 ```sh
-sh build.sh   # produces ./ppx (needs ocamlopt; any recent OCaml, tested 4.14)
+sh build.sh   # needs ocamlopt; any recent OCaml, tested 4.14
 ```
 
+This writes `bin/ppx-local.exe`, which the launcher prefers over the shipped
+binaries (on Windows it replaces `ppx.exe`). It is never published.
+
 `build.sh` also accepts an output path relative to `ppx/`
-(`sh build.sh bin/ppx-linux-x64.exe`), which is how the CI matrix produces
+(`sh build.sh bin/ppx-linux-x64.exe`) followed by `ocamlopt` flags, which is how the CI matrix produces
 the prebuilt binaries.
 
 ## In this repo

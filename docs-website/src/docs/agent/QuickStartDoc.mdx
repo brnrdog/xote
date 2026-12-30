@@ -1,6 +1,6 @@
 ## Summary
 
-This page is an executable setup checklist for a new or existing ReScript 12 project, followed by an error→cause→fix table. A correct setup needs four `rescript.json` fields (`dependencies`, `jsx`, `ppx-flags`, `compiler-flags`), the `xote` npm package with its install script run (it installs the PPX binary), an entry file that calls `View.mountById`, and an HTML element with the matching id. The most common failure is a missing PPX binary because the package manager skipped install scripts.
+This page is an executable setup checklist for a new or existing ReScript 12 project, followed by an error→cause→fix table. A correct setup needs four `rescript.json` fields (`dependencies`, `jsx`, `ppx-flags`, `compiler-flags`), the `xote` npm package (it includes the PPX binary), an entry file that calls `View.mountById`, and an HTML element with the matching id.
 
 ## Availability
 
@@ -8,7 +8,7 @@ This page is an executable setup checklist for a new or existing ReScript 12 pro
 | --- | --- |
 | Package | `xote` (npm), stable 7.2.0 |
 | Compiler | ReScript 12 (the PPX is validated against ReScript 12's ppx ABI) |
-| PPX | `xote/ppx/ppx`, prebuilt for linux-x64, linux-arm64 (glibc), darwin-x64, darwin-arm64, win32-x64 (`ppx/ppx.exe`) |
+| PPX | `xote/ppx/ppx`, prebuilt for linux-x64, linux-arm64 (glibc and musl), darwin-x64, darwin-arm64, win32-x64 (`ppx/ppx.exe`) |
 | Bundler | any ES-module bundler; examples use Vite |
 | Required runtime dependency | `rescript-signals` (installed automatically as a dependency of `xote`) |
 
@@ -18,12 +18,11 @@ This page is an executable setup checklist for a new or existing ReScript 12 pro
 2. `rescript.json` MUST set `"jsx": {"version": 4, "module": "XoteJSX"}`. Without it, JSX compiles against React's JSX module and fails.
 3. To use `@xote.component`, `rescript.json` MUST set `"ppx-flags": ["xote/ppx/ppx"]`. The flag belongs in the application's `rescript.json`, not in any dependency.
 4. `"compiler-flags": ["-open Xote"]` SHOULD be set; otherwise every file that uses `Signal`, `View`, … MUST start with `open Xote`.
-5. The npm install script of `xote` (`postinstall`: `node ppx/postinstall.js`) MUST have run once; it copies the platform binary to `node_modules/xote/ppx/ppx`. pnpm skips dependency install scripts by default; run `pnpm approve-builds` or `node node_modules/xote/ppx/postinstall.js`.
-6. If no prebuilt binary matches the platform, or it does not execute (e.g. musl/Alpine, because the Linux binaries are glibc-linked), the install script compiles the PPX from source when `ocamlopt` is on `PATH`; otherwise it prints instructions and exits 0. It never fails the install.
-7. When no binary could be installed (and not on Windows), the install script writes an executable stub at `ppx/ppx` that fails the build with a message naming the fix.
-8. A module MUST NOT render itself by its own file name. Put `View.mountById(<App />, "app")` in a separate entry file (e.g. `Main.res`).
-9. The HTML page MUST contain the element whose id is passed to `View.mountById`, and MUST load the compiled entry (`Main.res.mjs` with the usual `"suffix": ".res.mjs"`, `"in-source": true`) as `type="module"`.
-10. The ReScript compiler and the bundler run as two processes in development (`npx rescript watch` and `npx vite`); the bundler consumes the compiled `.res.mjs` files.
+5. `xote` has no install script: the PPX works right after install, also when the package manager skips install scripts (npm 12, pnpm). Versions up to 7.3 needed theirs to run.
+6. If no prebuilt binary matches the platform, `ppx/ppx` fails the build with a message naming the fix: install `ocamlopt` and run `sh node_modules/xote/ppx/build.sh`, again after each install.
+7. A module MUST NOT render itself by its own file name. Put `View.mountById(<App />, "app")` in a separate entry file (e.g. `Main.res`).
+8. The HTML page MUST contain the element whose id is passed to `View.mountById`, and MUST load the compiled entry (`Main.res.mjs` with the usual `"suffix": ".res.mjs"`, `"in-source": true`) as `type="module"`.
+9. The ReScript compiler and the bundler run as two processes in development (`npx rescript watch` and `npx vite`); the bundler consumes the compiled `.res.mjs` files.
 
 ## API
 
@@ -37,8 +36,8 @@ This page is an executable setup checklist for a new or existing ReScript 12 pro
 ### Checklist (execute in order)
 
 1. Create a project if none exists: `npm create rescript-app@latest`, choose the Vite template.
-2. Install: `npm install xote` (pnpm: `pnpm add xote` then `pnpm approve-builds`; yarn: `yarn add xote`).
-3. Confirm the PPX binary: `node_modules/xote/ppx/ppx --help` exits 0 (Windows: `ppx.exe`). If not, run `node node_modules/xote/ppx/postinstall.js` and read its output.
+2. Install: `npm install xote` (pnpm: `pnpm add xote`; yarn: `yarn add xote`).
+3. Confirm the PPX binary: `node_modules/xote/ppx/ppx --help` exits 0 (Windows: `ppx.exe`). If not, read its output.
 4. Merge into `rescript.json` (keep existing `sources`, `package-specs`, `suffix`):
 
 ```json
@@ -132,12 +131,12 @@ Running only the bundler: Vite serves stale or missing `.res.mjs` files. Fix: ru
 
 ### Error → cause → fix
 
-| Error text (as printed by ReScript or the stub) | Cause | Fix |
+| Error text (as printed by ReScript or the PPX launcher) | Cause | Fix |
 | --- | --- | --- |
 | `The module or file Signal can't be found.` | no `-open Xote` and no `open Xote` in the file, or `xote` missing from `dependencies` | add `"compiler-flags": ["-open Xote"]` or `open Xote`; add `"xote"` to `dependencies` |
 | `This has type: string` / `But this function argument is expecting: XoteJSX.element` on a `{"…"}` child | bare child without the PPX (no `ppx-flags`, or the file has no `@xote.component`) | enable the PPX and annotate, or wrap in `<View.Text>` / `View.text(…)` |
-| `xote: @xote.component ppx binary missing (the install script did not run).` | stub at `ppx/ppx`: install script ran but no binary could be installed | run `node node_modules/xote/ppx/postinstall.js` (pnpm: `pnpm approve-builds` first); on unsupported platforms install `ocamlopt` or run `sh node_modules/xote/ppx/build.sh` |
-| `try_package_path: upward traversal did not find 'xote/ppx/ppx'` | install script never ran (pnpm default, `--ignore-scripts`), or Windows without a binary | same as above |
+| `xote: no @xote.component ppx binary for this platform (…).` | no prebuilt binary for the OS and CPU | install `ocamlopt`, then run `sh node_modules/xote/ppx/build.sh` |
+| `try_package_path: upward traversal did not find 'xote/ppx/ppx'` | `xote` is not installed, or is 7.3 or older and its install script never ran | install or update `xote` |
 | `` `type` is a reserved keyword. Keywords need to be escaped `` | `type="text"` on an element | write `type_="text"` |
 | `The field className does not belong to type Xote.XoteJSX.Elements.props` | React-style prop | write `class` |
 | `Only one component definition is allowed for each module.` | two annotated `make`s in one module | move one into a submodule or file |

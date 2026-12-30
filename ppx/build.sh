@@ -4,14 +4,21 @@
 # ppx.ml vendors those exact AST types, so the only build dependency is
 # ocamlopt (any recent OCaml works — tested with 4.14).
 #
-# Usage: build.sh [output-path]
-#   output-path is relative to this directory and defaults to ./ppx.
+# Usage: build.sh [output-path] [ocamlopt-flag...]
+#   output-path is relative to this directory. It defaults to the binary that
+#   the ./ppx launcher prefers over the shipped ones: bin/ppx-local.exe, or
+#   ppx.exe on Windows, where there is no launcher.
 #   CI passes bin/ppx-<platform>-<arch>.exe to produce the prebuilt binaries
 #   shipped in the npm package.
 set -e
 cd "$(dirname "$0")"
-out="${1:-ppx}"
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) default=ppx.exe ;;
+  *) default=bin/ppx-local.exe ;;
+esac
+out="${1:-$default}"
+[ $# -gt 0 ] && shift
 mkdir -p "$(dirname "$out")"
-ocamlopt -w -a-31 ast.ml ppx.ml -o "$out"
+ocamlopt -w -a-31 "$@" ast.ml ppx.ml -o "$out"
 rm -f ast.cmi ast.cmx ast.o ppx.cmi ppx.cmx ppx.o
 echo "built $(pwd)/$out"

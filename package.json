@@ -96,12 +96,14 @@
     "ppx/ast.ml",
     "ppx/build.sh",
     "ppx/postinstall.js",
+    "ppx/ppx",
+    "ppx/ppx.exe",
     "ppx/bin",
+    "!ppx/bin/ppx-local.exe",
     "ppx/README.md",
     "ppx/LICENSE.OCaml"
   ],
   "scripts": {
-    "postinstall": "node ppx/postinstall.js",
     "prepublishOnly": "node scripts/check-ppx-binaries.mjs",
     "res:build": "rescript",
     "res:clean": "rescript clean",
@@ -118,6 +120,7 @@
     "test": "npx rescript && node tests/Tests.res.mjs && node tests/AsyncTests.res.mjs && node tests/JSXRuntime_test.mjs && node tests/DevMode_test.mjs && npm run test:exports && npm run test:boundary",
     "test:exports": "node tests/PublicExports_test.mjs",
     "test:boundary": "node scripts/consumer-boundary-test.mjs",
+    "test:ppx-install": "node scripts/ppx-install-test.mjs",
     "ppx:build": "sh ppx/build.sh",
     "lens:test": "cd lens && npm test",
     "ppx:test": "sh ppx/example/setup.sh && sh ppx/build.sh && cd ppx/example && npx rescript clean && npm run build && npm run verify && npm run golden && npm run sitemap"
