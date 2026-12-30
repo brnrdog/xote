@@ -1,0 +1,200 @@
+# Fullstack Xote: decision log
+
+Decisions made while building the proof of concept described in
+[`fullstack.md`](./fullstack.md). Each says what was chosen, why, what was
+rejected and what that gave up. Later entries may replace earlier ones and say so.
+
+## 1. The proof of concept is eight packages in npm workspaces
+
+- **Decision.** Each context has a `shared` and a `server` package. The kit and the app are split the same way.
+- **Why.** ReScript refuses to compile a reference to a package that is not in `dependencies`. That makes "no server code in the browser" and "contexts do not reach into each other" compiler errors.
+- **Rejected.** One package with folders and a lint rule: `.resi` files hide internals but let any module name any other.
+- **Gave up.** Eight configuration files, and some ceremony when adding a context.
+
+## 2. A check script covers what the compiler does not
+
+- **Decision.** A script checks the dependency lists themselves, use of modules a context does not list as public, and the modules in the built bundle.
+- **Why.** `"public"` in `rescript.json` is not enforced by ReScript 12: `Ticketing.Internal.hidden` compiles from a dependent package.
+- **Rejected.** Relying on `public`, or wrapping each context in one large interface module.
+- **Gave up.** One boundary, a context's public modules, is enforced by a test and not by the compiler.
+
+## 3. Xote from this repository, the PPX from npm
+
+- **Decision.** `"xote": "file:.."` with `install-links=true`, and `"xote-ppx": "npm:xote@7.3.1"` for the PPX binary. Replaces the first version of this entry, which took both from npm.
+- **Why.** The corrections in entry 21 are not released, and the repository has no PPX binary. Tried: it installs and compiles without OCaml.
+- **Rejected.** Everything from npm, which would need workarounds for the three faults. A plain `file:..` link, which needs `ocamlopt` and resolves `rescript-signals` from the wrong place.
+- **Gave up.** A change in `src/` reaches the proof of concept only after a new install, and Xote is downloaded twice.
+
+## 4. Codecs are `SSRState.Codec`, written by hand
+
+- **Decision.** Reuse the existing codec type. Records are encoded and decoded with dict patterns.
+- **Why.** It exists, it is pure, and nothing is generated.
+- **Rejected.** A schema library or a PPX that derives codecs.
+- **Gave up.** Brevity, and a decoding error that names the field: `decode` returns an `option`.
+
+## 5. The store's `update` takes the rule
+
+- **Decision.** `update: (id, option<ticket> => result<ticket, error>) => promise<result<ticket, error>>`.
+- **Why.** The rule runs inside the transaction, so there is no version number and no conflict error.
+- **Rejected.** `load` and `save(~expectedVersion)`, with a retry loop in each handler.
+- **Gave up.** Rules cannot await. Facts from elsewhere are read before the transaction and can be a moment old.
+
+## 6. SQLite through `node:sqlite` is the real adapter
+
+- **Decision.** Use the module built into Node 22.
+- **Why.** Real SQL and real transactions with no dependency.
+- **Rejected.** `better-sqlite3`, a native dependency, and PostgreSQL, a service to install.
+- **Gave up.** It is marked experimental, and its calls block the process.
+
+## 7. `SSRState`'s registry and script are not used
+
+- **Decision.** Page data is embedded as `application/json` with `<` escaped.
+- **Why.** The registry is global to the process, and `generateScript` lets `</SCRIPT>` through.
+- **Rejected.** `SSRState.clear()` around each render.
+- **Gave up.** Automatic restoring of signals by id.
+
+## 8. Signing in and out are form posts with a page load
+
+- **Decision.** Plain HTML forms and explicit server routes, outside the command mechanism.
+- **Why.** They change who is asking. A page load leaves nothing of the previous user in memory, and the cookie stays `HttpOnly`.
+- **Rejected.** A command that can set cookies.
+- **Gave up.** One way to submit a form: there are two.
+
+## 9. Design C, standing questions
+
+- **Decision.** The server answers an open screen's questions again after every change. Chosen by the lead after reviews 1a and 1b; both reviewers' findings are holes in C as first written, not reasons against it.
+- **Why.** It removes the work of deciding what is stale. Nothing has to be named, matched or invalidated, and there is no client store.
+- **Rejected.** A (contract and invalidation): a wrong topic is silent, and its cache is a store beside signals. B (shared log): lists, read permission and old events are what it does worst, and they are most of a support desk.
+- **Gave up.** Scale with many writers, an audit trail, offline work, and instant back navigation.
+
+## 10. `Async` is the default for async work
+
+- **Decision.** The requester said: "We should actually assume Async is the default way of async operations." This replaces the brief's "`Resource` is the stable choice". On the client, the open screen is one `Async` value over `Router.location()`, seeded with the embedded answers.
+- **Why.** It is what navigation needs and nothing more: the previous value stays while the next loads, only the latest fetch settles, and `isPending` drives the loading bar. It replaces a state machine in the kit.
+- **Rejected.** `Resource`, and a hand-written navigation state.
+- **Gave up.** Stability: `Async` is marked experimental. It has no cancel signal, so the kit closes a superseded stream by hand, and a failed value breaks `isPending`, so the load never rejects.
+
+## 11. Commands are plain promises, not `Async` values
+
+- **Decision.** An event handler starts a command, and an `Action` holds its state.
+- **Why.** A computed runs again when a dependency changes or on a retry, and not at all when nobody reads it. A command could be sent twice, or never.
+- **Rejected.** `Async.make` over a "submitted" signal.
+- **Gave up.** One mechanism for everything asynchronous.
+
+## 12. The kit reuses equal parts of the previous answers
+
+- **Decision.** Before writing, every part of the new data equal to an old part is replaced by the old object, down to array items matched by content.
+- **Why.** Xote compares by identity, and decoded data is always new. Every push would rebuild every row and lose focus.
+- **Rejected.** Comparing only whole answers, which still rebuilds every row when one changes. A key per item in the contract, which is one more thing to declare.
+- **Gave up.** Some work per push, in proportion to the size of the data. A row that did change is still rebuilt.
+
+## 13. `Page.select`, written before `data`, is how conditions read
+
+- **Decision.** The page keeps its selects and writes them before `data` in one batch.
+- **Why.** A block rebuilds whenever a signal in its condition is written, and `Computed ~equals` does not prevent it. Fed by an effect it would tear: text inside a block saw data the block's condition had not seen.
+- **Rejected.** `Computed`, an effect that copies, and hiding `data` behind `select` altogether, which makes plain text clumsy.
+- **Gave up.** Enforcement. Reading `data` in a condition compiles and wipes a form at the next push.
+
+## 14. The client root is a one-row keyed list
+
+- **Decision.** A `View.For` with one plain `<div>`, keyed by the opened screen.
+- **Why.** Hydration adopts keyed lists and rebuilds conditions.
+- **Rejected.** A `switch` on the current screen, or `Router.routes`: both throw the server's elements away.
+- **Gave up.** An obvious reading. Conditions inside a screen are still rebuilt once, so forms go outside them.
+
+## 15. The read rule is the first case of `decide`
+
+- **Decision.** A ticket the actor cannot see is `NoSuchTicket` for every command, by the same `canSee` the answers use.
+- **Why.** Otherwise error messages tell a stranger which ids exist and which are closed.
+- **Rejected.** A check in the handler, outside the tested rule.
+- **Gave up.** Nothing much. An id that is taken can still be told from a free one by `OpenNew`; ids are random UUIDs.
+
+## 16. `Action` has a state for every outcome
+
+- **Decision.** `Idle | Sending | Done | Refused('error) | Unsent(problem)`, with `Unreachable`, `Outdated`, `Denied` and `Crashed` as problems. The kit words the problems once, the context its refusals. `OpenNew` repeated with the same id and draft by the same person is `Ok`.
+- **Why.** An optimistic change that vanishes without a word is worse than none, and after a lost response nobody knows whether the command was carried out.
+- **Rejected.** `busy` and `failure` signals, which have no place for four of the outcomes. Automatic retry of commands.
+- **Gave up.** `Reply` is not safe to repeat, so after `Unreachable` the user has to look first.
+
+## 17. One stamp for "the page is out of date"
+
+- **Decision.** Build hash and viewer hash, embedded in the page, sent with every stream and command, worked out again on every request and every push.
+- **Why.** Deploy, sign-out, another tab signing in, and a changed role are one question: is this still the page for this person?
+- **Rejected.** A version check and a session check with separate outcomes, and reading the session only when a stream opens.
+- **Gave up.** A session lookup per stream per push. A deploy makes everyone with a form open reload and type again.
+
+## 18. How a stream behaves
+
+- **Decision.** Always status 200 with messages `answers`, `denied` or `outdated`; a heartbeat; reopened by the client when `EventSource` gives up; one round in progress and one waiting; revisions paired with a random process id; at most 20 questions per request.
+- **Why.** `EventSource` hides statuses and stops for good after one bad one. A clock used as a revision could go back over a restart, and then every answer would be ignored.
+- **Rejected.** `fetch` with a hand-written stream parser, WebSockets, and a revision seeded with the time.
+- **Gave up.** More than one server process.
+
+## 19. The server checks its wiring when it starts
+
+- **Decision.** Each context exports the names of its queries, and `Server.make` stops the process if one has no answer or two.
+- **Why.** A missing answer compiles, and would be found by the first visitor.
+- **Rejected.** A GADT with one exhaustive `answer` function per context: the compiler would check it, at the price of types few people can read.
+- **Gave up.** A compile error. The name of a new query must be added to `Api.queries`, and forgetting *that* is only found at run time.
+
+## 20. Purity and the bundle are checked by script
+
+- **Decision.** Domain modules are listed by name and may refer only to each other and the standard library. The bundle is searched for server modules and for a planted string.
+- **Why.** `Ticket.res` lives in a package that depends on Xote, so the compiler allows it to use a signal or the clock.
+- **Rejected.** A third package per context for the domain, making twelve.
+- **Gave up.** A list to maintain.
+
+## 21. Three corrections to Xote are proposed
+
+- **Decision.** X1, X2 and X3 in the design document. None is made until a reviewer agrees.
+- **Why.** They are met by any server-rendered app. X1 and X3 fail silently, and X2 lets one request's code run in another.
+- **Rejected.** Workarounds in the proof of concept alone, which every later app would have to know about.
+- **Gave up.** "The core does not change." They add no API.
+
+## 22. The scroll position on going back is not corrected
+
+- **Decision.** Say so.
+- **Why.** `Router` scrolls when the location changes, before the screen has arrived. The kit could only repair it by reading the router's private history state.
+- **Rejected.** That, and holding the location back until the screen is loaded.
+- **Gave up.** Correct scrolling after going back to a long list.
+
+## Findings of phase 1
+
+What became of each finding. "Design" is [`fullstack.md`](./fullstack.md), with the section named.
+
+| Finding | Outcome |
+|---|---|
+| 1a-1 push destroys DOM; 1b-B4 | Fixed: "A push changes only what changed", entries 12 and 13. The rule that remains is under "What it does badly" |
+| 1a-2 hydration rebuilds conditions; 1b-M3 | Fixed for the screen: "The root", entry 14. Admitted for conditions inside it |
+| 1a-3 command skips the read rule; 1b-M2 | Fixed: first case of `decide`, entry 15 |
+| 1a-4 outcomes without a place; 1b-M7 | Fixed: "Action", entry 16 |
+| 1a-5 viewer over time; 1b-M6 | Fixed: "Stamp", entry 17 |
+| 1a-6 effects outlive a request; 1b-B2 | X2 proposed. Screens also get their location as an argument |
+| 1a-7 "cannot show stale data" is false | Corrected in the comparison and under "What it does badly" |
+| 1a-8 ordering; 1b-M10 | Fixed: "Order" and "Rounds", entry 18 |
+| 1a-9 scroll position | Admitted, entry 22 |
+| 1a-10 missing answer found at run time | Fixed at start-up, entry 19 |
+| 1a-11 decode errors | Partly: both sides log the name and the JSON, and round-trip tests are required. The field is still not named |
+| 1a-12 `main` not shown | Fixed: "The app: one value, two mains", with the trace |
+| 1a-13 what the shell needs | Fixed: `Shell.frame` |
+| 1a-14 list restriction | Fixed: `list(~visibleTo)` |
+| 1a-15 staff list sent to customers | Fixed: empty for customers |
+| 1a-16 button stays after assigning | Fixed: `AlreadyAssigned` |
+| 1a-17 hidden clock | Fixed: `~at` is passed |
+| 1a-18 purity not enforced | Fixed: check script, entry 20 |
+| 1a-19 field names are strings | Fixed: `field` variant |
+| 1a-20 two ways to derive a value | Justified in entry 13. No effect copies a signal any more |
+| 1a-21 no limit on questions | Fixed: 20 per request |
+| 1a-22 bundle check sees modules only | Fixed: planted string |
+| 1a-23 `Codec.unit` does not exist | Said: the kit adds it |
+| 1a-24 `Outdated` loses work | Admitted under "What it does badly" |
+| 1a-25, 26 comparison leans towards C | Corrected: counted alike, A's avoidable faults marked as such, A and C called relatives |
+| 1a-27 B's agent check | Fixed in B's code and text |
+| 1b-B1 empty condition after hydration | X1 proposed |
+| 1b-B3 `select` tears | Fixed: written before `data`, entry 13. To be proven on a real page |
+| 1b-B5 component rows after hydration | X3 proposed |
+| 1b-M1 a file cannot name itself | Fixed: a submodule |
+| 1b-M4 `EventSource` gives up | Fixed: entry 18 |
+| 1b-M5 the seventh tab does not load | Said under "What it does badly" |
+| 1b-M8 length of question URLs | Said under "What it does badly" |
+| 1b-M9 `renderToStringWithRoot` adds no wrapper | Observed; the document template has its own |
