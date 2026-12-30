@@ -2,15 +2,8 @@
 One button's or form's line to the server. `Page.action` makes one.
 */
 
-/** Why nobody can say that a command was carried out or turned down. */
-type problem = Connection.problem =
-  | /** No response. It may have been carried out. */ Unreachable
-  | /** The app or the person signed in has changed. Not carried out. */ Outdated
-  | /** This viewer may not send it. Not carried out. */ Denied(Denied.t)
-  | /** A fault. The server's log has the details under this reference. */ Crashed(string)
-
 /** `Refused` is the context's own answer: its rules turned the command down. */
-type state<'error> = Idle | Sending | Done | Refused('error) | Unsent(problem)
+type state<'error> = Idle | Sending | Done | Refused('error) | Unsent(Connection.problem)
 
 type t<'data, 'command, 'error> = {
   state: Signal.t<state<'error>>,

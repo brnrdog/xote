@@ -26,6 +26,10 @@ other's data. If both need the same answer, both ask, and it is sent once.
 */
 let frame: (t, ~needs: Needs.t<'data>, ~view: (Page.t<'data>, View.node) => View.node) => t
 
+/** Instead of a screen, for an address that has none. The app's `denied` screen
+    is shown, and the page has the matching status code. */
+let denied: Denied.t => t
+
 /* What follows is for `Client` and the server. */
 
 let title: opened => string

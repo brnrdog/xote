@@ -8,7 +8,8 @@ type t = {
   accountByEmail: string => promise<option<account>>,
   /* Everyone who works here. */
   agents: unit => promise<array<Accounts.User.t>>,
-  addSession: session => promise<unit>,
+  /* Also forgets the sessions that have expired. */
+  addSession: (session, ~now: float) => promise<unit>,
   /* The user of a session that has not expired. */
   userOfSession: (string, ~now: float) => promise<option<Accounts.User.t>>,
   removeSession: string => promise<unit>,
@@ -23,7 +24,14 @@ let memory = (): t => {
     accountByEmail: async email => all()->Array.find(account => account.email == email),
     agents: async () =>
       all()->Array.map(account => account.user)->Array.filter(user => user.role == Agent),
-    addSession: async session => sessions->Map.set(session.tokenHash, session),
+    addSession: async (session, ~now) => {
+      sessions->Map.forEach(({tokenHash, expiresAt}) =>
+        if expiresAt <= now {
+          sessions->Map.delete(tokenHash)->ignore
+        }
+      )
+      sessions->Map.set(session.tokenHash, session)
+    },
     userOfSession: async (tokenHash, ~now) =>
       switch sessions->Map.get(tokenHash) {
       | Some({userId, expiresAt}) if expiresAt > now =>
@@ -91,11 +99,13 @@ let sqlite = (db): t => {
     agents: async () =>
       db->Sqlite.rows("SELECT * FROM accounts WHERE role = 'agent' ORDER BY name", [])
       ->Array.map(userOfRow),
-    addSession: async ({tokenHash, userId, expiresAt}) =>
+    addSession: async ({tokenHash, userId, expiresAt}, ~now) => {
+      db->Sqlite.write("DELETE FROM sessions WHERE expires_at <= ?", [Number(now)])
       db->Sqlite.write(
         "INSERT INTO sessions VALUES (?, ?, ?)",
         [String(tokenHash), String(userId), Number(expiresAt)],
-      ),
+      )
+    },
     userOfSession: async (tokenHash, ~now) =>
       db->Sqlite.rows(
         `SELECT accounts.* FROM accounts JOIN sessions ON sessions.user_id = accounts.id

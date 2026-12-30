@@ -50,8 +50,9 @@ let config = (~answer): Server.config<string> => {
   },
   viewerKey: viewer => viewer,
   queries: [Kit.Query.name(whoami)],
-  answers: [Answer.make(whoami, answer)],
+  answers: [Server.answer(whoami, answer)],
   handlers: [],
+  routes: (_, ~changed as _) => None,
   log: (~reference as _, _) => (),
 }
 
@@ -124,4 +125,54 @@ test("a query without an answer, or with two, stops the server at the start", ()
     Server.make({...config, answers: [...config.answers, ...config.answers]})
   )
   equal(twice->String.startsWith(`Two answers for "whoami"`), true)
+})
+
+@val @scope("process") external activeResources: unit => array<string> = "getActiveResourcesInfo"
+let timeouts = () => activeResources()->Array.filter(name => name == "Timeout")->Array.length
+
+testAsync("answers carry the revision from before they were made", async () => {
+  let change = ref(() => ())
+  let server = Server.make(
+    config(~answer=async (_, _) => {
+      change.contents()
+      Ok("x")
+    }),
+  )
+  change := server.changed
+  let page = await body(await server.handle(request("http://desk/", {"headers": dict{}})))
+  equal(page->String.includes(`"number":0`), true)
+})
+
+testAsync("a stream that is dropped leaves nothing waiting", async () => {
+  let server = Server.make(config(~answer=async (_, _) => Ok("x")))
+  let page = await body(await server.handle(request("http://desk/", {"headers": dict{}})))
+  let stamp =
+    page->String.match(/"stamp":"([^"]+)"/)->Option.flatMap(found => found[1])->Option.flatMap(x => x)->Option.getOrThrow
+  let before = timeouts()
+  let response = await server.handle(
+    request(`http://desk/_live?stamp=${stamp}&questions=[]`, {"headers": dict{}}),
+  )
+  let read: Web.Response.t => promise<unit => promise<unit>> = %raw(`async function (response) {
+    const reader = response.body.getReader()
+    await reader.read()
+    reader.read().catch(() => {})
+    await new Promise(resolve => setTimeout(resolve, 5))
+    return () => reader.cancel()
+  }`)
+  let cancel = await read(response)
+  equal(timeouts(), before + 1)
+  await cancel()
+  equal(timeouts(), before)
+})
+
+testAsync("a route that fails is logged like anything else, with the same reference", async () => {
+  let logged = []
+  let server = Server.make({
+    ...config(~answer=async (_, _) => Ok("")),
+    routes: (_, ~changed as _) => Some(Promise.reject(Failure("locked"))),
+    log: (~reference, _) => logged->Array.push(reference),
+  })
+  let response = await server.handle(request("http://desk/sign-in", {"headers": dict{}}))
+  equal(response.status, 500)
+  equal(await body(response), `Something went wrong. Reference: ${logged->Array.join(",")}`)
 })

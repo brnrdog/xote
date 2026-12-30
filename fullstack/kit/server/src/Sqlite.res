@@ -12,10 +12,12 @@ let write = (db, sql, values) => db->prepare(sql)->run(values)
 
 let transaction = (db, fn) => {
   db->exec("BEGIN IMMEDIATE")
-  switch fn() {
-  | result =>
+  switch {
+    let result = fn()
     db->exec("COMMIT")
     result
+  } {
+  | result => result
   | exception error =>
     db->exec("ROLLBACK")
     throw(error)
@@ -34,6 +36,13 @@ let migrate = (db, ~context, steps) =>
     let done = switch db->rows("SELECT done FROM migrations WHERE context = ?", [String(context)]) {
     | [dict{"done": JSON.Number(done)}] => Float.toInt(done)
     | _ => 0
+    }
+    if done > Array.length(steps) {
+      JsError.throwWithMessage(
+        `The database has had ${Int.toString(done)} migrations of "${context}" and this version of the app knows ${Int.toString(
+            Array.length(steps),
+          )}. Run the newer version.`,
+      )
     }
     steps->Array.slice(~start=done)->Array.forEach(step => db->exec(step))
     db->write(

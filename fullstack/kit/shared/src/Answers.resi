@@ -6,7 +6,6 @@ type question = {query: string, input: JSON.t}
 
 type t
 
-let empty: t
 let find: (t, question) => option<result<JSON.t, Denied.t>>
 let fromArray: array<(question, result<JSON.t, Denied.t>)> => t
 

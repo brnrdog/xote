@@ -4,14 +4,14 @@ type t = {
   signIn: Router.location => string,
 }
 
-let screen = (app, location) =>
+let screen = (app, location, ~fault) =>
   switch app.screen(location) {
-  | screen => Ok(screen)
-  | exception error => Error(error)
+  | screen => screen
+  | exception error => Screen.denied(Failed(fault(error)))
   }
 
 let denied = (app, denied, connection) =>
-  switch app.denied(denied).open_(Answers.empty, connection) {
+  switch app.denied(denied).open_(Answers.fromArray([]), connection) {
   | Ok(opened) => opened
   | Error(_) => JsError.throwWithMessage("The app's `denied` screen must have no needs.")
   }

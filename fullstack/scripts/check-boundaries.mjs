@@ -2,11 +2,13 @@
    is not in `dependencies`; this script says which may be there, and more.
 
    It reads source text, so it catches mistakes, not somebody who hides one.
+   It does not see types, so not a module-level record with a `mutable` field.
    `tests/boundaries_test.mjs` plants a violation of every rule. */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
-/* Modules with business rules: only data and these standard modules. */
+/* Modules with business rules: only data, these standard modules, and each other
+   within a context. */
 const domainModules = ["contexts/ticketing/shared/src/Ticket.res", "contexts/accounts/shared/src/User.res"];
 const allowedInDomain = ["Array", "String", "Option", "Result", "Int", "Float", "Dict", "Math"];
 
@@ -37,7 +39,7 @@ const packagesOf = (root) =>
         path,
         name: config.name,
         namespace: config.namespace,
-        dependencies: config.dependencies ?? [],
+        dependencies: [...(config.dependencies ?? []), ...(config["dev-dependencies"] ?? [])],
         public: config.sources[0].public,
         modules: [...new Set(sources.map((file) => basename(file).replace(/\.resi?$/, "")))],
         sources,
@@ -48,6 +50,8 @@ const packagesOf = (root) =>
     });
 
 const mayDependOn = (from, to) => {
+  /* For tests only. The compiler keeps `src` out of `dev-dependencies`. */
+  if (to.path === "kit/testing") return undefined;
   if (from.isShared && !to.isShared) return "code for the browser cannot depend on server or test code";
   if (from.context && to.context && from.context !== to.context)
     return "contexts do not know each other; connect them in app/server/src/Wiring.res or app/ui/src/App.res";
@@ -63,28 +67,68 @@ const withoutStrings = (text) => text.replace(/"(?:\\.|[^"\\])*"/g, '""');
 const withoutOnMount = (text) => {
   let start;
   while ((start = text.indexOf("View.onMount(")) >= 0) {
-    let end = start + "View.onMount(".length;
-    for (let depth = 1; depth > 0 && end < text.length; end++) {
-      if (text[end] === "(") depth++;
-      if (text[end] === ")") depth--;
-    }
+    const end = closing(text, start + "View.onMount".length);
     text = text.slice(0, start) + text.slice(start, end).replace(/[^\n]/g, " ") + text.slice(end);
   }
   return text;
 };
 
-/* The text outside every function and block, `module X = { ... }` excepted. */
-const moduleLevel = (text) => {
-  const stack = [];
-  let out = "";
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if ("})]".includes(char)) stack.pop();
-    if (stack.every((isModule) => isModule)) out += char;
-    else if (char === "\n") out += "\n";
-    if ("{([".includes(char)) stack.push(char === "{" && /\bmodule \w+(\s*:[^={]*)?\s*=\s*$/.test(text.slice(0, i)));
+/* The index after the bracket that closes the one at `start`. */
+const closing = (text, start) => {
+  let end = start;
+  let depth = 0;
+  do {
+    if ("([{".includes(text[end])) depth++;
+    if (")]}".includes(text[end])) depth--;
+    end++;
+  } while (depth > 0 && end < text.length);
+  return end;
+};
+
+/* Every module-level value, without the bodies of functions in it: `[text, index]`.
+   Blocks after `module X =` count as module level. */
+const moduleValues = (text) => {
+  const values = [];
+  const close = { "(": ")", "[": "]", "{": "}" };
+  /* Copies an expression, blanking everything after a `=>` in it. */
+  const expression = (start) => {
+    let out = "";
+    let i = start;
+    const stack = [];
+    let skipping = -1;
+    for (; i < text.length; i++) {
+      const char = text[i];
+      if (char === "(") {
+        const end = closing(text, i);
+        if (/^\s*(:[^=]*)?=>/.test(text.slice(end))) {
+          out += text.slice(i, end).replace(/[^\n]/g, " ");
+          i = end - 1;
+          continue;
+        }
+      }
+      if (stack.length === 0 && /\n/.test(char) && /^\n\s*(let|type|module|open|include|external|exception|@|%%|}|$)/.test(text.slice(i))) break;
+      if (close[char]) stack.push(close[char]);
+      else if (char === stack.at(-1)) {
+        stack.pop();
+        if (stack.length < skipping) skipping = -1;
+      } else if (")]}".includes(char)) break;
+      if (skipping >= 0 && char === "," && stack.length === skipping) skipping = -1;
+      if (skipping < 0 && text.startsWith("=>", i)) skipping = stack.length;
+      out += skipping >= 0 ? " " : char;
+    }
+    return [out, i];
+  };
+  for (let i = 0; i < text.length; ) {
+    const found = text.slice(i).match(/^let\s+(?:rec\s+)?(?:\w+|\([^)]*\)|\{[^}]*\})(?:\s*:(?:(?!=[^>])[^])*?)?\s*=(?!>)/);
+    if (found && !/\w/.test(text[i - 1] ?? "")) {
+      const [value, end] = expression(i + found[0].length);
+      values.push([value, i + found[0].length]);
+      i = end;
+    } else if (/^type\s/.test(text.slice(i, i + 5)) && !/\w/.test(text[i - 1] ?? "")) {
+      i = expression(i)[1];
+    } else i++;
   }
-  return out;
+  return values;
 };
 
 export const boundaryProblems = (root) => {
@@ -135,15 +179,17 @@ export const boundaryProblems = (root) => {
         }
       }
 
-      const top = moduleLevel(text);
-      [...top.matchAll(/^\s*let [^\n]*?=(?:(?!=>|\n\s*let ).)*?\b((?:Signal|Computed|Async|Resource|Map|Set|Dict)\.make|ref)\(/gms)].forEach((found) =>
-        report(where, top, found.index + found[0].length, `keeps a ${found[1]}(...) at module level. Every request of the server would share it.`),
-      );
+      for (const [value, index] of moduleValues(text.replace(/`[^`]*`/g, (found) => found.replace(/[^\n]/g, " ")))) {
+        const found = value.match(/\b(?:Signal|Computed|Async|Resource|Map|Set|WeakMap|Dict|Array)\.make\b|\bref\(|\bdict\{\s*\}|^\s*\[\s*\]/);
+        if (found)
+          report(where, text, index + found.index, `keeps "${found[0].trim()}" at module level. Every request of the server would share it.`);
+      }
 
       if (domainModules.includes(where)) {
         each(/\b([A-Z]\w*)\.(?=\w)|(%raw|@module|\bexternal\b)/g, (found, index) => {
           const name = found[1] ?? found[2];
-          if (!allowedInDomain.includes(name))
+          const isNeighbour = domainModules.includes(join(dirname(where), `${name}.res`));
+          if (!allowedInDomain.includes(name) && !isNeighbour)
             report(where, text, index, `uses ${name}. A domain module takes everything it needs as arguments.`);
         });
       }

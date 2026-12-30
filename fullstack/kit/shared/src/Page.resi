@@ -19,21 +19,13 @@ let assignee = page->Page.select(data => data.ticket.assignee)
 ```
 */
 
-/**
-- `Loading`: the next screen is being fetched. This one stays until then.
-- `Offline`: no connection to the server. The kit keeps trying.
-- `Outdated`: a new version of the app is out. Commands are not carried out
-  until the page is loaded again.
-*/
-type status = Connection.status = Settled | Loading | Offline | Outdated
-
 type internal<'data>
 
 type t<'data> = {
   /** The latest answers, with the assumptions of commands in flight applied. */
   data: Signal.t<'data>,
   /** Shown once, by the app's frame. */
-  status: Signal.t<status>,
+  status: Signal.t<Connection.status>,
   internal: internal<'data>,
 }
 
@@ -50,6 +42,9 @@ let action: (t<'data>, Commands.t<'command, 'error>) => Action.t<'data, 'command
 type write
 let make: ('data, Connection.t) => t<'data>
 let answered: (t<'data>, 'data) => write
+
+/** Applies a function over every answer until the result is called. */
+let assume: (t<'data>, 'data => 'data) => unit => unit
 
 /** Writes the selects of every page, then the data of every page, in one batch. */
 let commit: array<write> => unit

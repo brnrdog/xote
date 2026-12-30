@@ -179,6 +179,84 @@ test("signing out in one tab reloads the other", async () => {
   await context.close();
 });
 
+test("signing out leads to a plain sign-in page", async () => {
+  /* The news of it must not overtake the tab's own page load. */
+  for (let i = 0; i < 5; i++) {
+    const { page, context } = await person("ada", "/tickets/t1");
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByLabel("Password").waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(page.url(), `${server.url}/sign-in`);
+    await context.close();
+  }
+});
+
+test("while the next screen loads, the old one stays and the page says so", async () => {
+  const { page, problems, context } = await person("ada");
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+  await page.route("**/_live*", async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Cannot print invoices" }).click();
+  await page.getByRole("status").getByText("Loading…").waitFor();
+  assert.equal(await page.locator("h1").textContent(), "Tickets");
+  release();
+  await page.locator("h1", { hasText: "Cannot print invoices" }).waitFor();
+  assert.equal(await page.getByRole("status").textContent(), "");
+
+  /* A place on the page is not another screen. */
+  const reply = page.getByLabel("Reply", { exact: true });
+  await reply.fill("half");
+  await page.evaluate(() => (location.hash = "reply"));
+  /* Long enough for a new screen to have arrived, if one were asked for. */
+  await page.waitForTimeout(500);
+  assert.equal(await reply.inputValue(), "half");
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test("a refused reply is explained and keeps its text", async () => {
+  const carl = await person("carl", "/tickets/t3");
+  const ada = await person("ada", "/tickets/t3");
+  const reply = carl.page.getByLabel("Reply", { exact: true });
+  const release = await holdCommands(carl.page);
+  await reply.fill("One more thing");
+  await carl.page.getByRole("button", { name: "Send reply" }).click();
+  /* Nothing can be added while it is on its way, so nothing can be lost. */
+  await reply.press("End");
+  await reply.pressSequentially(", lost?");
+  assert.equal(await reply.inputValue(), "One more thing");
+  await ada.page.getByRole("button", { name: "Close ticket" }).click();
+  await until(async () => (await carl.page.locator("dd").first().textContent()) === "Closed", "closing");
+  release();
+  await carl.page.getByText("This ticket has been closed.").waitFor();
+  assert.equal(await reply.isVisible(), true);
+  assert.equal(await reply.inputValue(), "One more thing");
+  /* Ada wrote nothing: she has no use for the form. */
+  assert.equal(await ada.page.getByLabel("Reply", { exact: true }).isVisible(), false);
+  await carl.context.close();
+  await ada.context.close();
+});
+
+test("after a deploy the page offers a reload and keeps what was typed", async () => {
+  const { page, context } = await person("carl", "/tickets/t1");
+  await page.route("**/_live*", (route) =>
+    route.fulfill({ contentType: "text/event-stream", body: 'event: stale\ndata: "build"\n\n' }),
+  );
+  await page.reload();
+  await page.getByRole("status").getByText("A new version is out.").waitFor();
+  await page.getByLabel("Reply", { exact: true }).fill("draft");
+  await page.unroute("**/_live*");
+  const loaded = page.waitForEvent("load");
+  await page.getByRole("link", { name: "Reload" }).click();
+  await loaded;
+  assert.equal(page.url(), `${server.url}/tickets/t1`);
+  assert.equal(await page.getByRole("link", { name: "Reload" }).isVisible(), false);
+  await context.close();
+});
+
 test("a restarted server is found again, and a click without one is explained", async () => {
   const own = await startServer();
   const { page, context } = await signIn(browser, own.url, "ada", "/tickets/t1");

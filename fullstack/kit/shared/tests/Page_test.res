@@ -78,11 +78,23 @@ testAsync("an assumption shows at once, survives a push and goes with a refusal"
   Page.commit([page->Page.answered({who: None, n: 1})])
   equal(Signal.peek(page.data), {who: Some("Ada"), n: 1})
 
-  (replies[0]->Option.getOrThrow)((Connection.Refused(String("no")), None))
+  (replies[0]->Option.getOrThrow)((Connection.Refused(String("no")), () => false))
   await Promise.resolve()
   await Promise.resolve()
   equal(Signal.peek(page.data), {who: None, n: 1})
   equal(Signal.peek(action.state), Refused("no"))
+})
+
+testAsync("an assumption that throws is left out, and the action still settles", async () => {
+  let (connection, replies) = byHand()
+  let page = Page.make({who: None, n: 0}, connection)
+  let action = page->Page.action(commands)
+  action.run(1, ~assume=_ => JsError.throwWithMessage("a bug in the app"))
+  equal(Signal.peek(page.data), {who: None, n: 0})
+  (replies[0]->Option.getOrThrow)((Connection.Done, () => false))
+  await Promise.resolve()
+  await Promise.resolve()
+  equal(Signal.peek(action.state), Done)
 })
 
 let name = Query.make(~name="name", ~input=Codec.string, ~output=Codec.string)
@@ -99,6 +111,35 @@ test("needs are a value, and a question asked twice is sent once", () => {
   equal(Needs.ask(name, "a").read(denied), Error(Denied.NotFound))
 })
 
+test("when one page of a screen is denied, the other keeps its data too", () => {
+  let inner = ref(None)
+  let outer = ref(None)
+  let screen =
+    Screen.make(~title=_ => "", ~needs=Needs.ask(name, "inner"), ~view=page => {
+      inner := Some(page)
+      View.null()
+    })->Screen.frame(~needs=Needs.ask(name, "outer"), ~view=(page, content) => {
+      outer := Some(page)
+      content
+    })
+  let answers = (first, second) =>
+    Answers.fromArray([
+      ({query: "name", input: String("outer")}, first),
+      ({query: "name", input: String("inner")}, second),
+    ])
+  let opened =
+    screen.open_(answers(Ok(String("1")), Ok(String("1"))), Connection.onServer())->Result.getOrThrow
+  let _ = SSR.renderToString(() => Screen.node(opened))
+  let shown = () =>
+    [outer, inner]->Array.map(page => Signal.peek((page.contents->Option.getOrThrow).data))
+  equal(opened->Screen.show(answers(Ok(String("2")), Error(Denied.NotFound))), Error(Denied.NotFound))
+  equal(shown(), ["1", "1"])
+  /* Nothing of the failed set turns up in the next write either. */
+  let page = outer.contents->Option.getOrThrow
+  (page->Page.assume(name => name ++ "!"))()
+  equal(Signal.peek(page.data), "1!")
+})
+
 let check = (codec: Codec.t<'a>, values) =>
   roundTrip(~encode=codec.encode, ~decode=codec.decode, values)
 
@@ -108,7 +149,7 @@ test("what the kit's URLs say survives the trip", () => {
     ({query: "a", input: Null}, Ok(JSON.Number(1.))),
     ({query: "b", input: Null}, Error(Denied.Failed("ref"))),
     ({query: "c", input: Null}, Error(Denied.NotSignedIn)),
-    ({query: "d", input: Null}, Error(Denied.Forbidden)),
+    ({query: "d", input: Null}, Error(Denied.NotFound)),
   ])
   let shown: Wire.answered = {revision, answers}
   check(Wire.page, [{stamp: "s", shown}])

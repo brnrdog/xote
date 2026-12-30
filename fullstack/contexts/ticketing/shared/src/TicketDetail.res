@@ -75,7 +75,7 @@ module ReplyForm = {
   let make = (~page: Kit.Page.t<data>) => {
     let {ticket} = Signal.peek(page.data)
     let action = page->Kit.Page.action(Api.commands)
-    let isClosed = page->Kit.Page.select(data => data.ticket.status == Closed)
+    let isOpen = page->Kit.Page.select(data => data.ticket.status != Closed)
     /* The field holds the text and this follows it. Binding the field's `value`
        would empty it at hydration, under somebody who had begun to type. */
     let text = Signal.make("")
@@ -93,17 +93,31 @@ module ReplyForm = {
       Signal.set(hasTried, true)
       if Ticket.replyProblems(Signal.peek(text)) == [] {
         action.run({ticketId: ticket.id, action: Reply({text: Signal.peek(text)})}, ~onDone=() => {
-          Signal.set(hasTried, false)
+          Signal.batch(() => {
+            Signal.set(hasTried, false)
+            Signal.set(text, "")
+          })
           form["reset"]()
         })
       }
     }
-    <form class="stack" hidden={() => Signal.get(isClosed)} onSubmit=submit>
+    /* The ticket can be closed under somebody who is writing. What they wrote, and
+       the answer to it, must not vanish with the reason for the refusal. */
+    let isNeeded = Computed.make(() => {
+      let isWritten = Signal.get(text) != ""
+      let isRefused = switch Signal.get(action.state) {
+      | Refused(_) | Unsent(_) | Sending => true
+      | Idle | Done => false
+      }
+      Signal.get(isOpen) || isWritten || isRefused
+    })
+    <form class="stack" hidden={() => !Signal.get(isNeeded)} onSubmit=submit>
       <label for_="reply"> {"Reply"} </label>
       <textarea
         id="reply"
         name="reply"
         rows=4
+        readOnly={() => Signal.get(action.state) == Sending}
         onInput={event => Signal.set(text, target(event)["value"])}
         attrs=[
           ("aria-describedby", MaybeSignal.static("reply-problem")),

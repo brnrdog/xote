@@ -7,7 +7,7 @@ open Kit.Denied
 module Api = Ticketing.Api
 module Ticket = Ticketing.Ticket
 
-type t<'viewer> = {answers: array<Answer.t<'viewer>>, handler: Handler.t<'viewer>}
+type t<'viewer> = {answers: array<Server.answer<'viewer>>, handler: Server.handler<'viewer>}
 
 /* `agents` and `actor` come from outside this context: `main` connects them. */
 let make = (
@@ -23,7 +23,7 @@ let make = (
 
   {
     answers: [
-      Answer.make(Api.ticket, (viewer, id) =>
+      Server.answer(Api.ticket, (viewer, id) =>
         viewer->signedIn(async by =>
           switch await store.find(id) {
           | Some(ticket) if Ticket.canSee(ticket, by) => Ok(ticket)
@@ -31,10 +31,10 @@ let make = (
           }
         )
       ),
-      Answer.make(Api.tickets, (viewer, filter) =>
+      Server.answer(Api.tickets, (viewer, filter) =>
         viewer->signedIn(async by => Ok(await store.list(~visibleTo=by, filter)))
       ),
-      Answer.make(Api.desk, (viewer, ()) =>
+      Server.answer(Api.desk, (viewer, ()) =>
         viewer->signedIn(async by =>
           switch by {
           | Agent(_) => Ok({Ticket.me: by, agents: await agents()})
@@ -43,7 +43,7 @@ let make = (
         )
       ),
     ],
-    handler: Handler.make(Api.commands, (viewer, command) =>
+    handler: Server.handler(Api.commands, (viewer, command) =>
       viewer->signedIn(async by => {
         let facts: Ticket.facts = {by, at: Date.now(), agents: await agents()}
         let decided = await store.update(command.ticketId, current =>

@@ -1,4 +1,4 @@
-type part = {node: View.node, answered: Answers.t => result<Page.write, Denied.t>}
+type part = {node: View.node, answered: Answers.t => result<unit => Page.write, Denied.t>}
 type opened = {title: unit => string, parts: array<part>}
 
 type t = {
@@ -10,7 +10,7 @@ let part = (needs: Needs.t<'data>, data, connection, view) => {
   let page = Page.make(data, connection)
   let part = {
     node: View.LazyComponent(() => view(page)),
-    answered: answers => needs.read(answers)->Result.map(data => page->Page.answered(data)),
+    answered: answers => needs.read(answers)->Result.map(data => () => page->Page.answered(data)),
   }
   (page, part)
 }
@@ -47,24 +47,16 @@ let node = opened =>
   | None => View.null()
   }
 
-let show = (opened, answers) => {
-  let writes = opened.parts->Array.map(part => part.answered(answers))
-  switch writes->Array.findMap(write =>
-    switch write {
-    | Error(denied) => Some(denied)
-    | Ok(_) => None
+/* Every part is read before any is written. */
+let show = (opened, answers) =>
+  opened.parts
+  ->Array.reduce(Ok([]), (writes, part) =>
+    switch (writes, part.answered(answers)) {
+    | (Ok(writes), Ok(write)) => Ok([...writes, write])
+    | (Error(denied), _) | (_, Error(denied)) => Error(denied)
     }
-  ) {
-  | Some(denied) => Error(denied)
-  | None =>
-    Page.commit(
-      writes->Array.filterMap(write =>
-        switch write {
-        | Ok(write) => Some(write)
-        | Error(_) => None
-        }
-      ),
-    )
-    Ok()
-  }
-}
+  )
+  ->Result.map(writes => Page.commit(writes->Array.map(write => write())))
+
+/* The screen of an address that shows nothing. */
+let denied = denied => {questions: [], open_: (_, _) => Error(denied)}

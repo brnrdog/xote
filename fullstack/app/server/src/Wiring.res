@@ -20,17 +20,13 @@ let make = (
   ~secureCookies: bool,
   ~log: (~reference: string, string) => unit,
 ): (Web.Request.t => promise<Web.Response.t>) => {
-  /* Accounts reports changes to the server, which is made from Accounts. */
-  let server = ref(None)
-  let changed = () => server.contents->Option.forEach((server: Server.t) => server.changed())
-
-  let accounts = Service.make(~store=accountsStore, ~changed, ~secureCookies)
+  let accounts = Service.make(~store=accountsStore, ~secureCookies)
   let ticketing = TicketingServer.Service.make(
     ~store=ticketStore,
     ~agents=async () => (await accounts.agents())->Array.map(personOf),
     ~actor=viewer => viewer->Option.map(actorOf),
   )
-  let kit = Server.make({
+  let server = Server.make({
     app: Desk.App.app,
     document: document => Document.make(~build=assets.build, document),
     build: assets.build,
@@ -39,15 +35,15 @@ let make = (
     queries: [...Accounts.Api.queries, ...Ticketing.Api.queries],
     answers: [...accounts.answers, ...ticketing.answers],
     handlers: [ticketing.handler],
+    routes: (request, ~changed) =>
+      switch (request.method, Web.url(request).pathname) {
+      | ("POST", "/sign-in") => Some(accounts.signIn(request, ~changed))
+      | ("POST", "/sign-out") => Some(accounts.signOut(request, ~changed))
+      | ("GET", path) if path->String.startsWith("/assets/") =>
+        Some(Promise.resolve(assets.serve(path)))
+      | _ => None
+      },
     log,
   })
-  server := Some(kit)
-
-  async request =>
-    switch (request.method, Web.url(request).pathname) {
-    | ("POST", "/sign-in") => await accounts.signIn(request)
-    | ("POST", "/sign-out") => await accounts.signOut(request)
-    | ("GET", path) if path->String.startsWith("/assets/") => assets.serve(path)
-    | _ => await kit.handle(request)
-    }
+  server.handle
 }

@@ -5,9 +5,9 @@ open KitServer
 type t = {
   viewer: Web.Request.t => promise<option<Accounts.User.t>>,
   agents: unit => promise<array<Accounts.User.t>>,
-  answers: array<Answer.t<option<Accounts.User.t>>>,
-  signIn: Web.Request.t => promise<Web.Response.t>,
-  signOut: Web.Request.t => promise<Web.Response.t>,
+  answers: array<Server.answer<option<Accounts.User.t>>>,
+  signIn: (Web.Request.t, ~changed: unit => unit) => promise<Web.Response.t>,
+  signOut: (Web.Request.t, ~changed: unit => unit) => promise<Web.Response.t>,
 }
 
 @module("node:crypto") external randomUUID: unit => string = "randomUUID"
@@ -34,9 +34,9 @@ let ownPath = next =>
   | exception _ => "/"
   }
 
-/* `changed` is `Server.changed`: these routes are not commands, and the open
+/* Signing in and out call `changed` because they are not commands, and the open
    pages of the person have to notice. */
-let make = (~store: AccountsStore.t, ~changed: unit => unit, ~secureCookies: bool): t => {
+let make = (~store: AccountsStore.t, ~secureCookies: bool): t => {
   let viewer = async request =>
     switch request->Web.cookie(cookieName) {
     | None => None
@@ -46,7 +46,7 @@ let make = (~store: AccountsStore.t, ~changed: unit => unit, ~secureCookies: boo
   /* Compared when there is no such account, so that both answers take as long. */
   let nobody = Password.hash(randomUUID())
 
-  let signIn = async request =>
+  let signIn = async (request, ~changed) =>
     if !Web.isSameOrigin(request) {
       Web.text(~status=403, "Sign in from this site's own page.")
     } else {
@@ -59,11 +59,13 @@ let make = (~store: AccountsStore.t, ~changed: unit => unit, ~secureCookies: boo
       switch (Password.matches(field("password"), hashed), account) {
       | (true, Some({user})) =>
         let token = randomUUID() ++ randomUUID()
-        await store.addSession({
-          tokenHash: tokenHash(token),
+        let now = Date.now()
+        let session = {
+          AccountsStore.tokenHash: tokenHash(token),
           userId: user.id,
-          expiresAt: Date.now() +. sevenDays,
-        })
+          expiresAt: now +. sevenDays,
+        }
+        await store.addSession(session, ~now)
         switch request->Web.cookie(cookieName) {
         | Some(old) => await store.removeSession(tokenHash(old))
         | None => ()
@@ -77,7 +79,7 @@ let make = (~store: AccountsStore.t, ~changed: unit => unit, ~secureCookies: boo
       }
     }
 
-  let signOut = async request =>
+  let signOut = async (request, ~changed) =>
     if !Web.isSameOrigin(request) {
       Web.text(~status=403, "Sign out from this site's own page.")
     } else {
@@ -93,7 +95,7 @@ let make = (~store: AccountsStore.t, ~changed: unit => unit, ~secureCookies: boo
     viewer,
     agents: store.agents,
     answers: [
-      Answer.make(Accounts.Api.me, async (viewer, ()) =>
+      Server.answer(Accounts.Api.me, async (viewer, ()) =>
         switch viewer {
         | Some(user) => Ok(user)
         | None => Error(Kit.Denied.NotSignedIn)

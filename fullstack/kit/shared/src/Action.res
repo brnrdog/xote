@@ -1,10 +1,4 @@
-type problem = Connection.problem =
-  | Unreachable
-  | Outdated
-  | Denied(Denied.t)
-  | Crashed(string)
-
-type state<'error> = Idle | Sending | Done | Refused('error) | Unsent(problem)
+type state<'error> = Idle | Sending | Done | Refused('error) | Unsent(Connection.problem)
 
 type t<'data, 'command, 'error> = {
   state: Signal.t<state<'error>>,

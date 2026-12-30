@@ -1,5 +1,3 @@
-type status = Connection.status = Settled | Loading | Offline | Outdated
-
 type assumption<'data> = {assume: 'data => 'data}
 
 type internal<'data> = {
@@ -11,7 +9,7 @@ type internal<'data> = {
 
 type t<'data> = {
   data: Signal.t<'data>,
-  status: Signal.t<status>,
+  status: Signal.t<Connection.status>,
   internal: internal<'data>,
 }
 
@@ -29,7 +27,12 @@ let prepare = page => {
   let next = Reuse.equalParts(
     Signal.peek(page.data),
     page.internal.assumptions->Array.reduce(page.internal.answered, (data, {assume}) =>
-      assume(data)
+      switch assume(data) {
+      | assumed => assumed
+      | exception error =>
+        Console.error2("An `assume` function threw. The page shows what the server said.", error)
+        data
+      }
     ),
   )
   {
@@ -101,16 +104,17 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
     | Some(fn) => assume(page, fn)
     | None => () => ()
     }
-    let (sent, answers) = await connection.send(
+    /* In the browser this is `Client.connection`. */
+    let (sent, show) = await connection.send(
       ~context=commands.context,
       commands.command.encode(command),
     )
     let next = outcome(sent)
     Signal.batch(() => {
       forget()
-      switch answers {
-      | Some(answers) => connection.show(answers)
-      | None => commit([prepare(page)])
+      /* The assumption goes in any case, also when no answers can replace it. */
+      if !show() {
+        commit([prepare(page)])
       }
       Signal.set(state, next)
     })

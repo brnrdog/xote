@@ -24,7 +24,8 @@ a { color: var(--accent); }
   padding: .6rem 1rem; background: #fff; border-bottom: 1px solid var(--line);
 }
 .brand { font-weight: 600; text-decoration: none; color: inherit; margin-right: auto; }
-.status { max-width: 46rem; margin: 0 auto; padding: 0 1rem; min-height: 1.5rem; color: var(--quiet); }
+.status p { margin: 0; }
+.status { display: flex; gap: 0.5rem; max-width: 46rem; margin: 0 auto; padding: 0 1rem; min-height: 1.5rem; color: var(--quiet); }
 .quiet { color: var(--quiet); font-size: .9rem; margin: .15rem 0 0; }
 .filters { display: flex; gap: 1rem; margin-bottom: 1rem; }
 .filters a[aria-current] { color: inherit; font-weight: 600; text-decoration: none; }

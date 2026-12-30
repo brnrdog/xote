@@ -15,17 +15,21 @@ module Header = {
 }
 
 module Status = {
-  let text = (status: Kit.Page.status) =>
+  let text = (status: Kit.Connection.status) =>
     switch status {
     | Settled => ""
     | Loading => "Loading…"
     | Offline => "No connection to the server. Trying again…"
-    | Outdated => "A new version is out. Reload the page before you change anything."
+    | Outdated => "A new version is out. Your changes are not saved until you reload the page."
     }
 
   @xote.component
   let make = (~page: Kit.Page.t<Accounts.User.t>) =>
-    <p class="status" role="status"> {text(Signal.get(page.status))} </p>
+    <div class="status">
+      <p role="status"> {text(Signal.get(page.status))} </p>
+      /* An empty address is the page itself. */
+      <a href="" hidden={() => Signal.get(page.status) != Outdated}> {"Reload"} </a>
+    </div>
 }
 
 let frame = screen =>
@@ -50,7 +54,6 @@ let message = (~title, ~text) =>
 let denied = (denied: Kit.Denied.t) =>
   switch denied {
   | NotFound => message(~title="Not found", ~text="There is nothing here, or you may not see it.")
-  | Forbidden => message(~title="Not allowed", ~text="You may not see this page.")
   | NotSignedIn => message(~title="Not signed in", ~text="Taking you to the sign-in page.")
   | Failed(reference) =>
     message(~title="Something went wrong", ~text=`Try again. Reference: ${reference}`)

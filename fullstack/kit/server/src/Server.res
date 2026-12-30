@@ -1,3 +1,36 @@
+type answer<'viewer> = {
+  query: string,
+  answer: ('viewer, JSON.t) => promise<option<result<JSON.t, Kit.Denied.t>>>,
+}
+
+let answer = (query: Kit.Query.t<'input, 'output>, fn) => {
+  query: query.name,
+  answer: async (viewer, json) =>
+    switch query.input.decode(json) {
+    | None => None
+    | Some(input) => Some((await fn(viewer, input))->Result.map(query.output.encode))
+    },
+}
+
+type handler<'viewer> = {
+  context: string,
+  handle: ('viewer, JSON.t) => promise<option<result<result<unit, JSON.t>, Kit.Denied.t>>>,
+}
+
+let handler = (commands: Kit.Commands.t<'command, 'error>, fn) => {
+  context: commands.context,
+  handle: async (viewer, json) =>
+    switch commands.command.decode(json) {
+    | None => None
+    | Some(command) =>
+      Some(
+        (await fn(viewer, command))->Result.map(decided =>
+          decided->Result.mapError(commands.error.encode)
+        ),
+      )
+    },
+}
+
 type document = {title: string, content: string, data: string}
 
 type config<'viewer> = {
@@ -7,8 +40,9 @@ type config<'viewer> = {
   viewer: Web.Request.t => promise<'viewer>,
   viewerKey: 'viewer => string,
   queries: array<string>,
-  answers: array<Answer.t<'viewer>>,
-  handlers: array<Handler.t<'viewer>>,
+  answers: array<answer<'viewer>>,
+  handlers: array<handler<'viewer>>,
+  routes: (Web.Request.t, ~changed: unit => unit) => option<promise<Web.Response.t>>,
   log: (~reference: string, string) => unit,
 }
 
@@ -55,13 +89,11 @@ let headers = contentType =>
     "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   }
 
-let statusOf = (denied: option<Kit.Denied.t>) =>
+let statusOf = (denied: Kit.Denied.t) =>
   switch denied {
-  | None => 200
-  | Some(NotSignedIn) => 401
-  | Some(Forbidden) => 403
-  | Some(NotFound) => 404
-  | Some(Failed(_)) => 500
+  | NotSignedIn => 401
+  | NotFound => 404
+  | Failed(_) => 500
   }
 
 let make = config => {
@@ -70,7 +102,7 @@ let make = config => {
   config.queries->Array.forEach(query =>
     if !(answers->Dict.has(query)) {
       JsError.throwWithMessage(
-        `No answer for the query "${query}". Make one with Answer.make in its context's server package and pass it in Server.make's \`answers\`.`,
+        `No answer for the query "${query}". Make one with Server.answer in its context's server package and pass it in Server.make's \`answers\`.`,
       )
     }
   )
@@ -145,26 +177,22 @@ let make = config => {
     let {pathname, search} = Web.url(request)
     let location: Router.location = {pathname, search, hash: ""}
     let viewer = await config.viewer(request)
+    let screen = config.app->Kit.App.screen(location, ~fault)
+    let shown = await answerAll(viewer, screen.questions)
+    let page: Kit.Wire.page = {stamp: stampOf(viewer), shown}
     let connection = Kit.Connection.onServer()
-    let nothing: Kit.Wire.answered = {
-      revision: Live.revision(live),
-      answers: Kit.Answers.empty,
+    switch screen.open_(shown.answers, connection) {
+    | Ok(opened) => render(location, opened, ~status=200, ~page)
+    | Error(NotSignedIn) => Web.redirect(config.app.signIn(location))
+    | Error(denied) =>
+      let opened = config.app->Kit.App.denied(denied, connection)
+      render(location, opened, ~status=statusOf(denied), ~page)
     }
-    let show = (opened, denied, shown) =>
-      render(location, opened, ~status=statusOf(denied), ~page={stamp: stampOf(viewer), shown})
-    switch config.app->Kit.App.screen(location) {
-    | Error(error) =>
-      let denied = Kit.Denied.Failed(fault(error))
-      show(config.app->Kit.App.denied(denied, connection), Some(denied), nothing)
-    | Ok(screen) =>
-      let shown = await answerAll(viewer, screen.questions)
-      switch screen.open_(shown.answers, connection) {
-      | Ok(opened) => show(opened, None, shown)
-      | Error(NotSignedIn) => Web.redirect(config.app.signIn(location))
-      | Error(denied) =>
-        show(config.app->Kit.App.denied(denied, connection), Some(denied), shown)
-      }
-    }
+  }
+
+  let unreadable = message => {
+    let reference = fault(Unreadable(message))
+    Web.text(~status=400, `The server cannot read this request. Reference: ${reference}`)
   }
 
   let streamAnswers = request => {
@@ -189,7 +217,9 @@ let make = config => {
         {status: 200, headers: headers("text/event-stream")},
       )
     | _ =>
-      Web.text(~status=400, `Expected a stamp and at most ${Int.toString(maxQuestions)} questions.`)
+      unreadable(
+        `A stream needs a stamp and at most ${Int.toString(maxQuestions)} questions. The address was: ${request.url}`,
+      )
     }
   }
 
@@ -225,7 +255,7 @@ let make = config => {
           | None =>
             let problem = `A command of "${context}" does not decode. It was: ${JSON.stringify(command)}`
             reply(~status=400, Crashed(fault(Unreadable(problem))))
-          | Some(Error(denied)) => reply(~status=403, Denied(denied))
+          | Some(Error(denied)) => reply(~status=statusOf(denied), Denied(denied))
           | Some(Ok(decided)) =>
             if decided->Result.isOk {
               Live.raise(live)
@@ -238,21 +268,35 @@ let make = config => {
           | exception error => reply(~status=500, Crashed(fault(error)))
           }
         }
-      | _ => Web.text(~status=400, "This is not a command the server can read.")
+      | _ =>
+        unreadable(
+          `A command's request does not decode, or has over ${Int.toString(maxQuestions)} questions.`,
+        )
       }
+    }
+
+  let changed = () => Live.raise(live)
+
+  let isReadable = path =>
+    switch decodeURIComponent(path) {
+    | _ => true
+    | exception _ => false
     }
 
   let handle = async (request: Web.Request.t) =>
     try {
-      switch (request.method, Web.url(request).pathname) {
-      | ("GET", path) if path == Kit.Wire.live => streamAnswers(request)
-      | ("POST", path) if path == Kit.Wire.command => await runCommand(request)
-      | ("GET", _) => await showPage(request)
+      let {pathname} = Web.url(request)
+      switch (request.method, config.routes(request, ~changed)) {
+      | (_, Some(response)) => await response
+      | _ if !isReadable(pathname) => Web.text(~status=400, "This address cannot be read.")
+      | ("GET", None) if pathname == Kit.Wire.live => streamAnswers(request)
+      | ("POST", None) if pathname == Kit.Wire.command => await runCommand(request)
+      | ("GET" | "HEAD", None) => await showPage(request)
       | _ => Web.text(~status=405, "Method not allowed.")
       }
     } catch {
     | error => Web.text(~status=500, `Something went wrong. Reference: ${fault(error)}`)
     }
 
-  {handle, changed: () => Live.raise(live)}
+  {handle, changed}
 }

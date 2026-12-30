@@ -40,14 +40,15 @@ const plant = (name, file, change, expected) =>
     assert.match(problems[0], expected);
   });
 const append = (code) => (text) => `${text}\n${code}\n`;
-const depend = (name) => (text) => {
+const depend = (name, kind = "dependencies") => (text) => {
   const config = JSON.parse(text);
-  config.dependencies.push(name);
+  config[kind].push(name);
   return JSON.stringify(config);
 };
 
 const ticketing = "contexts/ticketing/shared";
 plant("shared code on a server package", `${ticketing}/rescript.json`, depend("ticketing-server"), /cannot depend on server/);
+plant("the same for its tests", `${ticketing}/rescript.json`, depend("ticketing-server", "dev-dependencies"), /cannot depend on server/);
 plant("a context on another", `${ticketing}/rescript.json`, depend("accounts"), /contexts do not know each other/);
 plant("a context's server on another's", "contexts/ticketing/server/rescript.json", depend("accounts-server"), /contexts do not/);
 plant("the kit on a context", "kit/shared/rescript.json", depend("ticketing"), /the kit does not know/);
@@ -60,12 +61,33 @@ plant("Node in shared code", `${ticketing}/src/Api.res`, append('@module("node:f
 plant("an effect in a component body", `${ticketing}/src/TicketList.res`, append("let f = () => { Effect.run(() => None) }"), /outside View\.onMount/);
 plant("a signal every request shares", `${ticketing}/src/TicketList.res`, append("let count = Signal.make(0)"), /Signal\.make.*module level/);
 plant("the same inside a module", `${ticketing}/src/TicketList.res`, append("module M = {\n  let seen: ref<int> = ref(0)\n}"), /ref.*module level/);
+for (const [name, value] of [
+  ["an empty dict", "dict{}"],
+  ["an empty array", "[]"],
+  ["a signal in an object", '{"n": Signal.make(0)}'],
+  ["a signal in a tuple", "(1, Signal.make(0))"],
+  ["a piped signal", "0->Signal.make"],
+  ["a map beside a function", "{get: () => 1, seen: Map.make()}"],
+])
+  plant(`shared by every request: ${name}`, `${ticketing}/src/TicketList.res`, append(`let shared = ${value}`), /at module level/);
 plant("another context's table", "contexts/ticketing/server/src/TicketStore.res", append('let q = "SELECT * FROM accounts"'), /table "accounts"/);
 
 test("an effect inside View.onMount is allowed", () => {
   const path = copy();
   const file = join(path, ticketing, "src/TicketList.res");
   writeFileSync(file, readFileSync(file, "utf8") + "\nlet f = () => View.onMount(() => Effect.run(() => None))\n");
+  assert.deepEqual(boundaryProblems(path), []);
+});
+
+test("what a function makes, and a second domain module, are allowed", () => {
+  const path = copy();
+  const file = join(path, ticketing, "src/TicketList.res");
+  writeFileSync(file, readFileSync(file, "utf8") + "\nlet make = {run: (a, b) => {\n  let seen = Map.make()\n  seen\n}, list: [1]}\n");
+  assert.deepEqual(boundaryProblems(path), []);
+  const domain = join(path, ticketing, "src/User.res");
+  writeFileSync(domain, "let x = 1\n");
+  const ticket = join(path, "contexts/accounts/shared/src/User.res");
+  writeFileSync(ticket, readFileSync(ticket, "utf8") + "\nlet self = x => User.isAgent(x)\n");
   assert.deepEqual(boundaryProblems(path), []);
 });
 

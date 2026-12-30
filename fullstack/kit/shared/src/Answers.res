@@ -1,7 +1,6 @@
 type question = {query: string, input: JSON.t}
 type t = dict<result<JSON.t, Denied.t>>
 
-let empty: t = dict{}
 let key = ({query, input}) => query ++ " " ++ JSON.stringify(input)
 let find = (answers, question) => answers->Dict.get(key(question))
 let fromArray = answered => answered->Array.map(((question, answer)) => (key(question), answer))->Dict.fromArray

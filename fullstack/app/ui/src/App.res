@@ -9,7 +9,7 @@ let screen = location =>
       ~next=location->Kit.Location.param("next")->Option.getOr("/"),
       ~failed=location->Kit.Location.param("failed")->Option.isSome,
     )
-  | _ => Shell.denied(NotFound)
+  | _ => Kit.Screen.denied(NotFound)
   }
 
 let app: Kit.App.t = {

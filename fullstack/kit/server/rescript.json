@@ -6,8 +6,6 @@
       "dir": "src",
       "public": [
         "Web",
-        "Answer",
-        "Handler",
         "Server",
         "NodeHttp",
         "Sqlite"

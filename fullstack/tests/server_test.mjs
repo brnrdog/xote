@@ -125,7 +125,6 @@ test("a visitor is sent to sign in, and gets no answers from the stream", async 
   const reader = live.body.getReader();
   assert.match(new TextDecoder().decode((await reader.read()).value), /"denied":"notSignedIn"/);
   await reader.cancel();
-  assert.equal((await get("/%")).status, 500);
   const wrong = await post("/sign-in", "email=ada@desk.test&password=no&next=//evil.test");
   assert.equal(wrong.headers.get("location"), "/sign-in?failed=1&next=%2F");
   assert.equal(wrong.headers.get("set-cookie"), null);
@@ -146,4 +145,40 @@ test("a stream answers at once, after a change, and ends when its person signs o
   await post("/sign-out", "", { cookie: carl });
   assert.equal(await next(), 'event: stale\ndata: "viewer"\n\n');
   assert.equal((await reader.read()).done, true);
+});
+
+test("signing in and out is for this site's own pages, and ends the old session", async () => {
+  const { get, post, signIn } = await start();
+  const evil = "https://evil.test";
+  const form = "email=ada@desk.test&password=demo&next=/tickets";
+  const refused = await post("/sign-in", form, { from: evil });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.headers.get("set-cookie"), null);
+
+  const ada = await signIn("ada@desk.test");
+  assert.equal((await post("/sign-out", "", { cookie: ada, from: evil })).status, 403);
+  assert.equal((await get("/tickets", ada)).status, 200);
+  await post("/sign-in", form, { cookie: ada });
+  assert.equal((await get("/tickets", ada)).status, 303);
+});
+
+test("a fault while signing in is logged and gives a reference", async () => {
+  const broken = (store) => ({ ...store, accountByEmail: async () => { throw new Error("database is locked"); } });
+  const { post, log } = await start({ wrap: broken });
+  const response = await post("/sign-in", "email=ada@desk.test&password=demo");
+  assert.equal(response.status, 500);
+  assert.match(log[0].details, /database is locked/);
+  assert.equal(await response.text(), `Something went wrong. Reference: ${log[0].reference}`);
+});
+
+test("addresses that show nothing have a status that says so", async () => {
+  const { get, handle, signIn, log } = await start();
+  const ada = await signIn("ada@desk.test");
+  for (const [path, status] of [["/nope", 404], ["/favicon.ico", 404], ["/tickets/none", 404], ["/%", 400], ["/tickets", 200]])
+    assert.equal((await get(path, ada)).status, status, path);
+  assert.match(await (await get("/nope", ada)).text(), /Not found/);
+  assert.equal((await handle(new Request(`${origin}/sign-in`, { method: "HEAD" }))).status, 200);
+  assert.deepEqual(log, []);
+  assert.equal((await get("/_live?questions=nonsense", ada)).status, 400);
+  assert.match(log[0].details, /A stream needs a stamp/);
 });

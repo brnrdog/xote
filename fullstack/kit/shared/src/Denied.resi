@@ -11,7 +11,6 @@ error type.
 */
 type t =
   | NotSignedIn
-  | Forbidden
   | NotFound
   | Failed(string)
 

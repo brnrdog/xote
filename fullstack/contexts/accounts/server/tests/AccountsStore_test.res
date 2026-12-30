@@ -29,10 +29,15 @@ let contract = (adapter, make: unit => AccountsStore.t) => {
   })
   testAsync(adapter ++ " keeps a session until it expires or is removed", async () => {
     let store = await filled()
-    await store.addSession({tokenHash: "h", userId: "carl", expiresAt: 10.})
+    await store.addSession({tokenHash: "h", userId: "carl", expiresAt: 10.}, ~now=0.)
     equal(await store.userOfSession("h", ~now=9.), Some(carl.user))
     equal(await store.userOfSession("h", ~now=10.), None)
     equal(await store.userOfSession("other", ~now=9.), None)
+    /* A new session clears away the expired ones. */
+    await store.addSession({tokenHash: "old", userId: "ada", expiresAt: 5.}, ~now=0.)
+    await store.addSession({tokenHash: "new", userId: "ada", expiresAt: 20.}, ~now=5.)
+    equal(await store.userOfSession("old", ~now=1.), None)
+    equal(await store.userOfSession("h", ~now=9.), Some(carl.user))
     await store.removeSession("h")
     equal(await store.userOfSession("h", ~now=9.), None)
   })
