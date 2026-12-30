@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Phase 1: design only, nothing implemented. Three designs were compared and reviewed, and **Design C is chosen**. The code samples show the intended shape. |
-| **Scope** | A proof of concept in its own directory, `fullstack/`. Three corrections to Xote are proposed, see [Changes to Xote](#changes-to-xote). |
+| **Scope** | A proof of concept in its own directory, `fullstack/`. One correction to Xote was needed, see [Changes to Xote](#changes-to-xote). |
 | **Decisions** | [`fullstack-decisions.md`](./fullstack-decisions.md) |
 | **Reviews** | [`fullstack-reviews/`](./fullstack-reviews/) |
 
@@ -62,7 +62,9 @@ or in review 1b.
 | `Async` keeps the previous value while fetching, settles only the latest fetch, and starts none on the server. `isPending` throws if the value has failed | Navigation is an `Async` value that never rejects |
 | `Async.mutate` sets a value at once, but `Async.make` has already called its fetch | The first call returns the embedded data |
 | `EventSource` closes for good, with no status, on anything but a 200 | Problems travel as messages on a 200 |
-| `Router` state is one global signal | Safe on the server if set and used with no `await` between, and if nothing stays subscribed to it (see [X2](#x2-an-effect-runs-during-a-server-render-and-is-never-disposed)) |
+| `Router` state is one global signal | Safe on the server if set and used with no `await` between, and if nothing stays subscribed to it |
+| An `Effect.run` in a component body **does** run during a server render, and nothing disposes of it. `View.onMount` does not run there | In code that renders, an effect goes inside `View.onMount` |
+| A hydrated keyed row whose root is a component or a condition cannot be moved or removed | The root of a row is an element |
 | `SSRState` state is one global registry | Not used. Only its `Codec` is, which is pure |
 | `SSRState.generateScript` escapes `</script>` in lower case only, and `</SCRIPT>` passes through and ends the script element | Not safe for user text. Page data is embedded another way |
 | The repository has no PPX binary, and building one needs OCaml. `xote@7.3.1` on npm brings binaries | Xote comes from this repository and the PPX from npm |
@@ -97,6 +99,9 @@ the work, and the compiler enforces both once the lists are right:
 A check script, run by the test command, covers what the compiler does not: the
 two rules above, use of a context's modules beyond its declared public ones,
 and the module list of the built client bundle.
+
+It rejects `Effect.run` and `Effect.runWithDisposer` in `shared` and `ui`
+packages outside `View.onMount`, for the reason in the constraints table.
 
 It also covers two things more. The domain modules are listed by name in its
 configuration, and may refer only to each other and the standard library: no
@@ -730,9 +735,16 @@ let app: Kit.App.t = {
 }
 ```
 
-`Shell.frame: Screen.t => Screen.t` adds what the shell needs to what the screen
-needs, with the same `Needs.both` a screen uses, and draws the header around the
-screen. Nothing is added to a screen that `App.screen` does not show.
+`Shell.frame: Screen.t => Screen.t` is one call of the kit's `Screen.frame`,
+which puts a view with needs of its own around a screen:
+
+```rescript
+let frame: (Screen.t, ~needs: Needs.t<'data>, ~view: (Page.t<'data>, View.node) => View.node) => Screen.t
+```
+
+The two are neighbours and not nested: each has its own page over the same
+answers, and neither sees the other's data. Nothing is added to a screen that
+`App.screen` does not show.
 
 The browser's whole `main`, `app/ui/Browser.res`:
 
@@ -854,7 +866,7 @@ What `Async` promises is what navigation needs. While the next screen loads, a
 read gives the previous one, so the old screen stays. Only the latest location
 settles. `Async.isPending(() => Signal.get(current))` is the loading bar.
 
-`open_` never rejects. A denied answer resolves with the app's `denied` screen,
+`open_` never rejects, also when `App.screen` throws. A denied answer resolves with the app's `denied` screen,
 or goes to the sign-in page. A server out of reach leaves it pending, with the
 status `Offline`, until a stream gets through. `Async` does not tell a fetch
 that it was superseded, so the kit closes the previous stream itself. Loading,
@@ -907,8 +919,9 @@ focus included. A row that did change is rebuilt.
 exists because an `if` or `switch` in JSX rebuilds its content whenever a signal
 in its condition is written. **Read text from `page.data`, and conditions from a
 `select`**, and select the value itself: `switch Signal.get(assignee) {
-| Some(person) => … }`. The page keeps its selects and writes them before `data`,
-in one batch. So a condition closes before the text inside it sees data it cannot
+| Some(person) => … }`. When answers arrive, one batch writes every select of
+every page of the screen, the frame's included, and then every `data`. A select
+is dropped with the component that made it. So a condition closes before the text inside it sees data it cannot
 handle, and there is no effect copying one signal into another. This rule is not
 enforced, and breaking it wipes a half-typed form at the next push.
 
@@ -937,7 +950,8 @@ command succeeded but answering failed, the result is still `Done`, and the
 failed answer arrives as any other failed answer.
 
 **Order.** A set of answers carries a revision: a random id of the process and a
-number, read before the answers are and raised after each successful command.
+number, read before the answers are and raised after each successful command and
+each call of `changed()`.
 The browser ignores a lower number from the same process and accepts any number
 from another one. A response to a command whose screen has since been left is
 dropped, except for its result.
@@ -1006,6 +1020,9 @@ existing screen meets six: the action variant, its codec, `decide`, `page`,
 - **One process.** The revision and the list of streams are in memory. A second
   process needs a publish mechanism, connected to `changed()`, and revisions
   that compare across processes.
+- **Two rules come from Xote and not from the model**: effects in rendering code
+  go inside `View.onMount`, which the check enforces, and the root of a keyed row
+  is an element, which nothing enforces.
 - **The `select` rule and the form rule are conventions.** A browser test covers
   the app's own screens, and nothing covers the next one.
 - **Scroll position on going back is wrong.** `Router` scrolls when the location
@@ -1080,24 +1097,16 @@ Still unproven, for the vertical slice to settle:
 3. The one-row root keeps the very same elements through hydration in Chromium.
 4. A stamp mismatch on a push reloads the right tab, once.
 5. A stream reopens after a server restart, and the new process id is accepted.
-6. The three corrections to Xote below work in a browser. So far they were tried
-   with jsdom.
 
 The claims about A (that a test can catch a wrong topic) and B (that `redact`
 can be tested completely) were not tried.
 
 ## Changes to Xote
 
-Design C as first written needed none. The reviews showed that three existing
-faults are met by any server-rendered app, and that two of them fail silently.
-Each contradicts what Xote documents or what its render path does. Each is
-proposed as its own `fix:` commit with a test, and **none is made until a
-reviewer agrees**. They add no API and nothing measurable to the size.
-
-They were tried together in a scratch copy. The suites give the same result with
-and without them: 263 of 263 synchronous tests pass and 76 of 77 asynchronous
-ones. The one that fails, "a failure thrown outside any boundary does not stop a
-boundary from catching it", also fails in an untouched copy with Node 22.24.
+The reviews found three faults that any server-rendered app can meet. The
+requester allows a fix where a fault blocks this work, and review 1c tried each
+one. **Only X1 is made.** The other two have a natural way round them, so they
+are listed under [Observed, not proposed](#observed-not-proposed).
 
 ### X1. A block that was empty on the server never appears after hydration
 
@@ -1130,84 +1139,12 @@ boundary from catching it", also fails in an untouched copy with Node 22.24.
   One more `<div style="display: contents">` is inserted per such block, as the
   render path does already.
 
-### X2. An effect runs during a server render and is never disposed
-
-- **Problem.** `SSR.resi` says "effects do not run". They do. A server render has
-  no owner to dispose of them, so an effect that reads a signal of the module,
-  such as `Router.location()`, stays subscribed and runs again during later
-  requests, with the first request's values.
-- **Evidence.** An effect in a component body, rendered once on the server, ran 3
-  times after two later writes. Review 1b: after 2,003 renders one write ran 2,003
-  old effects, and one that threw made three unrelated requests fail.
-- **Change**, in `Effect.runWithDisposer`, which `run` calls. `Resource` and
-  `Async` already do nothing in a server render, and `SSR` itself reads signals
-  without effects:
-
-```diff
-   switch RuntimeLifecycle.nearestSuspense() {
-+  /* Server rendering reads a snapshot. Nothing would dispose of an effect
-+     created there, and it would run again for a later request's write. */
-+  | _ if RuntimeLifecycle.serverRendering() => {dispose: () => ()}
-   | None => {
-```
-
-- **Who else it affects.** An app that relies on an effect's first run to change
-  what the server renders, against the documentation, renders something else.
-  Effects created outside a render are unchanged. `Effect.resi` should say so too.
-
-### X3. A hydrated list row whose root is a component cannot be moved or removed
-
-- **Problem.** Hydration remembers the node right after the row's key marker as
-  the row's element. If the row is a component, that node is the component's own
-  comment marker, `<!--lc-->`. Moving or removing the row moves or removes the
-  comment.
-- **Evidence.** Rows `a b c` as components. Reversing the list, or keeping only
-  `a`, changes nothing. A new object for `a` gives `abca`. Mounted rows are right.
-- **Change.** After the row has hydrated, remember its first node that is not a
-  comment. The search stops at the row's end marker, so an empty row cannot claim
-  its neighbour:
-
-```diff
-+  /* The first node of a keyed row that is not a comment, or `node` itself when
-+     the row has none. */
-+  let rowElement = (node: Dom.element): Dom.element => {
-+    let rec loop = candidate =>
-+      switch candidate->Nullable.toOption {
-+      | Some(found) if isMarker(found, RuntimeHydrationMarkers.keyedItemEndContent) => node
-+      | Some(found) if nodeType(found) == commentNode => loop(nextSibling(found))
-+      | Some(found) => found
-+      | None => node
-+      }
-+    loop(Nullable.make(node))
-+  }
-@@
--                region.items->Map.set(
--                  key,
--                  {key, item, element, owner, index: position.contents, stamp: 0, anchors: true},
--                )
-+                let row: RuntimeRender.keyedItem<Obj.t> = {
-+                  key, item, element, owner, index: position.contents, stamp: 0, anchors: true,
-+                }
-+                region.items->Map.set(key, row)
-                 RuntimeOwner.runWithOwner(owner, () =>
-                   hydrateNodeWithWalker(renderItem(item), walker)
-                 )
-+                /* A component's row starts with the component's own marker. */
-+                row.element = DOMWalker.rowElement(element)
-```
-
-- **Who else it affects.** Hydrated lists with component rows, which are broken
-  today. A removed row leaves its comments behind, as its key markers already do.
-- **Without it**, rows have to be written `<li><TicketRow /></li>`.
-
-If a reviewer refuses X1 or X3 there is a workaround in app code: an `else` that
-renders something, and an element as the root of a row. For X2 it would be a ban
-on effects that read module-level signals.
-
 ### Observed, not proposed
 
 | Observation | Consequence here |
 |---|---|
+| **X2.** An effect in a component body runs during a server render and stays subscribed, although `SSR.resi` says "effects do not run". Making it do nothing there changes the HTML of apps that compute a first value in an effect, and a module-level store first built during a render would lose its effect | Effects in rendering code go inside `View.onMount`; checked by script. Worth its own issue |
+| **X3.** A hydrated keyed row whose root is a component or a condition cannot be moved or removed. Review 1c found the fix correct and would approve it separately | Rows are written `<li><TicketRow /></li>`. Worth its own issue |
 | `Computed.make(~equals)` does not keep a conditional block still, although `Computed.resi` says it "keeps dependents asleep". The cause is in the scheduler of `rescript-signals` | `Page.select` is not a `Computed` |
 | `SSRState.generateScript` escapes `</script>` in lower case only, so `</SCRIPT>` ends the element | Not used |
 | `Router.link` and `Router.Link` take over Ctrl-click and Cmd-click. `Router.resi` says only a plain left click is intercepted | Accepted in the proof of concept |

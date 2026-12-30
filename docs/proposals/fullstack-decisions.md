@@ -21,8 +21,8 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 ## 3. Xote from this repository, the PPX from npm
 
 - **Decision.** `"xote": "file:.."` with `install-links=true`, and `"xote-ppx": "npm:xote@7.3.1"` for the PPX binary. Replaces the first version of this entry, which took both from npm.
-- **Why.** The corrections in entry 21 are not released, and the repository has no PPX binary. Tried: it installs and compiles without OCaml.
-- **Rejected.** Everything from npm, which would need workarounds for the three faults. A plain `file:..` link, which needs `ocamlopt` and resolves `rescript-signals` from the wrong place.
+- **Why.** The correction in entry 21 is not released, and the repository has no PPX binary. Tried: it installs and compiles without OCaml.
+- **Rejected.** Everything from npm, which lacks that correction. A plain `file:..` link, which needs `ocamlopt` and resolves `rescript-signals` from the wrong place.
 - **Gave up.** A change in `src/` reaches the proof of concept only after a new install, and Xote is downloaded twice.
 
 ## 4. Codecs are `SSRState.Codec`, written by hand
@@ -144,12 +144,12 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Rejected.** A third package per context for the domain, making twelve.
 - **Gave up.** A list to maintain.
 
-## 21. Three corrections to Xote are proposed
+## 21. One correction to Xote is made, and two are not
 
-- **Decision.** X1, X2 and X3 in the design document. None is made until a reviewer agrees.
-- **Why.** They are met by any server-rendered app. X1 and X3 fail silently, and X2 lets one request's code run in another.
-- **Rejected.** Workarounds in the proof of concept alone, which every later app would have to know about.
-- **Gave up.** "The core does not change." They add no API.
+- **Decision.** X1 is fixed: a block empty on the server appears after hydration. X2 (effects run in a server render) and X3 (component roots of hydrated rows) are left alone and reported.
+- **Why.** The requester said: "We allow fixing those bugs if they're blocking." Review 1c found X1 blocking, because it is silent, depends on the data, and breaks the form `AGENTS.md` teaches. The other two have a natural workaround, and X2 would silently change what existing apps render.
+- **Rejected.** Making all three, which was the builder's proposal.
+- **Gave up.** Two rules for app authors: an effect in rendering code goes inside `View.onMount` (the check enforces it), and the root of a keyed row is an element (nothing enforces it).
 
 ## 22. The scroll position on going back is not corrected
 
@@ -157,6 +157,13 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Why.** `Router` scrolls when the location changes, before the screen has arrived. The kit could only repair it by reading the router's private history state.
 - **Rejected.** That, and holding the location back until the screen is loaded.
 - **Gave up.** Correct scrolling after going back to a long list.
+
+## 23. A frame and its screen are neighbours
+
+- **Decision.** `Screen.frame(inner, ~needs, ~view)` gives the frame a page of its own beside the screen's. One batch writes all selects of all pages, then all data.
+- **Why.** Review 1c showed that a page nested in a page brings the tearing of entry 13 back.
+- **Rejected.** An inner page whose `data` is a `select` of the outer one.
+- **Gave up.** A screen cannot read the shell's data. If it needs the same answer, it asks the same question, which is sent once.
 
 ## Findings of phase 1
 
@@ -169,7 +176,7 @@ What became of each finding. "Design" is [`fullstack.md`](./fullstack.md), with 
 | 1a-3 command skips the read rule; 1b-M2 | Fixed: first case of `decide`, entry 15 |
 | 1a-4 outcomes without a place; 1b-M7 | Fixed: "Action", entry 16 |
 | 1a-5 viewer over time; 1b-M6 | Fixed: "Stamp", entry 17 |
-| 1a-6 effects outlive a request; 1b-B2 | X2 proposed. Screens also get their location as an argument |
+| 1a-6 effects outlive a request; 1b-B2 | X2 refused by 1c. Rule: effects go inside `View.onMount`, with a check and an isolation test. Screens also get their location as an argument |
 | 1a-7 "cannot show stale data" is false | Corrected in the comparison and under "What it does badly" |
 | 1a-8 ordering; 1b-M10 | Fixed: "Order" and "Rounds", entry 18 |
 | 1a-9 scroll position | Admitted, entry 22 |
@@ -190,11 +197,18 @@ What became of each finding. "Design" is [`fullstack.md`](./fullstack.md), with 
 | 1a-24 `Outdated` loses work | Admitted under "What it does badly" |
 | 1a-25, 26 comparison leans towards C | Corrected: counted alike, A's avoidable faults marked as such, A and C called relatives |
 | 1a-27 B's agent check | Fixed in B's code and text |
-| 1b-B1 empty condition after hydration | X1 proposed |
+| 1b-B1 empty condition after hydration | X1 made |
 | 1b-B3 `select` tears | Fixed: written before `data`, entry 13. To be proven on a real page |
-| 1b-B5 component rows after hydration | X3 proposed |
+| 1b-B5 component rows after hydration | X3 refused by 1c. Rule: the root of a row is an element |
 | 1b-M1 a file cannot name itself | Fixed: a submodule |
 | 1b-M4 `EventSource` gives up | Fixed: entry 18 |
 | 1b-M5 the seventh tab does not load | Said under "What it does badly" |
 | 1b-M8 length of question URLs | Said under "What it does badly" |
 | 1b-M9 `renderToStringWithRoot` adds no wrapper | Observed; the document template has its own |
+| 1c-N1 frame needs a page inside a page | Fixed: `Screen.frame`, entry 23 |
+| 1c-N2 isolation without X2 | Fixed: rule, check and test, entry 21 |
+| 1c-N3 `changed()` and the revision | Fixed: it raises it |
+| 1c-N4 selects of removed components | Fixed: dropped by `View.onCleanup`; a select that throws keeps its old value |
+| 1c-N5 `App.screen` can throw | Fixed: caught, shown as the `Failed` screen |
+| 1c-N6 `next` after signing in | Fixed: only a path of this site; pages are `no-store` |
+| 1c-N7 checks that cannot fail | Fixed: each check is also run against a planted violation |
