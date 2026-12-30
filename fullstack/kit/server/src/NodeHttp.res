@@ -3,15 +3,15 @@ Runs a `Request => promise<Response>` function on Node's `http` server. This is
 the only module of the kit that depends on it.
 */
 
-/** Listens, and stops the process if it cannot. A body over `maxBytes` is
-    refused with a 413. Port 0 picks a free one. */
+/** Listens, and stops the process if it cannot. A body over
+    1 MB is refused with a 413. Port 0 picks a free one. */
 let serve: (
   Web.Request.t => promise<Web.Response.t>,
   ~port: int,
   ~host: string,
-  ~maxBytes: int,
   ~onListening: int => unit,
-) => unit = %raw(`function (handle, port, host, maxBytes, onListening) {
+) => unit = %raw(`function (handle, port, host, onListening) {
+  const maxBytes = 1_000_000
   const readBody = async (incoming) => {
     const chunks = []
     let size = 0

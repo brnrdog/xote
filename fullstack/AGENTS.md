@@ -12,7 +12,7 @@ npm run check        # boundaries and bundle, after `npm run build`
 npm start
 ```
 
-Edit `.res`, never `.res.mjs`. Both `Browser` tests and `npm start` use the built bundle: `npm test` and `npm start` build it, `node --test` does not.
+Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built bundle: `npm test` and `npm start` build it, `node --test` does not.
 
 ## Where things live
 
@@ -27,22 +27,22 @@ Edit `.res`, never `.res.mjs`. Both `Browser` tests and `npm start` use the buil
 
 ## Rules
 
-The first four are checked by `npm run check`. Nothing checks the others.
+`npm run check` checks 1, 2 and 4, and catches the common forms of breaking 3 and 5. Nothing checks the others.
 
 1. A context does not refer to another context. What it needs from outside is an argument, passed in `Wiring.res`.
 2. A domain module uses no clock, signal, kit or binding.
 3. Nothing mutable at module level: every request would share it.
 4. In a component, `Effect.run` goes inside `View.onMount`. Elsewhere it would run on the server, for ever.
-5. In JSX, an `if` or `switch` reads a `page->Page.select(…)`, never `page.data`. Text and attributes read `page.data`.
+5. In JSX, an `if` or `switch` reads a `page->Page.select(…)`, never `page.data`, which would wipe a half-typed form at the next change. Text and attributes read `page.data`.
 6. Forms go outside conditions. To make one disappear use `hidden`, and not while it holds text or a message.
 7. The root of a row in `View.For` is an element: `<li> <Row /> </li>`.
-8. A field's `value` is not bound to a signal. Use `TicketForm.Field`.
+8. A field's `value` is not bound to a signal. Use `TicketForm.Field`, and `TicketForm.Button` for whatever sends a command.
 9. Reading is `Async`, and the kit does it: declare needs. A command is a plain promise: use `Page.action`. Do not start one from a computed or an effect.
 10. The server decides. What the browser hides or assumes comes from the same `decide`.
 
 ## Pitfalls
 
-- The compiler does not check that a codec's `decode` knows every case. The round-trip test does, if you add a value.
+- The compiler checks that `encode` names every field, in a file with `@@warning("+9")` in a package with that error in its `rescript.json`. It does not check that `decode` knows every case. The round-trip test does, if you add a value.
 - Nor does it check SQL. The contract test in `TicketStore_test.res` runs on both stores.
 - `~assume` can be applied to data that already has the change. Setting a value twice is fine, adding a message twice is not.
 - A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.

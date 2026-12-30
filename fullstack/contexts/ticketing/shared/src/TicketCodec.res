@@ -1,5 +1,11 @@
-/* How tickets and commands travel. `decode` must know every case `encode` does:
-   `TicketCodec_test` checks it with one value of each. */
+/* How tickets and commands travel. What `encode` leaves out never reaches a
+   browser, so that is said field by field: each takes its whole record apart, and
+   the compiler refuses a pattern that omits a field. Write `field: _` for one that
+   stays on the server.
+
+   `decode` must know every case `encode` does. The compiler does not check that,
+   `TicketCodec_test` does with one value of each. */
+@@warning("+9")
 
 module Codec = Kit.Codec
 open Ticket
@@ -20,28 +26,14 @@ let statusName = (status: status) =>
   | Closed => "closed"
   }
 
-let statusOfName = (name): option<status> =>
-  switch name {
-  | "open" => Some(Open)
-  | "closed" => Some(Closed)
-  | _ => None
-  }
-
-let status = Codec.make(
-  ~encode=(status: status) => JSON.String(statusName(status)),
-  ~decode=json =>
-    switch json {
-    | JSON.String(name) => statusOfName(name)
-    | _ => None
-    },
-)
+let status = Codec.named(statusName, [Open, Closed])
 
 let message: Codec.t<message> = Codec.make(
-  ~encode=message => JSON.Object(
+  ~encode=({author, at, text}: message) => JSON.Object(
     dict{
-      "author": person.encode(message.author),
-      "at": JSON.Number(message.at),
-      "text": JSON.String(message.text),
+      "author": person.encode(author),
+      "at": JSON.Number(at),
+      "text": JSON.String(text),
     },
   ),
   ~decode=json =>
@@ -54,14 +46,16 @@ let message: Codec.t<message> = Codec.make(
 let messages = Codec.array(message)
 
 let summary: Codec.t<summary> = Codec.make(
-  ~encode=ticket => JSON.Object(
+  ~encode=(
+    {id, subject, customer, assignee: to_, status: state, updatedAt}: summary,
+  ) => JSON.Object(
     dict{
-      "id": JSON.String(ticket.id),
-      "subject": JSON.String(ticket.subject),
-      "customer": person.encode(ticket.customer),
-      "assignee": assignee.encode(ticket.assignee),
-      "status": status.encode(ticket.status),
-      "updatedAt": JSON.Number(ticket.updatedAt),
+      "id": JSON.String(id),
+      "subject": JSON.String(subject),
+      "customer": person.encode(customer),
+      "assignee": assignee.encode(to_),
+      "status": status.encode(state),
+      "updatedAt": JSON.Number(updatedAt),
     },
   ),
   ~decode=json =>
@@ -89,10 +83,10 @@ let summary: Codec.t<summary> = Codec.make(
 
 /* A summary and its messages. */
 let ticket: Codec.t<t> = Codec.make(
-  ~encode=ticket => JSON.Object(
+  ~encode=({id, subject, customer, assignee, status, updatedAt, messages: all}) => JSON.Object(
     dict{
-      "summary": summary.encode(Ticket.summary(ticket)),
-      "messages": messages.encode(ticket.messages),
+      "summary": summary.encode({id, subject, customer, assignee, status, updatedAt}),
+      "messages": messages.encode(all),
     },
   ),
   ~decode=json =>
@@ -113,31 +107,17 @@ let assignmentName = assignment =>
   | Unassigned => "unassigned"
   }
 
-let assignmentOfName = name =>
-  switch name {
-  | "me" => Some(Me)
-  | "unassigned" => Some(Unassigned)
-  | _ => None
-  }
-
-let assignment = Codec.make(
-  ~encode=assignment => JSON.String(assignmentName(assignment)),
-  ~decode=json =>
-    switch json {
-    | JSON.String(name) => assignmentOfName(name)
-    | _ => None
-    },
-)
+let assignment = Codec.named(assignmentName, [Me, Unassigned])
 
 let filter: Codec.t<filter> = {
   let status = Codec.option(status)
   let assignment = Codec.option(assignment)
   Codec.make(
-    ~encode=(filter: filter) => JSON.Object(
+    ~encode=({status: state, assignment: to_, text}: filter) => JSON.Object(
       dict{
-        "status": status.encode(filter.status),
-        "assignment": assignment.encode(filter.assignment),
-        "text": JSON.String(filter.text),
+        "status": status.encode(state),
+        "assignment": assignment.encode(to_),
+        "text": JSON.String(text),
       },
     ),
     ~decode=json =>
@@ -172,11 +152,11 @@ let actor: Codec.t<actor> = Codec.make(
     },
 )
 
-let desk: Codec.t<desk> = {
+let people: Codec.t<people> = {
   let agents = Codec.array(person)
   Codec.make(
-    ~encode=(desk: desk) => JSON.Object(
-      dict{"me": actor.encode(desk.me), "agents": agents.encode(desk.agents)},
+    ~encode=({me, agents: all}: people) => JSON.Object(
+      dict{"me": actor.encode(me), "agents": agents.encode(all)},
     ),
     ~decode=json =>
       switch json {
@@ -235,21 +215,14 @@ let command: Codec.t<command> = Codec.make(
     },
 )
 
-let field: Codec.t<field> = Codec.make(
-  ~encode=field =>
-    switch field {
-    | Subject => JSON.String("subject")
-    | Text => JSON.String("text")
-    | ReplyText => JSON.String("replyText")
-    },
-  ~decode=json =>
-    switch json {
-    | JSON.String("subject") => Some(Subject)
-    | JSON.String("text") => Some(Text)
-    | JSON.String("replyText") => Some(ReplyText)
-    | _ => None
-    },
-)
+let fieldName = field =>
+  switch field {
+  | Subject => "subject"
+  | Text => "text"
+  | ReplyText => "replyText"
+  }
+
+let field = Codec.named(fieldName, [Subject, Text, ReplyText])
 
 let error: Codec.t<error> = {
   let problems = Codec.array(Codec.tuple2(field, Codec.string))

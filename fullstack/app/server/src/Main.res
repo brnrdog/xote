@@ -27,7 +27,7 @@ Wiring.make(
   ~assets=Assets.load(env->Dict.get("ASSETS")->Option.getOr(resolve(dirname, "../../ui/dist"))),
   ~secureCookies=env->Dict.get("SECURE_COOKIES") == Some("1"),
   ~log,
-)->NodeHttp.serve(~port, ~host, ~maxBytes=1_000_000, ~onListening=port => {
+)->NodeHttp.serve(~port, ~host, ~onListening=port => {
   Console.log(`Support desk on http://${host}:${Int.toString(port)} (data in ${databaseFile})`)
   Console.log(`Sign in with the password "${Seed.password}" as:`)
   Seed.people->Array.forEach((({role}, email)) =>

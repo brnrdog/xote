@@ -9,13 +9,6 @@ let roleName = role =>
   | Customer => "customer"
   }
 
-let roleOfName = name =>
-  switch name {
-  | "agent" => Some(Agent)
-  | "customer" => Some(Customer)
-  | _ => None
-  }
-
 /* Changes when a person's rights change, so that their open pages reload. */
 let key = user =>
   switch user {

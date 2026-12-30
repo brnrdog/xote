@@ -1,6 +1,6 @@
 /* The list of tickets, with filters kept in the address. */
 
-type data = {tickets: array<Ticket.summary>, desk: Ticket.desk}
+type data = {tickets: array<Ticket.summary>, people: Ticket.people}
 
 module Filters = {
   let links = (~label, ~filter, choices) =>
@@ -84,7 +84,7 @@ module Content = {
   @xote.component
   let make = (~page: Kit.Page.t<data>, ~filter: Ticket.filter) => {
     /* Fixed for this page: it is loaded again when somebody else signs in. */
-    let {me} = Signal.peek(page.data).desk
+    let {me} = Signal.peek(page.data).people
     let tickets = page->Kit.Page.select(data => data.tickets)
     let isEmpty = page->Kit.Page.select(data => data.tickets == [])
     <main>
@@ -121,9 +121,9 @@ module Content = {
 let screen = filter =>
   Kit.Screen.make(
     ~title=_ => "Tickets",
-    ~needs=Kit.Needs.both(Kit.Needs.ask(Api.tickets, filter), Kit.Needs.ask(Api.desk, ()))->Kit.Needs.map(((
-      tickets,
-      desk,
-    )) => {tickets, desk}),
+    ~needs=Kit.Needs.both(
+      Kit.Needs.ask(Api.tickets, filter),
+      Kit.Needs.ask(Api.people, ()),
+    )->Kit.Needs.map(((tickets, people)) => {tickets, people}),
     ~view=page => <Content page filter />,
   )

@@ -34,7 +34,7 @@ let make = (
       Server.answer(Api.tickets, (viewer, filter) =>
         viewer->signedIn(async by => Ok(await store.list(~visibleTo=by, filter)))
       ),
-      Server.answer(Api.desk, (viewer, ()) =>
+      Server.answer(Api.people, (viewer, ()) =>
         viewer->signedIn(async by =>
           switch by {
           | Agent(_) => Ok({Ticket.me: by, agents: await agents()})

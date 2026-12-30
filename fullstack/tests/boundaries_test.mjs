@@ -59,6 +59,10 @@ plant("renaming a context", "app/server/src/Wiring.res", append("module T = Tick
 plant("a clock in the domain", `${ticketing}/src/Ticket.res`, append("let now = () => Date.now()"), /uses Date/);
 plant("a signal in the domain", `${ticketing}/src/Ticket.res`, append("let f = x => Signal.get(x)"), /uses Signal/);
 plant("Node in shared code", `${ticketing}/src/Api.res`, append('@module("node:fs") external read: string => string = "read"'), /uses Node/);
+plant("the bundler's variables", `${ticketing}/src/Api.res`, append("let key = %raw(`import.meta.env.VITE_KEY`)"), /import\.meta/);
+plant("the same as a binding", `${ticketing}/src/Api.res`, append('@val @scope(("import", "meta")) external env: dict<string> = "env"'), /import\.meta/);
+plant("a package of nobody", `${ticketing}/rescript.json`, depend("secrets"), /knows no such package/);
+plant("a condition on page.data", `${ticketing}/src/TicketList.res`, append("let f = page =>\n  switch Signal.get(page.data).tickets {\n  | _ => 1\n  }"), /condition on page\.data/);
 plant("an effect in a component body", `${ticketing}/src/TicketList.res`, append("let f = () => { Effect.run(() => None) }"), /outside View\.onMount/);
 plant("a signal every request shares", `${ticketing}/src/TicketList.res`, append("let count = Signal.make(0)"), /Signal\.make.*module level/);
 plant("the same inside a module", `${ticketing}/src/TicketList.res`, append("module M = {\n  let seen: ref<int> = ref(0)\n}"), /ref.*module level/);
@@ -68,7 +72,11 @@ for (const [name, value] of [
   ["a signal in an object", '{"n": Signal.make(0)}'],
   ["a signal in a tuple", "(1, Signal.make(0))"],
   ["a piped signal", "0->Signal.make"],
-  ["a map beside a function", "{get: () => 1, seen: Map.make()}"],
+  ["a map from an array", "Map.fromArray([])"],
+  ["a dict from an array", "Dict.fromArray([])"],
+  ["a ref written as a record", "{contents: None}"],
+  ["a mutable map of Belt", "Belt.MutableMap.String.make()"],
+  ["a map made in JavaScript", "%raw(`new Map()`)"],
 ])
   plant(`shared by every request: ${name}`, `${ticketing}/src/TicketList.res`, append(`let shared = ${value}`), /at module level/);
 plant("another context's table", "contexts/ticketing/server/src/TicketStore.res", append('let q = "SELECT * FROM accounts"'), /table "accounts"/);
@@ -92,8 +100,12 @@ test("what a function makes, and a second domain module, are allowed", () => {
   assert.deepEqual(boundaryProblems(path), []);
 });
 
-test("the client bundle has no server code", () =>
+test("the client bundle has no server module, and none of the server's words", () =>
   assert.deepEqual(bundleProblems(root, readBundle(join(root, "app/ui/dist"))), []));
+
+for (const text of ["SELECT * FROM accounts WHERE email = ?", "INSERT INTO tickets", "ada@desk.test", "demo"])
+  test(`caught in the bundle's text: ${text}`, () =>
+    assert.equal(bundleProblems(root, { modules: [], code: `f("${text}")` }).length, 1));
 
 test("caught: a client that imports a server module", async () => {
   const path = directory();

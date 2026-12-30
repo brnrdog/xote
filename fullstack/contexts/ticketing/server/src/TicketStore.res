@@ -76,7 +76,7 @@ let summaryOfRow = (row): Ticket.summary =>
       | (String(id), String(name)) => Some({id, name})
       | _ => None
       },
-      status: switch TicketCodec.statusOfName(status) {
+      status: switch TicketCodec.status.decode(String(status)) {
       | Some(status) => status
       | None => JsError.throwWithMessage(`Ticket ${id} has the unknown status "${status}".`)
       },

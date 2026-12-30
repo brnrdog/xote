@@ -4,7 +4,7 @@ let problemText = (problem: Connection.problem) =>
   | Outdated => "This page is out of date. Reload it and try again."
   | Denied(NotSignedIn) => "You are no longer signed in."
   | Denied(NotFound) => "You are not allowed to do that."
-  | Denied(Failed(reference)) | Crashed(reference) =>
+  | Denied(Failed(reference)) =>
     `Something went wrong and your change was not made. Reference: ${reference}`
   }
 
@@ -16,7 +16,7 @@ let make = ({state, refused}) =>
       switch Signal.get(state) {
       | Idle | Sending | Done => ""
       | Refused(error) => refused(error)
-      | Unsent(problem) => problemText(problem)
+      | NotDone(problem) => problemText(problem)
       }
     )}
   </p>

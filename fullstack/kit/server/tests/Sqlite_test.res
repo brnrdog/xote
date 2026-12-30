@@ -39,6 +39,24 @@ test("a commit that fails does not stand in the way of the next one", () => {
   equal(count(db), 1)
 })
 
+@module("node:fs") external mkdtempSync: string => string = "mkdtempSync"
+@module("node:fs") external rmSync: (string, {"recursive": bool}) => unit = "rmSync"
+@module("node:os") external tmpdir: unit => string = "tmpdir"
+
+test("nobody else writes between what a transaction reads and what it writes", () => {
+  let directory = mkdtempSync(tmpdir() ++ "/sqlite-")
+  let ours = Sqlite.open_(directory ++ "/a.sqlite")
+  let theirs = Sqlite.open_(directory ++ "/a.sqlite")
+  ours->Sqlite.write("CREATE TABLE a (x)", [])
+  let _ = theirs->Sqlite.rows("PRAGMA busy_timeout = 0", [])
+  ours->Sqlite.transaction(() => {
+    let _ = ours->Sqlite.rows("SELECT * FROM a", [])
+    equal(throws(() => theirs->Sqlite.write("INSERT INTO a VALUES (1)", [])), true)
+  })
+  theirs->Sqlite.write("INSERT INTO a VALUES (1)", [])
+  rmSync(directory, {"recursive": true})
+})
+
 test("migrations run once, and an older app refuses a newer database", () => {
   let db = Sqlite.open_(":memory:")
   let steps = ["CREATE TABLE a (x)", "CREATE TABLE b (x)"]

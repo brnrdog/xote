@@ -1,26 +1,26 @@
 /* Where a screen is between being asked for and being replaced. */
 type phase =
   | /* Called with the first answers. */ Fetching(Answers.t => unit)
-  | Showing(Screen.opened)
+  | Showing(App.shown)
   /* Left for another screen, or denied. Nothing may write to it any more. */
   | Over
 
 /* A screen with the stream that keeps it up to date. */
 type open_ = {
   key: string,
+  location: Router.location,
   questions: array<Answers.question>,
   mutable phase: phase,
   mutable revision: option<Wire.revision>,
   mutable close: option<unit => unit>,
 }
 
-type link = Live | Offline | Outdated
-
 type t = {
   app: App.t,
   browser: Browser.t,
   stamp: string,
-  link: Signal.t<link>,
+  /* `status` without `Loading`. */
+  link: Signal.t<Connection.status>,
   location: Signal.t<Router.location>,
   shown: Signal.t<App.shown>,
   status: Signal.t<Connection.status>,
@@ -31,8 +31,9 @@ type t = {
   mutable lastKey: int,
 }
 
-let newOpen = (~key, ~questions, ~revision=?) => {
+let newOpen = (~key, ~location, ~questions, ~revision=?) => {
   key: Int.toString(key),
+  location,
   questions,
   phase: Over,
   revision,
@@ -58,7 +59,7 @@ let leave = open_ => {
 /* Answers may arrive out of order: by stream and in the reply to a command. */
 let isNewer = (open_, revision: Wire.revision) =>
   switch open_.revision {
-  | Some(shown) => shown.process != revision.process || revision.number >= shown.number
+  | Some(last) => last.process != revision.process || revision.number >= last.number
   | None => true
   }
 
@@ -94,7 +95,7 @@ let rec listen = (client, open_) =>
             Codec.parse(Wire.stale, text)->Option.forEach(what => stale(client, open_, what))
           },
           lost: (~isOver) => {
-            if Signal.peek(client.link) == Live {
+            if Signal.peek(client.link) == Settled {
               Signal.set(client.link, Offline)
             }
             /* Otherwise the browser tries again by itself. */
@@ -114,7 +115,7 @@ and listenAgain = (client, open_, ~seconds) => {
 
 and connected = client =>
   if Signal.peek(client.link) == Offline {
-    Signal.set(client.link, Live)
+    Signal.set(client.link, Settled)
   }
 
 /* `false`, and nothing written, if the answers cannot be shown. */
@@ -125,7 +126,7 @@ and show = (client, open_, {revision, answers}: Wire.answered) =>
     connected(client)
     first(answers)
     true
-  | Showing(opened) if isNewer(open_, revision) =>
+  | Showing({opened}) if isNewer(open_, revision) =>
     open_.revision = Some(revision)
     switch Screen.show(opened, answers) {
     | Ok() =>
@@ -173,18 +174,18 @@ and connection = (client, open_): Connection.t => {
     | exception _ => None
     }
     let outcome: Connection.outcome = switch reply {
-    | None => Unsent(Unreachable)
+    | None => NotDone(Unreachable)
     | Some({result: Done}) => Done
     | Some({result: Refused(error)}) => Refused(error)
-    | Some({result: Denied(denied)}) => Unsent(Denied(denied))
-    | Some({result: Crashed(reference)}) => Unsent(Crashed(reference))
+    | Some({result: Denied(denied)}) => NotDone(Denied(denied))
     | Some({result: Stale(what)}) =>
       stale(client, open_, what)
-      Unsent(Outdated)
+      NotDone(Outdated)
     }
-    let answered = reply->Option.flatMap(({shown}) => shown)
+    let answered = reply->Option.flatMap(({answered}) => answered)
     (outcome, () => answered->Option.mapOr(false, answered => show(client, open_, answered)))
   },
+  isLeft: () => isOver(open_) || client.wanted !== open_,
 }
 
 let screenOf = (client, location) =>
@@ -196,23 +197,16 @@ let screenOf = (client, location) =>
 let openWith = (client, open_, screen: Screen.t, answers): App.shown =>
   switch screen.open_(answers, connection(client, open_)) {
   | Ok(opened) =>
-    open_.phase = Showing(opened)
-    {key: open_.key, opened}
+    let shown = {App.key: open_.key, opened}
+    open_.phase = Showing(shown)
+    shown
   | Error(denied) => deny(client, open_, denied)
   }
 
-/* Fetches the screen of a location. Never rejects: without a connection it stays
-   pending, and the previous screen stays on show. */
-let openLocation = (client, location): promise<App.shown> => {
-  if client.wanted !== client.showing {
-    leave(client.wanted)
-  }
-  if Signal.peek(client.link) == Outdated {
-    client.browser.reload()
-  }
+let fetch = (client, location) => {
   let screen = screenOf(client, location)
   client.lastKey = client.lastKey + 1
-  let open_ = newOpen(~key=client.lastKey, ~questions=screen.questions)
+  let open_ = newOpen(~key=client.lastKey, ~location, ~questions=screen.questions)
   client.wanted = open_
   Promise.make((resolve, _) => {
     let first = answers => {
@@ -229,7 +223,25 @@ let openLocation = (client, location): promise<App.shown> => {
   })
 }
 
-let make = (app, ~browser: Browser.t, ~location, {stamp, shown: answered}: Wire.page) => {
+/* The screen of a location. Never rejects: without a connection it stays
+   pending, and the previous screen stays on show. */
+let openLocation = (client, location): promise<App.shown> => {
+  if client.wanted !== client.showing {
+    leave(client.wanted)
+  }
+  if Signal.peek(client.link) == Outdated {
+    client.browser.reload()
+  }
+  switch client.showing.phase {
+  /* Back where they still are: what was typed there stays. */
+  | Showing(shown) if client.showing.location == location =>
+    client.wanted = client.showing
+    Promise.resolve(shown)
+  | _ => fetch(client, location)
+  }
+}
+
+let make = (app, ~browser: Browser.t, ~location, {stamp, answered}: Wire.page) => {
   /* A new hash is a place on the same screen, and so is a link to where we are. */
   let place = Signal.make({...Signal.peek(location), Router.hash: ""}, ~equals=(a, b) => a == b)
   Effect.run(() => {
@@ -249,19 +261,19 @@ let make = (app, ~browser: Browser.t, ~location, {stamp, shown: answered}: Wire.
     }
   })
 
-  let link = Signal.make(Live)
+  let link = Signal.make(Connection.Settled)
   let status = Computed.make(() =>
     switch Signal.get(link) {
-    | Offline => Connection.Offline
-    | Outdated => Outdated
-    | Live => Async.isPending(() => Signal.get(shown)) ? Loading : Settled
+    | Settled if Async.isPending(() => Signal.get(shown)) => Connection.Loading
+    | link => link
     }
   )
 
   /* The screen the server rendered, made again from the same answers and under
      the same key. */
-  let screen = app->App.screen(Signal.peek(place), ~fault=_ => "this page")
-  let first = newOpen(~key=1, ~questions=screen.questions, ~revision=answered.revision)
+  let here = Signal.peek(place)
+  let screen = app->App.screen(here, ~fault=_ => "this page")
+  let first = newOpen(~key=1, ~location=here, ~questions=screen.questions, ~revision=answered.revision)
   let made = {
     app,
     browser,
@@ -274,7 +286,8 @@ let make = (app, ~browser: Browser.t, ~location, {stamp, shown: answered}: Wire.
     wanted: first,
     lastKey: 1,
   }
-  Async.mutate(shown, {...openWith(made, first, screen, answered.answers), key: "1"})
+  let opened = openWith(made, first, screen, answered.answers)
+  Async.mutate(shown, isOver(first) ? {...opened, key: first.key} : opened)
   client := Some(made)
 
   listen(made, first)
@@ -302,7 +315,7 @@ let start = (app, ~rootId) => {
     )
   }
   let client = make(app, ~browser=Browser.real, ~location=Router.location(), page)
-  let first = Signal.peek(client.shown).key
+  let focused = ref(Signal.peek(client.shown).key)
   let shown = Computed.make(() => [Signal.get(client.shown)])
   Hydration.hydrateById(() => App.root(shown), rootId)
 
@@ -311,7 +324,8 @@ let start = (app, ~rootId) => {
   Effect.run(() => {
     Signal.get(shown)->Array.forEach(({key, opened}) => {
       client.browser.setTitle(Screen.title(opened))
-      if key != first {
+      if key != focused.contents {
+        focused := key
         Browser.focusFirstChild(rootId)
       }
     })

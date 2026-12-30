@@ -25,8 +25,10 @@ let list = filter => tickets ++ search(filter)
 let filterOf = (location): Ticket.filter => {
   let param = name => location->Kit.Location.param(name)
   {
-    status: param(status)->Option.flatMap(TicketCodec.statusOfName),
-    assignment: param(assignee)->Option.flatMap(TicketCodec.assignmentOfName),
+    status: param(status)->Option.flatMap(name => TicketCodec.status.decode(String(name))),
+    assignment: param(assignee)->Option.flatMap(name =>
+      TicketCodec.assignment.decode(String(name))
+    ),
     text: param(text)->Option.getOr("")->String.trim,
   }
 }

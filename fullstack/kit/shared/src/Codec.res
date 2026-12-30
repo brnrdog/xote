@@ -11,6 +11,13 @@ include SSRState.Codec
 /** For a query that takes no input. */
 let unit: t<unit> = {encode: () => JSON.Null, decode: _ => Some()}
 
+/** For a variant whose cases carry nothing: the name of each, and all of them. A
+    case missing from the list is encoded and not decoded. */
+let named = (name: 'a => string, all: array<'a>): t<'a> => {
+  encode: value => JSON.String(name(value)),
+  decode: json => all->Array.find(value => JSON.String(name(value)) == json),
+}
+
 /** Decodes JSON text. `None` when the text is not JSON or has another shape. */
 let parse = (codec: t<'a>, text: string): option<'a> =>
   switch JSON.parseOrThrow(text) {

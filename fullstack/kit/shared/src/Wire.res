@@ -49,32 +49,23 @@ let answered: Codec.t<answered> = Codec.make(
     },
 )
 
-let stale: Codec.t<stale> = Codec.make(
-  ~encode=stale =>
-    JSON.String(
-      switch stale {
-      | Build => "build"
-      | Viewer => "viewer"
-      },
-    ),
-  ~decode=json =>
-    switch json {
-    | JSON.String("build") => Some(Build)
-    | JSON.String("viewer") => Some(Viewer)
-    | _ => None
-    },
-)
+let stale = Codec.named(stale =>
+  switch stale {
+  | Build => "build"
+  | Viewer => "viewer"
+  }
+, [Build, Viewer])
 
-type page = {stamp: string, shown: answered}
+type page = {stamp: string, answered: answered}
 
 let page: Codec.t<page> = Codec.make(
-  ~encode=({stamp, shown}) => JSON.Object(
-    dict{"stamp": JSON.String(stamp), "shown": answered.encode(shown)},
+  ~encode=page => JSON.Object(
+    dict{"stamp": JSON.String(page.stamp), "answered": answered.encode(page.answered)},
   ),
   ~decode=json =>
     switch json {
-    | JSON.Object(dict{"stamp": JSON.String(stamp), "shown": shown}) =>
-      answered.decode(shown)->Option.map(shown => {stamp, shown})
+    | JSON.Object(dict{"stamp": JSON.String(stamp), "answered": json}) =>
+      answered.decode(json)->Option.map((answered): page => {stamp, answered})
     | _ => None
     },
 )
@@ -116,7 +107,6 @@ type result =
   | Refused(JSON.t)
   | Denied(Denied.t)
   | Stale(stale)
-  | Crashed(string)
 
 let result: Codec.t<result> = Codec.make(
   ~encode=result =>
@@ -125,7 +115,6 @@ let result: Codec.t<result> = Codec.make(
     | Refused(error) => JSON.Object(dict{"refused": error})
     | Denied(denied) => JSON.Object(dict{"denied": Denied.codec.encode(denied)})
     | Stale(what) => JSON.Object(dict{"stale": stale.encode(what)})
-    | Crashed(reference) => JSON.Object(dict{"crashed": JSON.String(reference)})
     },
   ~decode=json =>
     switch json {
@@ -134,24 +123,23 @@ let result: Codec.t<result> = Codec.make(
     | JSON.Object(dict{"denied": denied}) =>
       Denied.codec.decode(denied)->Option.map(denied => Denied(denied))
     | JSON.Object(dict{"stale": what}) => stale.decode(what)->Option.map(what => Stale(what))
-    | JSON.Object(dict{"crashed": JSON.String(reference)}) => Some(Crashed(reference))
     | _ => None
     },
 )
 
-type reply = {result: result, shown: option<answered>}
+type reply = {result: result, answered: option<answered>}
 
 let reply: Codec.t<reply> = {
-  let shown = Codec.option(answered)
+  let answered = Codec.option(answered)
   Codec.make(
     ~encode=reply => JSON.Object(
-      dict{"result": result.encode(reply.result), "shown": shown.encode(reply.shown)},
+      dict{"result": result.encode(reply.result), "answered": answered.encode(reply.answered)},
     ),
     ~decode=json =>
       switch json {
-      | JSON.Object(dict{"result": resultJson, "shown": shownJson}) =>
-        switch (result.decode(resultJson), shown.decode(shownJson)) {
-        | (Some(result), Some(shown)) => Some({result, shown})
+      | JSON.Object(dict{"result": resultJson, "answered": answeredJson}) =>
+        switch (result.decode(resultJson), answered.decode(answeredJson)) {
+        | (Some(result), Some(answered)) => Some({result, answered})
         | _ => None
         }
       | _ => None

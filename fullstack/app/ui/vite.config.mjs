@@ -13,7 +13,7 @@ export default {
     outDir: resolve(here, "dist"),
     emptyOutDir: true,
     rollupOptions: {
-      input: resolve(here, "src/Browser.res.mjs"),
+      input: resolve(here, "src/Main.res.mjs"),
       output: { entryFileNames: "client.js", codeSplitting: false },
     },
   },

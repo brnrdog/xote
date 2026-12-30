@@ -5,15 +5,20 @@ type actor = Agent(person) | Customer(person)
 type status = Open | Closed
 type message = {author: person, at: float, text: string}
 
-type t = {
+/* A line of the list. */
+type summary = {
   id: string,
   subject: string,
   customer: person,
   assignee: option<person>,
   status: status,
+  updatedAt: float,
+}
+
+type t = {
+  ...summary,
   /* The first one is what the ticket was opened with. */
   messages: array<message>,
-  updatedAt: float,
 }
 
 let canSee = (ticket, actor) =>
@@ -63,6 +68,9 @@ let textProblems = (text, ~field, ~missing, ~max) =>
     [(field, missing)]
   } else if String.length(text) > max {
     [(field, `Use ${Int.toString(max)} characters or fewer.`)]
+  } else if text->String.includes("\u0000") {
+    /* SQLite would end the text there. */
+    [(field, "Remove the character that cannot be shown.")]
   } else {
     []
   }
@@ -81,42 +89,42 @@ let isNewId = id =>
 /* What a rule needs to know besides the ticket. */
 type facts = {by: actor, at: float, agents: array<person>}
 
-let openNew = (id, draft, {by, at}): result<t, error> =>
-  switch (by, draftProblems(draft)) {
-  | (Agent(_), _) => Error(CustomersOnly)
-  | (Customer(_), _) if !isNewId(id) => Error(BadId)
-  | (Customer(customer), []) =>
-    Ok({
-      id,
-      subject: draft.subject->String.trim,
-      customer,
-      assignee: None,
-      status: Open,
-      messages: [{author: customer, at, text: draft.text->String.trim}],
-      updatedAt: at,
-    })
-  | (Customer(_), problems) => Error(Invalid(problems))
-  }
-
 let isOpenedWith = (ticket: t, {subject, text}) =>
   ticket.subject == subject->String.trim &&
     ticket.messages[0]->Option.mapOr(false, first => first.text == text->String.trim)
+
+let openNew = (current, id, draft, {by, at}): result<t, error> =>
+  switch (by, current) {
+  | (Agent(_), _) => Error(CustomersOnly)
+  | (Customer(_), _) if !isNewId(id) => Error(BadId)
+  | (Customer(_), Some(ticket)) if !canSee(ticket, by) => Error(NoSuchTicket)
+  /* The same command again is fine: the first reply to it may have been lost. */
+  | (Customer(_), Some(ticket)) => ticket->isOpenedWith(draft) ? Ok(ticket) : Error(AlreadyExists)
+  | (Customer(customer), None) =>
+    switch draftProblems(draft) {
+    | [] =>
+      Ok({
+        id,
+        subject: draft.subject->String.trim,
+        customer,
+        assignee: None,
+        status: Open,
+        messages: [{author: customer, at, text: draft.text->String.trim}],
+        updatedAt: at,
+      })
+    | problems => Error(Invalid(problems))
+    }
+  }
 
 /* Every rule about changing a ticket. The server runs it on what it has stored.
    The browser runs it to see whether to offer a button, and to show a change
    before the server has confirmed it. */
 let decide = (current: option<t>, {ticketId, action}, facts): result<t, error> =>
   switch (current, action) {
-  | (None, OpenNew(draft)) => openNew(ticketId, draft, facts)
+  | (_, OpenNew(draft)) => openNew(current, ticketId, draft, facts)
   | (None, Assign(_) | Reply(_) | Close) => Error(NoSuchTicket)
   /* Said also of a ticket that exists, so that nobody can find out ids. */
   | (Some(ticket), _) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
-  /* The same command again is fine: the first reply to it may have been lost. */
-  | (Some(ticket), OpenNew(draft)) =>
-    switch facts.by {
-    | Agent(_) => Error(CustomersOnly)
-    | Customer(_) => ticket->isOpenedWith(draft) ? Ok(ticket) : Error(AlreadyExists)
-    }
   | (Some({status: Closed}), Assign(_) | Reply(_) | Close) => Error(TicketClosed)
   | (Some(ticket), Assign({agentId})) =>
     switch (facts.by, facts.agents->Array.find(agent => agent.id == agentId)) {
@@ -137,23 +145,13 @@ let decide = (current: option<t>, {ticketId, action}, facts): result<t, error> =
 
 /* Reading */
 
-/* A line of the list. */
-type summary = {
-  id: string,
-  subject: string,
-  customer: person,
-  assignee: option<person>,
-  status: status,
-  updatedAt: float,
-}
-
-let summary = (ticket: t): summary => {
-  id: ticket.id,
-  subject: ticket.subject,
-  customer: ticket.customer,
-  assignee: ticket.assignee,
-  status: ticket.status,
-  updatedAt: ticket.updatedAt,
+let summary = ({id, subject, customer, assignee, status, updatedAt}: t): summary => {
+  id,
+  subject,
+  customer,
+  assignee,
+  status,
+  updatedAt,
 }
 
 /* `None` leaves a part out, and so does an empty text. */
@@ -176,4 +174,4 @@ let matches = (ticket: summary, filter, ~by) =>
 
 /* Who is asking, and whom a ticket can be given to. A customer is told of no
    agents. */
-type desk = {me: actor, agents: array<person>}
+type people = {me: actor, agents: array<person>}

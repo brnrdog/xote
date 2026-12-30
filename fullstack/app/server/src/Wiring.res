@@ -32,7 +32,6 @@ let make = (
     build: assets.build,
     viewer: accounts.viewer,
     viewerKey: Accounts.User.key,
-    queries: [...Accounts.Api.queries, ...Ticketing.Api.queries],
     answers: [...accounts.answers, ...ticketing.answers],
     handlers: [ticketing.handler],
     routes: (request, ~changed) =>

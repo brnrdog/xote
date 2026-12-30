@@ -85,13 +85,13 @@ test("the rules hold for commands sent by hand", async () => {
   assert.deepEqual((await command(carl, "t2", assign)).result, { refused: "noSuchTicket" });
   const foreign = await command(carl, "t2", { type: "close" });
   assert.deepEqual(foreign.result, { refused: "noSuchTicket" });
-  assert.deepEqual(Object.values(foreign.shown.answers), [{ denied: "notFound" }]);
+  assert.deepEqual(Object.values(foreign.answered.answers), [{ denied: "notFound" }]);
   assert.equal((await ticketStore.find("t2")).status, "Open");
 
   const ada = await signIn("ada@desk.test");
   const done = await command(ada, "t1", assign);
   assert.equal(done.result, "done");
-  const [{ answer }] = Object.values(done.shown.answers);
+  const [{ answer }] = Object.values(done.answered.answers);
   assert.equal(answer.summary.assignee.name, "Ada");
 });
 
@@ -129,7 +129,7 @@ test("when nobody can tell who is asking, that is logged and answered too", asyn
   isBroken = true;
   const reply = await command(ada, "t1", { type: "close" }, { stamp });
   assert.equal(reply.status, 500);
-  assert.equal(reply.result.crashed, log.at(-1).reference);
+  assert.equal(reply.result.denied.failed, log.at(-1).reference);
   const questions = JSON.stringify([{ query: "ticketing.ticket", input: "t1" }]);
   const live = await get(`/_live?${new URLSearchParams({ stamp, questions })}`, ada);
   const reader = live.body.getReader();
@@ -146,7 +146,7 @@ test("a command is turned away when it is not from this site, or out of date", a
   const close = { type: "close" };
   const foreign = await command(ada, "t1", close, { from: "https://evil.test" });
   assert.equal(foreign.status, 400);
-  assert.equal(foreign.result.crashed, log.at(-1).reference);
+  assert.equal(foreign.result.denied.failed, log.at(-1).reference);
   const own = await stampOf(ada);
   assert.deepEqual((await command(ada, "t1", close, { stamp: own.replace("build1", "build0") })).result, { stale: "build" });
   /* The page was made for Ada, and Grace has signed in since. */
@@ -155,9 +155,31 @@ test("a command is turned away when it is not from this site, or out of date", a
   assert.equal((await command(ada, "t1", { type: "explode" })).status, 400);
   assert.match(log.at(-1).details, /A command of "ticketing" does not decode.*explode/);
   assert.equal((await command(ada, "t1", close, { context: "billing" })).status, 400);
-  const many = Array.from({ length: 21 }, () => ({ query: "ticketing.desk", input: null }));
+  /* Names that every JavaScript object has are not names of contexts. */
+  assert.equal((await command(ada, "t1", close, { context: "constructor" })).status, 400);
+  assert.match(log.at(-1).details, /No handler for the commands of "constructor".*: ticketing\./);
+  const many = Array.from({ length: 21 }, () => ({ query: "ticketing.people", input: null }));
   assert.equal((await command(ada, "t1", close, { questions: many })).status, 400);
   assert.equal((await ticketStore.find("t1")).status, "Open");
+});
+
+test("a visitor cannot write lines of their own into the log", async () => {
+  const { get, stampOf, log, command, signIn } = await start();
+  const ada = await signIn("ada@desk.test");
+  const name = "x\n[deadbeef] FORGED" + "x".repeat(1000);
+  const questions = JSON.stringify([{ query: name, input: null }]);
+  const live = await get(`/_live?${new URLSearchParams({ stamp: await stampOf(ada), questions })}`, ada);
+  const reader = live.body.getReader();
+  await reader.read();
+  await reader.cancel();
+  await command(ada, "t1", { type: "close" }, { context: name });
+  await command(ada, "t1", { type: name });
+  assert.equal(log.length, 3);
+  for (const { details } of log) {
+    assert.match(details, /FORGED/);
+    assert.doesNotMatch(details, /^\[deadbeef\]/m);
+    assert.ok(details.length < 600);
+  }
 });
 
 test("a visitor is sent to sign in, and gets no answers from the stream", async () => {
@@ -227,4 +249,84 @@ test("addresses that show nothing have a status that says so", async () => {
   assert.deepEqual(log, []);
   assert.equal((await get("/_live?questions=nonsense", ada)).status, 400);
   assert.match(log[0].details, /A stream needs a stamp/);
+});
+
+test("every question that a screen of the app asks has an answer", async () => {
+  const { get, signIn, log } = await start();
+  const cookies = [await signIn("ada@desk.test"), await signIn("carl@example.test")];
+  for (const path of ["/", "/tickets", "/tickets?status=open&assignee=me&q=a", "/tickets/new", "/tickets/t1", "/sign-in"])
+    for (const cookie of cookies) assert.equal((await get(path, cookie)).status, 200, `${path}: ${log.at(-1)?.details}`);
+  assert.deepEqual(log, []);
+});
+
+test("a customer is told of no agents", async () => {
+  const { command, signIn } = await start();
+  const peopleFor = async (email) => {
+    const cookie = await signIn(email);
+    const questions = [{ query: "ticketing.people", input: null }];
+    const { answered } = await command(cookie, "t1", { type: "reply", text: "" }, { questions });
+    return Object.values(answered.answers)[0].answer;
+  };
+  assert.deepEqual((await peopleFor("carl@example.test")).agents, []);
+  assert.deepEqual((await peopleFor("ada@desk.test")).agents.map(({ name }) => name), ["Ada", "Grace"]);
+});
+
+test("a stored token is the whole hash", async () => {
+  let stored;
+  const wrap = (store) => ({
+    ...store,
+    ...(store.addSession && { addSession: (session, now) => ((stored = session.tokenHash), store.addSession(session, now)) }),
+  });
+  const { signIn } = await start({ wrap });
+  await signIn("ada@desk.test");
+  assert.match(stored, /^[0-9a-f]{64}$/);
+});
+
+/* The streams ask the same questions, so an answer shared between them, or a
+   person kept anywhere but in the request, shows up as somebody else's data. */
+test("streams and replies of several people, all at once, never mix", async () => {
+  const { get, signIn, stampOf, command } = await start({ wrap: slowly });
+  const cookies = await Promise.all(people.map(([email]) => signIn(email)));
+  const stamps = await Promise.all(cookies.map(stampOf));
+  const questions = [
+    { query: "accounts.me", input: null },
+    { query: "ticketing.tickets", input: { status: null, assignment: null, text: "" } },
+  ];
+  let checked = 0;
+  const check = ({ answers }, who) => {
+    const [me, tickets] = questions.map(({ query }) => Object.entries(answers).find(([key]) => key.startsWith(query))[1].answer);
+    const name = people[who][1];
+    assert.equal(me.name, name);
+    const customers = new Set(tickets.map(({ customer }) => customer.name));
+    assert.deepEqual([...customers].sort(), who < 2 ? ["Carl", "Dora"] : [name]);
+    checked++;
+  };
+  const streams = await Promise.all(
+    Array.from({ length: 12 }, async (_, i) => {
+      const who = i % 4;
+      const url = `/_live?${new URLSearchParams({ stamp: stamps[who], questions: JSON.stringify(questions) })}`;
+      const reader = (await get(url, cookies[who])).body.getReader();
+      const read = async () => {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) return;
+          check(JSON.parse(new TextDecoder().decode(value).match(/^data: (.*)$/m)[1]), who);
+        }
+      };
+      return { reader, reading: read() };
+    }),
+  );
+  await Promise.all(
+    Array.from({ length: 80 }, async (_, i) => {
+      const who = i % 4;
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 100));
+      const { result, answered } = await command(cookies[who], who === 3 ? "t2" : "t1", { type: "reply", text: `${i}` }, { stamp: stamps[who], questions });
+      assert.equal(result, "done");
+      check(answered, who);
+    }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  for (const { reader } of streams) await reader.cancel();
+  await Promise.all(streams.map(({ reading }) => reading));
+  assert.ok(checked > 200, `only ${checked} sets of answers`);
 });

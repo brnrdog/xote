@@ -7,5 +7,3 @@ let me: Kit.Query.t<unit, User.t> = {
   input: Kit.Codec.unit,
   output: UserCodec.user,
 }
-
-let queries = [me.name]

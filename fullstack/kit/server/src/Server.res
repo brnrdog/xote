@@ -39,7 +39,6 @@ type config<'viewer> = {
   build: string,
   viewer: Web.Request.t => promise<'viewer>,
   viewerKey: 'viewer => string,
-  queries: array<string>,
   answers: array<answer<'viewer>>,
   handlers: array<handler<'viewer>>,
   routes: (Web.Request.t, ~changed: unit => unit) => option<promise<Web.Response.t>>,
@@ -56,7 +55,10 @@ type hash
 @send external update: (hash, string) => hash = "update"
 @send external digest: (hash, string) => string = "digest"
 
-let hash = text => createHash("sha256")->update(text)->digest("hex")->String.slice(~start=0, ~end=16)
+let hash = text => createHash("sha256")->update(text)->digest("hex")
+
+/* On one line and not too long, or a visitor could write lines of the log. */
+let quoted = json => JSON.stringify(json)->String.slice(~start=0, ~end=300)
 
 let describe: exn => string = %raw(`function (error) {
   const cause = error?._1 ?? error
@@ -66,12 +68,12 @@ let describe: exn => string = %raw(`function (error) {
 
 /* Finds wiring mistakes when the process starts, not when somebody visits. */
 let byName = (items, ~name, ~kind) => {
-  let found = Dict.make()
+  let found = Map.make()
   items->Array.forEach(item => {
-    if found->Dict.has(name(item)) {
+    if found->Map.has(name(item)) {
       JsError.throwWithMessage(`Two ${kind} for "${name(item)}" were passed to Server.make. Remove one.`)
     }
-    found->Dict.set(name(item), item)
+    found->Map.set(name(item), item)
   })
   found
 }
@@ -103,13 +105,6 @@ let statusOfFault = error =>
 let make = config => {
   let answers = config.answers->byName(~name=answer => answer.query, ~kind="answers")
   let handlers = config.handlers->byName(~name=handler => handler.context, ~kind="handlers")
-  config.queries->Array.forEach(query =>
-    if !(answers->Dict.has(query)) {
-      JsError.throwWithMessage(
-        `No answer for the query "${query}". Make one with Server.answer in its context's server package and pass it in Server.make's \`answers\`.`,
-      )
-    }
-  )
 
   let live = Live.make()
 
@@ -121,19 +116,15 @@ let make = config => {
 
   let answerOne = async (viewer, question: Kit.Answers.question) => {
     let answer = try {
-      switch answers->Dict.get(question.query) {
-      | None => throw(Unreadable(`There is no query "${question.query}".`))
+      switch answers->Map.get(question.query) {
+      | None =>
+        let query = quoted(String(question.query))
+        throw(Unreadable(`No answer for the query ${query}. Add a Server.answer for it to \`answers\` in the Service.res of its context.`))
       | Some({answer}) =>
         switch await answer(viewer, question.input) {
         | Some(answer) => answer
         | None =>
-          throw(
-            Unreadable(
-              `The input of "${question.query}" does not decode. It was: ${JSON.stringify(
-                  question.input,
-                )}`,
-            ),
-          )
+          throw(Unreadable(`The input of "${question.query}" does not decode. It was: ${quoted(question.input)}`))
         }
       }
     } catch {
@@ -182,10 +173,10 @@ let make = config => {
     let location: Router.location = {pathname, search, hash: ""}
     let viewer = await config.viewer(request)
     let screen = config.app->Kit.App.screen(location, ~fault)
-    let shown = await answerAll(viewer, screen.questions)
-    let page: Kit.Wire.page = {stamp: stampOf(viewer), shown}
+    let answered = await answerAll(viewer, screen.questions)
+    let page: Kit.Wire.page = {stamp: stampOf(viewer), answered}
     let connection = Kit.Connection.onServer()
-    switch screen.open_(shown.answers, connection) {
+    switch screen.open_(answered.answers, connection) {
     | Ok(opened) => render(location, opened, ~status=200, ~page)
     | Error(NotSignedIn) => Web.redirect(config.app.signIn(location))
     | Error(denied) =>
@@ -225,15 +216,15 @@ let make = config => {
     | _ =>
       throw(
         Unreadable(
-          `A stream needs a stamp and at most ${Int.toString(maxQuestions)} questions. The address was: ${request.url}`,
+          `A stream needs a stamp and at most ${Int.toString(maxQuestions)} questions. The address was: ${quoted(String(request.url))}`,
         ),
       )
     }
   }
 
-  let reply = (~status, ~shown=?, result) =>
+  let reply = (~status, ~answered=?, result) =>
     Web.Response.make(
-      Kit.Codec.print(Kit.Wire.reply, {result, shown}),
+      Kit.Codec.print(Kit.Wire.reply, {result, answered}),
       {status, headers: headers("application/json")},
     )
 
@@ -254,30 +245,25 @@ let make = config => {
       )
     }
     let viewer = await config.viewer(request)
-    switch (staleness(stamp, viewer), handlers->Dict.get(context)) {
+    switch (staleness(stamp, viewer), handlers->Map.get(context)) {
     | (Some(stale), _) => reply(~status=409, Stale(stale))
     | (None, None) =>
-      let known = handlers->Dict.keysToArray->Array.join(", ")
-      throw(
-        Unreadable(
-          `No handler for the commands of "${context}". Server.make was given handlers for: ${known}.`,
-        ),
-      )
+      let known = handlers->Map.keys->Array.fromIterator->Array.join(", ")
+      let context = quoted(String(context))
+      throw(Unreadable(`No handler for the commands of ${context}. Server.make was given handlers for: ${known}.`))
     | (None, Some({handle})) =>
       switch await handle(viewer, command) {
       | None =>
-        throw(
-          Unreadable(`A command of "${context}" does not decode. It was: ${JSON.stringify(command)}`),
-        )
+        throw(Unreadable(`A command of "${context}" does not decode. It was: ${quoted(command)}`))
       | Some(Error(denied)) => reply(~status=statusOf(denied), Denied(denied))
       | Some(Ok(decided)) =>
         if decided->Result.isOk {
           Live.raise(live)
         }
-        let shown = await answerAll(viewer, questions)
+        let answered = await answerAll(viewer, questions)
         switch decided {
-        | Ok() => reply(~status=200, ~shown, Done)
-        | Error(error) => reply(~status=422, ~shown, Refused(error))
+        | Ok() => reply(~status=200, ~answered, Done)
+        | Error(error) => reply(~status=422, ~answered, Refused(error))
         }
       }
     }
@@ -301,7 +287,7 @@ let make = config => {
       | ("POST", None) if pathname == Kit.Wire.command =>
         /* A fault is a reply too, or the browser could not tell it from silence. */
         try await runCommand(request) catch {
-        | error => reply(~status=statusOfFault(error), Crashed(fault(error)))
+        | error => reply(~status=statusOfFault(error), Denied(Failed(fault(error))))
         }
       | ("GET" | "HEAD", None) => await showPage(request)
       | _ => Web.text(~status=405, "Method not allowed.")

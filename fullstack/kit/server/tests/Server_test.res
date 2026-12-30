@@ -49,7 +49,6 @@ let config = (~answer): Server.config<string> => {
     request.headers->Web.Headers.get("x-user")->Option.getOr("nobody")
   },
   viewerKey: viewer => viewer,
-  queries: [whoami.name],
   answers: [Server.answer(whoami, answer)],
   handlers: [],
   routes: (_, ~changed as _) => None,
@@ -117,14 +116,26 @@ let messageOf = fn =>
   | exception JsExn(error) => error->JsExn.message->Option.getOr("")
   }
 
-test("a query without an answer, or with two, stops the server at the start", () => {
+test("two answers for one query stop the server at the start", () => {
   let config = config(~answer=async (_, _) => Ok(""))
-  let missing = messageOf(() => Server.make({...config, answers: []}))
-  equal(missing->String.startsWith(`No answer for the query "whoami".`), true)
   let twice = messageOf(() =>
     Server.make({...config, answers: [...config.answers, ...config.answers]})
   )
   equal(twice->String.startsWith(`Two answers for "whoami"`), true)
+})
+
+testAsync("a query without an answer fails, and the log says what to add where", async () => {
+  let logged = []
+  let server = Server.make({
+    ...config(~answer=async (_, _) => Ok("")),
+    answers: [],
+    log: (~reference as _, details) => logged->Array.push(details),
+  })
+  equal((await server(request("http://app/", {"headers": dict{}}))).status, 500)
+  equal(
+    logged,
+    [`No answer for the query "whoami". Add a Server.answer for it to \`answers\` in the Service.res of its context.`],
+  )
 })
 
 @val @scope("process") external activeResources: unit => array<string> = "getActiveResourcesInfo"

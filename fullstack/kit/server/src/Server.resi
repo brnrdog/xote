@@ -45,8 +45,6 @@ type config<'viewer> = {
   viewer: Web.Request.t => promise<'viewer>,
   /** Identity and rights as text. When it changes, open pages reload. */
   viewerKey: 'viewer => string,
-  /** The names of every query the app can ask. Checked against `answers`. */
-  queries: array<string>,
   answers: array<answer<'viewer>>,
   handlers: array<handler<'viewer>>,
   /** What the app serves besides pages. `None` leaves a request to the kit. Call
@@ -57,8 +55,8 @@ type config<'viewer> = {
   log: (~reference: string, string) => unit,
 }
 
-/** Throws when a query has no answer, or when a name is used twice. */
+/** Throws when a name is used twice. */
 let make: config<'viewer> => Web.Request.t => promise<Web.Response.t>
 
-/** 16 hexadecimal digits of SHA-256. For `build`. */
+/** SHA-256 in hexadecimal digits. For `build`, among other things. */
 let hash: string => string

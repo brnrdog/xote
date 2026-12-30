@@ -68,6 +68,9 @@ test("an empty or a huge reply is refused", () => {
     Error(Invalid([(ReplyText, "Write a reply first.")])),
   )
 })
+test("a text that storage would cut short is refused", () =>
+  equal(replyProblems("before\u0000after")->Array.length, 1)
+)
 test("agents see every ticket, customers their own", () => {
   equal(canSee(ticket, Agent(ada)), true)
   equal(canSee(ticket, Customer(carl)), true)
@@ -134,6 +137,8 @@ test("a new ticket needs both texts, and an id like the ones we make", () => {
   equal(word(openAs({...draft, subject: "a"->String.repeat(maxSubjectLength + 1)})), "invalid")
   equal(word(openAs({...draft, subject: "a"->String.repeat(maxSubjectLength)})), "ok")
   equal(openAs(~id="../t1", draft), Error(BadId))
+  /* The same for a ticket that exists, or the answer would tell. */
+  equal(openAs(~id="t2", ~current=Some({...ticket, customer: dora}), draft), Error(BadId))
 })
 test("a filter's parts all have to match", () => {
   let mine = {...summary(ticket), assignee: Some(ada)}

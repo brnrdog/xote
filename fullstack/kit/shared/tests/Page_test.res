@@ -151,14 +151,14 @@ test("what the kit's URLs say survives the trip", () => {
     ({query: "c", input: Null}, Error(Denied.NotSignedIn)),
     ({query: "d", input: Null}, Error(Denied.NotFound)),
   ])
-  let shown: Wire.answered = {revision, answers}
-  check(Wire.page, [{stamp: "s", shown}])
+  let answered: Wire.answered = {revision, answers}
+  check(Wire.page, [{stamp: "s", answered}])
   check(Wire.stale, [Build, Viewer])
   check(Wire.request, [{stamp: "s", context: "c", command: Null, questions: [{query: "a", input: Null}]}])
   check(
     Wire.reply,
-    [Wire.Done, Refused(String("x")), Denied(NotFound), Stale(Build), Crashed("ref")]->Array.map((
+    [Wire.Done, Refused(String("x")), Denied(NotFound), Stale(Build), Denied(Failed("ref"))]->Array.map((
       result
-    ): Wire.reply => {result, shown: result == Done ? Some(shown) : None}),
+    ): Wire.reply => {result, answered: result == Done ? Some(answered) : None}),
   )
 })

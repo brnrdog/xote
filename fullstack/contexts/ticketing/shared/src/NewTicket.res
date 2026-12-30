@@ -12,7 +12,7 @@ let newId = () => {
 
 module Form = {
   @xote.component
-  let make = (~page: Kit.Page.t<Ticket.desk>) => {
+  let make = (~page: Kit.Page.t<Ticket.people>) => {
     let action = page->Kit.Page.action(Api.commands)
     let {state} = action
     let subject = Signal.make("")
@@ -34,9 +34,13 @@ module Form = {
       }
     }
     <form class="stack" onSubmit=submit>
-      <TicketForm.Field name="subject" label="Subject" text=subject field=Subject problems state rows=1 />
-      <TicketForm.Field name="text" label="What is the problem?" text field=Text problems state rows=6 />
-      <TicketForm.Send label="Open ticket" state />
+      <TicketForm.Field
+        name="subject" label="Subject" text=subject field=Subject problems state rows=1
+      />
+      <TicketForm.Field
+        name="text" label="What is the problem?" text field=Text problems state rows=6
+      />
+      <TicketForm.Button label="Open ticket" state />
       <Kit.Outcome state refused=TicketText.error />
     </form>
   }
@@ -44,7 +48,7 @@ module Form = {
 
 module Content = {
   @xote.component
-  let make = (~page: Kit.Page.t<Ticket.desk>) =>
+  let make = (~page: Kit.Page.t<Ticket.people>) =>
     <main>
       <h1> {"New ticket"} </h1>
       /* Fixed for this page: it is loaded again when somebody else signs in. */
@@ -61,6 +65,6 @@ module Content = {
 
 let screen = Kit.Screen.make(
   ~title=_ => "New ticket",
-  ~needs=Kit.Needs.ask(Api.desk, ()),
+  ~needs=Kit.Needs.ask(Api.people, ()),
   ~view=page => <Content page />,
 )

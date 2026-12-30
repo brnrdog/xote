@@ -59,14 +59,28 @@ module Field = {
   }
 }
 
-/* Off until the page is live. The browser would send the form itself, and there
-   is nobody to receive it. */
-module Send = {
+/* Every button that sends a command. It submits its form, or else calls `onClick`.
+   It is off until the page is live: the browser would send the form itself, and
+   there is nobody to receive it. While a command is on its way it only looks and
+   reads as off, since a button that is disabled loses the focus. */
+module Button = {
   @xote.component
-  let make = (~label: string, ~state: Signal.t<Kit.Action.state<Ticket.error>>) => {
+  let make = (
+    ~label: string,
+    ~state: Signal.t<Kit.Action.state<Ticket.error>>,
+    ~class: string="",
+    ~onClick: option<unit => unit>=?,
+  ) => {
     let isLive = Signal.make(false)
     View.onMount(() => Signal.set(isLive, true))
-    <button type_="submit" disabled={() => !Signal.get(isLive) || Signal.get(state) == Sending}>
+    let isSending = Computed.make(() => Signal.get(state) == Sending ? "true" : "false")
+    <button
+      type_={onClick == None ? "submit" : "button"}
+      class
+      disabled={() => !Signal.get(isLive)}
+      attrs=[("aria-disabled", MaybeSignal.reactive(isSending))]
+      onClick={_ => onClick->Option.forEach(act => act())}
+    >
       {View.text(label)}
     </button>
   }

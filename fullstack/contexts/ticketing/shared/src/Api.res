@@ -15,14 +15,12 @@ let tickets: Kit.Query.t<Ticket.filter, array<Ticket.summary>> = {
   output: Kit.Codec.array(TicketCodec.summary),
 }
 
-let desk: Kit.Query.t<unit, Ticket.desk> = {
-  name: "ticketing.desk",
+/* Who is asking, and whom a ticket can be given to. */
+let people: Kit.Query.t<unit, Ticket.people> = {
+  name: "ticketing.people",
   input: Kit.Codec.unit,
-  output: TicketCodec.desk,
+  output: TicketCodec.people,
 }
-
-/* Add every query here: the server checks when it starts that each is answered. */
-let queries = [ticket.name, tickets.name, desk.name]
 
 let commands: Kit.Commands.t<Ticket.command, Ticket.error> = {
   context: "ticketing",

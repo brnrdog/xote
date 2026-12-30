@@ -60,7 +60,7 @@ let migrations = [
 let userOfRow = (row): Accounts.User.t =>
   switch row {
   | dict{"id": JSON.String(id), "name": JSON.String(name), "role": JSON.String(role)} =>
-    switch Accounts.User.roleOfName(role) {
+    switch Accounts.UserCodec.role.decode(String(role)) {
     | Some(role) => {id, name, role}
     | None => JsError.throwWithMessage(`Account ${id} has the unknown role "${role}".`)
     }

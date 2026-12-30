@@ -25,7 +25,7 @@ check("filter", TicketCodec.filter, [
   {status: Some(Open), assignment: Some(Me), text: "a"},
   {status: Some(Closed), assignment: Some(Unassigned), text: ""},
 ])
-check("desk", TicketCodec.desk, [{me: Agent(ada), agents: [ada]}, {me: Customer(ada), agents: []}])
+check("people", TicketCodec.people, [{me: Agent(ada), agents: [ada]}, {me: Customer(ada), agents: []}])
 check(
   "command",
   TicketCodec.command,
@@ -59,6 +59,6 @@ test("an address and its filter agree", () =>
 test("a screen's needs are a value", () =>
   equal(
     TicketDetail.screen("t1").questions,
-    [{query: "ticketing.ticket", input: String("t1")}, {query: "ticketing.desk", input: Null}],
+    [{query: "ticketing.ticket", input: String("t1")}, {query: "ticketing.people", input: Null}],
   )
 )

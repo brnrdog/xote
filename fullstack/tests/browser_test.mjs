@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
 import { loadPlaywright, signIn, startServer, stopServers } from "./harness.mjs";
 
@@ -33,18 +35,24 @@ const holdCommands = async (page) => {
   return release;
 };
 
-test("the page arrives rendered, and hydration keeps its elements", async () => {
-  const { page, problems } = await person("ada", "/tickets/t1");
-  const html = await (await page.request.get(`${server.url}/tickets/t1`)).text();
-  assert.match(html, /<h1[^>]*>.*Cannot print invoices/);
-
-  /* Marks the server's elements before the script runs. */
+/* Holds the page's script until `release` is called. */
+const holdScript = async (page) => {
   let release;
   const released = new Promise((resolve) => (release = resolve));
   await page.route("**/assets/client.js*", async (route) => {
     await released;
     await route.continue();
   });
+  return release;
+};
+
+test("the page arrives rendered, and hydration keeps its elements", async () => {
+  const { page, problems } = await person("ada", "/tickets/t1");
+  const html = await (await page.request.get(`${server.url}/tickets/t1`)).text();
+  assert.match(html, /<h1[^>]*>.*Cannot print invoices/);
+
+  /* Marks the server's elements before the script runs. */
+  const release = await holdScript(page);
   await page.reload({ waitUntil: "commit" });
   await page.getByLabel("Reply", { exact: true }).fill("typed early");
   await page.evaluate(() => {
@@ -303,12 +311,7 @@ test("a customer opens a ticket: checked while typing, once, and seen by an agen
 
 test("text typed into the new-ticket form before the script runs is kept", async () => {
   const { page, context } = await person("carl");
-  let release;
-  const released = new Promise((resolve) => (release = resolve));
-  await page.route("**/assets/client.js*", async (route) => {
-    await released;
-    await route.continue();
-  });
+  const release = await holdScript(page);
   await page.goto(`${server.url}/tickets/new`, { waitUntil: "commit" });
   await page.getByLabel("Subject").fill("Early bird");
   /* Nobody could receive the form yet. */
@@ -364,7 +367,7 @@ test("filters and search combine, live in the address, and work without a script
   await own.remove();
 });
 
-test("an agent gives a ticket to another one, and focus is never lost", async () => {
+test("an agent gives a ticket to another one, and the heading takes over from a button that goes", async () => {
   const own = await startServer();
   const { page, problems, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
   const focused = () => page.evaluate(() => document.activeElement.textContent);
@@ -387,6 +390,126 @@ test("an agent gives a ticket to another one, and focus is never lost", async ()
   assert.deepEqual(problems, []);
   await context.close();
   await own.remove();
+});
+
+test("the keyboard keeps its place through every command, sent or refused", async () => {
+  const own = await startServer();
+  const { page, problems, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
+  const focused = () => page.evaluate(() => document.activeElement.textContent);
+  /* Two frames: Chromium takes the focus off a hidden element late. */
+  const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const press = async (name) => {
+    await page.getByRole("button", { name, exact: true }).focus();
+    await page.keyboard.press("Enter");
+  };
+  await press("Assign");
+  await until(async () => (await assignee(page).textContent()) === "Grace", "Grace");
+  await frames();
+  assert.equal(await focused(), "Cannot print invoices");
+
+  const release = await holdCommands(page);
+  const reply = page.getByLabel("Reply", { exact: true });
+  await reply.fill("On my way.");
+  await press("Send reply");
+  await frames();
+  assert.equal(await focused(), "Send reply");
+  release();
+  await until(async () => (await reply.inputValue()) === "", "the form to clear");
+  assert.equal(await focused(), "Send reply");
+  assert.deepEqual(problems, []);
+  await context.close();
+  await own.remove();
+});
+
+test("a second assignment waits visibly for the first", async () => {
+  const own = await startServer();
+  const { page, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
+  const release = await holdCommands(page);
+  const assign = page.getByRole("button", { name: "Assign", exact: true });
+  await page.getByRole("button", { name: "Assign to me" }).click();
+  assert.equal(await assign.getAttribute("aria-disabled"), "true");
+  release();
+  await until(async () => (await assign.getAttribute("aria-disabled")) === "false", "the first");
+  await assign.click();
+  await until(async () => (await assignee(page).textContent()) === "Grace", "the second");
+  await context.close();
+  await own.remove();
+});
+
+test("a command that finishes later leaves the person where they went", async () => {
+  const { page, problems, context } = await person("carl", "/tickets/new");
+  await page.getByLabel("Subject").fill("Late one");
+  await page.getByLabel("What is the problem?").fill("Slow line.");
+  const release = await holdCommands(page);
+  const settled = page.waitForResponse("**/_command");
+  await page.getByRole("button", { name: "Open ticket" }).click();
+  await page.getByRole("link", { name: "Support desk" }).click();
+  await page.getByRole("link", { name: "Cannot print invoices" }).click();
+  const reply = page.getByLabel("Reply", { exact: true });
+  await reply.fill("half a sentence");
+  release();
+  await (await settled).finished();
+  /* Long enough for a wrong turn to show. */
+  await page.waitForTimeout(300);
+  assert.equal(page.url(), `${server.url}/tickets/t1`);
+  assert.equal(await reply.inputValue(), "half a sentence");
+  await page.getByRole("link", { name: "Support desk" }).click();
+  await page.getByRole("link", { name: "Late one" }).waitFor();
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test("going back before the next screen arrives keeps what was typed", async () => {
+  const { page, problems, context } = await person("carl", "/tickets/t1");
+  const reply = page.getByLabel("Reply", { exact: true });
+  await reply.fill("half a sentence");
+  await page.route("**/_live*", () => {});
+  await page.getByRole("link", { name: "Support desk" }).click();
+  await page.getByRole("status").getByText("Loading…").waitFor();
+  await page.goBack();
+  await until(async () => (await page.getByRole("status").textContent()) === "", "the page to settle");
+  await page.waitForTimeout(300);
+  assert.equal(await reply.inputValue(), "half a sentence");
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test("before the script runs no button can lose what was typed", async () => {
+  const { page, context } = await person("ada", "/tickets/t1");
+  const release = await holdScript(page);
+  await page.goto(`${server.url}/tickets/t1`, { waitUntil: "commit" });
+  await page.getByLabel("Reply", { exact: true }).fill("draft");
+  const sending = page.locator("main button");
+  assert.ok((await sending.count()) >= 2);
+  for (const button of await sending.all()) assert.equal(await button.isDisabled(), true, await button.textContent());
+  release();
+  for (const button of await sending.all()) await until(() => button.isEnabled(), "the button to be on");
+  assert.equal(await page.getByLabel("Reply", { exact: true }).inputValue(), "draft");
+  await context.close();
+});
+
+test("two messages of one person at the same moment are both shown", async () => {
+  const own = await startServer();
+  const db = new DatabaseSync(join(own.directory, "desk.sqlite"));
+  db.exec("INSERT INTO messages SELECT ticket_id, 1, author_id, author_name, at, 'twin' FROM messages WHERE ticket_id = 't1'");
+  db.close();
+  const { page, context } = await signIn(browser, own.url, "carl", "/tickets/t1");
+  await page.getByRole("link", { name: "Support desk" }).click();
+  await page.getByRole("link", { name: "Cannot print invoices" }).click();
+  await page.locator(".messages .text", { hasText: "twin" }).waitFor();
+  assert.deepEqual(await page.locator(".messages .text").allTextContents(), ["The print button does nothing.", "twin"]);
+  await context.close();
+  await own.remove();
+});
+
+test("nothing is wider than a screen of 320 pixels", async () => {
+  const { page, context } = await person("carl");
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/tickets", "/tickets/new", "/tickets/t3", "/nope"]) {
+    await page.goto(server.url + path);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320, path);
+  }
+  await context.close();
 });
 
 test("a real deploy: a new bundle behind the same address", async () => {

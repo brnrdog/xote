@@ -16,19 +16,21 @@ type status = Settled | Loading | Offline | Outdated
 type problem =
   | /** No response. It may have been carried out. */ Unreachable
   | /** The app or the person signed in has changed. Not carried out. */ Outdated
-  | /** This viewer may not send it. Not carried out. */ Denied(Denied.t)
-  | /** A fault. The server's log has the details under this reference. */ Crashed(string)
+  | /** This viewer may not send it, or there was a fault. Not carried out. */ Denied(Denied.t)
 
-type outcome = Done | Refused(JSON.t) | Unsent(problem)
+type outcome = Done | Refused(JSON.t) | NotDone(problem)
 
 type t = {
   status: Signal.t<status>,
   /** Never rejects. The function shows the answers that came with the reply, on
       every page of the screen. `false`, and nothing written, if it could not. */
   send: (~context: string, JSON.t) => promise<(outcome, unit => bool)>,
+  /** Whether the person has gone on to another screen, or been sent away. */
+  isLeft: unit => bool,
 }
 
 let onServer = (): t => {
   status: Signal.make(Settled),
   send: (~context as _, _) => Promise.make((_, _) => ()),
+  isLeft: () => false,
 }

@@ -6,6 +6,7 @@
       "dir": "src",
       "public": [
         "User",
+        "UserCodec",
         "Api",
         "SignIn"
       ]
@@ -33,6 +34,9 @@
   "jsx": {
     "version": 4,
     "module": "XoteJSX"
+  },
+  "warnings": {
+    "error": "+9"
   },
   "ppx-flags": [
     "xote-ppx/ppx/ppx"

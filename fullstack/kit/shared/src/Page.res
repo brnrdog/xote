@@ -85,7 +85,7 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
   let outcome = (outcome: Connection.outcome): Action.state<'error> =>
     switch outcome {
     | Done => Done
-    | Unsent(problem) => Unsent(problem)
+    | NotDone(problem) => NotDone(problem)
     | Refused(json) =>
       switch commands.error.decode(json) {
       | Some(error) => Refused(error)
@@ -95,7 +95,7 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
               json,
             )}`,
         )
-        Unsent(Crashed("this browser"))
+        NotDone(Denied(Failed("this browser")))
       }
     }
 
@@ -115,7 +115,7 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
       }
       Signal.set(state, next)
     })
-    if next == Done {
+    if next == Done && !connection.isLeft() {
       onDone()
     }
   }

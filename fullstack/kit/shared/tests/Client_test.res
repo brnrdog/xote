@@ -68,7 +68,7 @@ let open_ = (~path="/a", ~shown=answered(~number=1, ~path, Ok(String("first"))))
   }
   let at = pathname => {Router.pathname, search: "", hash: ""}
   let location = Signal.make(at(path))
-  let client = Client.make(app, ~browser, ~location, {stamp: "s", shown})
+  let client = Client.make(app, ~browser, ~location, {stamp: "s", answered: shown})
   /* What the root of a page does: it follows the screen, and renders it. */
   Effect.run(() => {
     let {opened} = Signal.get(Client.shown(client))
@@ -247,7 +247,7 @@ testAsync("a command that cannot be encoded leaves the button as it was", async 
 
 let act = tab => (tab.page.contents->Option.getOrThrow)->Page.action(commands)
 let reply = async (tab, result, shown) => {
-  (tab.posts[0]->Option.getOrThrow)(Codec.print(Wire.reply, {result, shown}))
+  (tab.posts[0]->Option.getOrThrow)(Codec.print(Wire.reply, {result, answered: shown}))
   await settle()
 }
 
@@ -293,5 +293,44 @@ testAsync("without a reply, nobody claims to know what happened", async () => {
   action.run("x")
   (tab.posts[0]->Option.getOrThrow)("<html>Bad gateway</html>")
   await settle()
-  equal(Signal.peek(action.state), Unsent(Unreachable))
+  equal(Signal.peek(action.state), NotDone(Unreachable))
+})
+
+testAsync("`onDone` is for whoever is still there", async () => {
+  let done = ref(0)
+  let sent = leave => {
+    let tab = open_()
+    act(tab).run("x", ~onDone=() => done := done.contents + 1)
+    leave(tab)
+    tab->reply(Done, None)
+  }
+  await sent(_ => ())
+  equal(done.contents, 1)
+  /* Asked for another screen, which is still on its way. */
+  await sent(tab => tab.goTo("/b"))
+  equal(done.contents, 1)
+  let tab = open_()
+  act(tab).run("x", ~onDone=() => done := done.contents + 1)
+  tab.goTo("/b")
+  tab->stream(1)->push(answered(~number=1, ~path="/b", Ok(String("b"))))
+  await settle()
+  await tab->reply(Done, None)
+  equal(done.contents, 1)
+})
+
+testAsync("going back before the next screen is there keeps the old one as it was", async () => {
+  let tab = open_()
+  let before = Signal.peek(Client.shown(tab.client))
+  tab.goTo("/b")
+  tab.goTo("/a")
+  await settle()
+  equal(Signal.peek(Client.shown(tab.client)) === before, true)
+  equal((status(tab), openStreams(tab)), (Settled, ["/a"]))
+  /* It is still kept up to date, and the next screen can still be opened. */
+  tab->stream(0)->push(answered(~number=2, ~path="/a", Ok(String("second"))))
+  equal(title(tab), "second")
+  tab.goTo("/b")
+  tab->stream(2)->push(answered(~number=2, ~path="/b", Ok(String("b"))))
+  await settle()
+  equal((title(tab), openStreams(tab)), ("b", ["/b"]))
 })
