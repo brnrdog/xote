@@ -1,0 +1,51 @@
+# AGENTS.md
+
+A support desk on Xote. Read [`README.md`](./README.md) first: it has the model, a trace from click to storage, and how to add things.
+
+## Commands
+
+```bash
+npm install
+npm test             # everything, about a minute
+npm run test:domain  # rules, codecs, pages: seconds
+npm run check        # boundaries and bundle, after `npm run build`
+npm start
+```
+
+Edit `.res`, never `.res.mjs`. Both `Browser` tests and `npm start` use the built bundle: `npm test` and `npm start` build it, `node --test` does not.
+
+## Where things live
+
+- Rules of a context: `contexts/<name>/shared/src/<Thing>.res`. Data and pure functions only.
+- Its contract: `Api.res` and `…Codec.res` beside it. Its words: `…Text.res`. Its addresses: `…Url.res`.
+- Its screens: beside those. What its forms share: `TicketForm.res`.
+- Its server side: `contexts/<name>/server/src/Service.res` and `…Store.res`.
+- Which address shows which screen: `app/ui/src/App.res`. How contexts meet: `app/server/src/Wiring.res`.
+- Example data: `app/server/src/Seed.res`. It fills an empty database only: delete `data/` to see a change.
+- Style: `app/ui/src/app.css`.
+- Tests: `tests/` beside each `src/`. Whole app: `tests/server_test.mjs`, `tests/browser_test.mjs`.
+
+## Rules
+
+The first four are checked by `npm run check`. Nothing checks the others.
+
+1. A context does not refer to another context. What it needs from outside is an argument, passed in `Wiring.res`.
+2. A domain module uses no clock, signal, kit or binding.
+3. Nothing mutable at module level: every request would share it.
+4. In a component, `Effect.run` goes inside `View.onMount`. Elsewhere it would run on the server, for ever.
+5. In JSX, an `if` or `switch` reads a `page->Page.select(…)`, never `page.data`. Text and attributes read `page.data`.
+6. Forms go outside conditions. To make one disappear use `hidden`, and not while it holds text or a message.
+7. The root of a row in `View.For` is an element: `<li> <Row /> </li>`.
+8. A field's `value` is not bound to a signal. Use `TicketForm.Field`.
+9. Reading is `Async`, and the kit does it: declare needs. A command is a plain promise: use `Page.action`. Do not start one from a computed or an effect.
+10. The server decides. What the browser hides or assumes comes from the same `decide`.
+
+## Pitfalls
+
+- The compiler does not check that a codec's `decode` knows every case. The round-trip test does, if you add a value.
+- Nor does it check SQL. The contract test in `TicketStore_test.res` runs on both stores.
+- `~assume` can be applied to data that already has the change. Setting a value twice is fine, adding a message twice is not.
+- A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.
+- `@xote.component` and `.resi` do not go together: the PPX fails with `End_of_file`.
+- A module that another package uses has to be under `public` in `rescript.json`.
+- After changing Xote's own `src/`, run `npm install` here: it is a packed copy.

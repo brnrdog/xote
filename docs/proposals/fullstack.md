@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Three designs were compared and reviewed, and **Design C is chosen**. Its first slice, "assign a ticket", runs in [`fullstack/`](../../fullstack/). The rest of the app is not built. Samples under Design C are shortened from the code; those under A and B were never built. |
+| **Status** | Three designs were compared and reviewed, and **Design C is chosen**. The complete app runs in [`fullstack/`](../../fullstack/). Samples under Design C are shortened from the code; those under A and B were never built. |
 | **Scope** | A proof of concept in its own directory, `fullstack/`. One correction to Xote was needed, see [Changes to Xote](#changes-to-xote). |
 | **Decisions** | [`fullstack-decisions.md`](./fullstack-decisions.md) |
 | **Reviews** | [`fullstack-reviews/`](./fullstack-reviews/) |
@@ -472,9 +472,7 @@ latest answers and nothing else. After a command, the server answers the
 questions again: in the command's own response for the sender, and down an open
 stream for everyone else.
 
-The code below is that of `fullstack/`, shortened. `OpenNew`, drafts and the
-form for a new ticket are designed here and not built yet: they come with the
-complete app.
+The code below is that of `fullstack/`, shortened.
 
 ### Assign a ticket
 
@@ -486,21 +484,23 @@ type person = {id: string, name: string}
 type actor = Agent(person) | Customer(person)
 type status = Open | Closed
 
+type draft = {subject: string, text: string}
 type action = OpenNew(draft) | Assign({agentId: string}) | Reply({text: string}) | Close
 type command = {ticketId: string, action: action} /* the browser makes the id of a new ticket */
 
-type field = Subject | Body | ReplyText
+type field = Subject | Text | ReplyText
 type error =
   | Invalid(array<(field, string)>)
   | NoSuchTicket
-  | AlreadyExists
   | TicketClosed
   | AgentsOnly
-  | CustomersOnly
   | UnknownAgent
   | AlreadyAssigned
+  | CustomersOnly
+  | BadId
+  | AlreadyExists
 
-/* What the rule needs to know besides the ticket. */
+/* What a rule needs to know besides the ticket. */
 type facts = {by: actor, at: float, agents: array<person>}
 
 let canSee = (ticket, actor) =>
@@ -509,27 +509,27 @@ let canSee = (ticket, actor) =>
   | Customer({id}) => ticket.customer.id == id
   }
 
-let decide = (current: option<t>, command: command, facts: facts): result<t, error> =>
-  switch (command.action, current) {
-  | (_, Some(ticket)) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
-  | (OpenNew(draft), None) => openNew(command.ticketId, draft, facts)
-  /* The same person sending the same thing twice: a retry, not a clash. */
-  | (OpenNew(draft), Some(ticket)) => ticket.draft == draft ? Ok(ticket) : Error(AlreadyExists)
-  | (_, None) => Error(NoSuchTicket)
-  | (_, Some({status: Closed})) => Error(TicketClosed)
-  | (Assign({agentId}), Some(ticket)) =>
+let decide = (current: option<t>, {ticketId, action}, facts): result<t, error> =>
+  switch (current, action) {
+  | (None, OpenNew(draft)) => openNew(ticketId, draft, facts)
+  | (None, Assign(_) | Reply(_) | Close) => Error(NoSuchTicket)
+  | (Some(ticket), _) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
+  /* The same command again is fine: the first reply to it may have been lost. */
+  | (Some(ticket), OpenNew(draft)) => … /* Ok(ticket) if it was opened with this draft */
+  | (Some({status: Closed}), Assign(_) | Reply(_) | Close) => Error(TicketClosed)
+  | (Some(ticket), Assign({agentId})) =>
     switch (facts.by, facts.agents->Array.find(agent => agent.id == agentId)) {
     | (Customer(_), _) => Error(AgentsOnly)
     | (Agent(_), None) => Error(UnknownAgent)
     | (Agent(_), Some(agent)) if ticket.assignee == Some(agent) => Error(AlreadyAssigned)
     | (Agent(_), Some(agent)) => Ok({...ticket, assignee: Some(agent), updatedAt: facts.at})
     }
-  | (Reply({text}), Some(ticket)) => reply(ticket, text, facts)
-  | (Close, Some(ticket)) => Ok({...ticket, status: Closed, updatedAt: facts.at})
+  | (Some(ticket), Reply({text})) => … /* replyProblems, then a message more */
+  | (Some(ticket), Close) => Ok({...ticket, status: Closed, updatedAt: facts.at})
   }
 ```
 
-The first case is the read rule. A stranger gets the same `NoSuchTicket` for a
+The third case is the read rule. A stranger gets the same `NoSuchTicket` for a
 foreign ticket as for one that does not exist, whatever the command.
 
 **Contract**, in `ticketing/shared/Api.res`. A query is a value, because each
@@ -537,22 +537,22 @@ has its own answer type. All commands of the context are one value, because
 `command` is already a variant:
 
 ```rescript
-let ticket = Query.make(~name="ticketing.ticket", ~input=Codec.string, ~output=TicketCodec.ticket)
-let tickets = Query.make(
-  ~name="ticketing.tickets",
-  ~input=TicketCodec.filter,
-  ~output=Codec.array(TicketCodec.summary),
-)
+let ticket: Query.t<string, Ticket.t> = {
+  name: "ticketing.ticket",
+  input: Codec.string,
+  output: TicketCodec.ticket,
+}
+let tickets: Query.t<Ticket.filter, array<Ticket.summary>> = …
 /* {me: actor, agents: array<person>}. `agents` is empty for a customer. */
-let desk = Query.make(~name="ticketing.desk", ~input=Codec.unit, ~output=TicketCodec.desk)
+let desk: Query.t<unit, Ticket.desk> = …
 
-let queries = [Query.name(ticket), Query.name(tickets), Query.name(desk)]
+let queries = [ticket.name, tickets.name, desk.name]
 
-let commands = Commands.make(
-  ~context="ticketing",
-  ~command=TicketCodec.command,
-  ~error=TicketCodec.error,
-)
+let commands: Commands.t<Ticket.command, Ticket.error> = {
+  context: "ticketing",
+  command: TicketCodec.command,
+  error: TicketCodec.error,
+}
 ```
 
 Codecs, in `TicketCodec.res`. A variant is an object with a `type`. `Kit.Codec` is
@@ -667,37 +667,42 @@ update: async (id, rule) => {
 ```rescript
 type data = {ticket: Ticket.t, desk: Ticket.desk}
 
-let assigned = (data, command, ~at) =>
-  Ticket.decide(Some(data.ticket), command, {by: data.desk.me, at, agents: data.desk.agents})
+let decide = (data, action, ~at) =>
+  Ticket.decide(
+    Some(data.ticket),
+    {ticketId: data.ticket.id, action},
+    {by: data.desk.me, at, agents: data.desk.agents},
+  )
 
-module AssignToMe = {
+/* The page's data as it will be if the server agrees. */
+let assume = (data, action, ~at) =>
+  switch decide(data, action, ~at) {
+  | Ok(ticket) => {...data, ticket}
+  | Error(_) => data
+  }
+
+module Assign = {
   @xote.component
-  let make = (~page: Page.t<data>) => {
+  let make = (~page: Page.t<data>, ~heading) => {
     let {ticket, desk} = Signal.peek(page.data)
-    let command: Ticket.command = {
-      ticketId: ticket.id,
-      action: Assign({agentId: Ticket.personOf(desk.me).id}),
-    }
+    let me = Ticket.personOf(desk.me)
     let action = page->Page.action(Api.commands)
-    let allowed = page->Page.select(data => assigned(data, command, ~at=0.)->Result.isOk)
-
+    let canAssign = (data, agent: Ticket.person) =>
+      decide(data, Assign({agentId: agent.id}), ~at=0.)->Result.isOk
+    let isForMe = page->Page.select(canAssign(_, me))
+    let assign = agentId => {
+      let what = Ticket.Assign({agentId: agentId})
+      let at = Date.now()
+      action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
+      keepFocus(heading)
+    }
     <div>
-      {if Signal.get(allowed) {
-        <button
-          onClick={_ => {
-            let at = Date.now()
-            action.run(command, ~assume=data =>
-              switch assigned(data, command, ~at) {
-              | Ok(ticket) => {...data, ticket}
-              | Error(_) => data
-              }
-            )
-          }}>
-          {"Assign to me"}
-        </button>
+      {if Signal.get(isForMe) {
+        <button onClick={_ => assign(me.id)}> {"Assign to me"} </button>
       } else {
         View.null()
       }}
+      … /* a form with a select of the other agents, which calls `assign` too */
       <Outcome state=action.state refused=TicketText.error />
     </div>
   }
@@ -705,12 +710,12 @@ module AssignToMe = {
 
 module Content = {
   @xote.component
-  let make = (~page: Page.t<data>) => … /* title, messages, <AssignToMe page />, reply form */
+  let make = (~page: Page.t<data>) => … /* title, messages, <Assign page heading />, reply form */
 }
 
 let screen = id =>
   Screen.make(
-    ~title=data => data.ticket.draft.subject,
+    ~title=data => data.ticket.subject,
     ~needs=Needs.both(Needs.ask(Api.ticket, id), Needs.ask(Api.desk, ()))->Needs.map(
       ((ticket, desk)) => {ticket, desk},
     ),
@@ -730,7 +735,7 @@ the button when the answer would be no, and it is the optimistic update. After
 let screen = (location: Router.location) =>
   switch Location.segments(location) {
   | [] | ["tickets"] => Shell.frame(TicketList.screen(TicketUrl.filterOf(location)))
-  | ["tickets", "new"] => Shell.frame(NewTicket.screen())
+  | ["tickets", "new"] => Shell.frame(NewTicket.screen)
   | ["tickets", id] => Shell.frame(TicketDetail.screen(id))
   | ["sign-in"] => SignIn.screen(~next=…, ~failed=…) /* from the query string */
   | _ => Kit.Screen.denied(NotFound) /* shown by `denied` below, with status 404 */
@@ -739,7 +744,7 @@ let screen = (location: Router.location) =>
 let app: Kit.App.t = {
   screen,
   denied: Shell.denied, /* Denied.t => Screen.t, for NotFound and Failed */
-  signIn: location => `/sign-in?next=${encodeURIComponent(Location.href(location))}`,
+  signIn: location => `/sign-in?next=${encodeURIComponent(location.pathname ++ location.search)}`,
 }
 ```
 
@@ -772,7 +777,7 @@ let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
     ~agents=async () => (await accounts.agents())->Array.map(personOf),
     ~actor=viewer => viewer->Option.map(actorOf), /* Accounts' user to Ticketing's actor */
   )
-  let server = Server.make({
+  Server.make({
     app: Desk.App.app,
     document: document => Document.make(~build=assets.build, document),
     build: assets.build, /* a hash of the script and the style sheet */
@@ -785,13 +790,12 @@ let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
       switch (request.method, Web.url(request).pathname) {
       | ("POST", "/sign-in") => Some(accounts.signIn(request, ~changed))
       | ("POST", "/sign-out") => Some(accounts.signOut(request, ~changed))
-      | ("GET", path) if path->String.startsWith("/assets/") =>
+      | ("GET" | "HEAD", path) if path->String.startsWith("/assets/") =>
         Some(Promise.resolve(assets.serve(path)))
       | _ => None
       },
     log,
   })
-  server.handle
 }
 ```
 
@@ -806,10 +810,10 @@ an answer, or two with one name, stops the process with a message such as
 
 | Step | Where |
 |---|---|
-| 1. Click runs `action.run({ticketId, action: Assign(…)})` | `TicketDetail.AssignToMe` |
+| 1. Click runs `action.run({ticketId, action: Assign(…)})` | `TicketDetail.Assign` |
 | 2. The assumption is added; `page.data` shows the assignee | `kit/shared/Page` |
 | 3. `POST /_command`, with the command encoded by `TicketCodec.command` | `Client.connection` in `kit/shared` |
-| 4. `Server.handle` finds no route of the app for it, and checks origin and stamp | `kit/server/Server`, made in `app/server/Wiring` |
+| 4. The server finds no route of the app for it, and checks origin and stamp | `kit/server/Server`, made in `app/server/Wiring` |
 | 5. The handler named `ticketing` decodes the command and reads the facts | `TicketingServer.Service.make` |
 | 6. `store.update` runs `Ticket.decide` in a transaction and writes the row | `TicketStore.sqlite`, `Ticket.decide` |
 | 7. The revision goes up; the sender's questions are answered; other streams are told | `kit/server/Server`, `kit/server/Live` |
@@ -845,7 +849,7 @@ parallel, so they can disagree for a moment, until the next push.
 |---|---|
 | `GET` any page | Finds the screen, awaits the answers to its questions in parallel, renders synchronously, and embeds the answers in the page |
 | `GET /_live?stamp&questions` | Server-sent events, always with status 200. The first message is the answers; then all of them again after each change |
-| `POST /_command` `{stamp, context, command, questions}` | `{result, shown: {revision, answers}}`: the outcome, and the sender's screen answered again. Status 422 for a refusal, 401, 404 or 500 when denied, 409 out of date |
+| `POST /_command` `{stamp, context, command, questions}` | `{result, shown: {revision, answers}}`: the outcome, and the sender's screen answered again. Status 422 for a refusal, 401, 404 or 500 when denied, 409 out of date, 400 or 500 with a reference for a fault. A body over the server's limit is the exception: plain text, with status 413 |
 
 A stream's messages are `answers` and `stale`. A denial is one of the answers.
 Out of date is a message and not a status, because `EventSource` reveals nothing about a response that is not a 200, and gives up
@@ -994,7 +998,7 @@ the answer is `stale`, with which of the two it was, and nothing else is sent or
 | What changed | Then |
 |---|---|
 | The viewer: signed out, signed in as someone else in another tab, or given another role | The page reloads at once, so nobody's data stays on show |
-| The build: a deploy | The shell says so and has a "Reload" link, drafts are kept, and the next navigation is a full page load |
+| The build: a deploy | The shell says so and has a "Reload" link, drafts are kept, and the next navigation is a full page load, also when it is the one that finds out |
 
 There is no attempt at compatibility between versions. Sign-in, sign-out and
 other changes in Accounts are not commands, so their routes call `changed()`,
@@ -1003,7 +1007,7 @@ closes its own streams first, or the news of its sign-out would overtake it.
 
 **A failed answer does not take the screen away.** On a page load it gives the
 `Failed` screen. In a push, what is shown stays, typed text included; the status
-says `Offline` and the client asks again after two seconds.
+says `Offline`, until an answer comes, and the client asks again every two seconds.
 
 **One place for each state.**
 
@@ -1016,11 +1020,14 @@ says `Offline` and the client asks again after two seconds.
 | Command not sent, denied or crashed | `Outcome`, once |
 | Denied, not found, or failed on a page load | `App.app`, once, with a status code on a page load |
 
-**Forms.** The browser holds the text of a field, and a signal made in the
-component body follows it through `onInput`. Submitting reads the form itself.
-Binding `value` to the signal would empty the field at hydration. `Ticket.validate: draft => array<(field, string)>` is part of the domain.
-The form shows its messages as the user types, and `decide` calls the same
-function on the server.
+**Forms.** Text is a signal made in the component body. Binding a field's `value`
+to it would empty the field at hydration, so `TicketForm.Field` connects the two
+in `View.onMount`: first it reads what is in the field by then, and from there on
+each follows the other. `Ticket.draftProblems: draft => array<(field, string)>`
+is part of the domain. After the first attempt to send, the form shows its
+messages as the user types, and `decide` calls the same function on the server.
+The button is disabled until the page is live, since nobody else could receive
+the form. A search is a plain `GET` form and works without a script.
 
 **Embedding.** Answers go in `<script type="application/json">` with every `<`
 written as `\u003c`. It is data and never executes, so the page has a
@@ -1067,7 +1074,7 @@ existing screen meets six: the action variant, its codec, `decide`, `page`,
   while a tab is hidden. A proxy that buffers long responses breaks navigation as
   well as updates.
 - **Questions travel in a URL.** Node refuses one above roughly 16,000 characters.
-- **Nothing but links and sign-in works before hydration**, or without
+- **Nothing but links, sign-in and searching works before hydration**, or without
   JavaScript.
 - **Changing a filter replaces the screen**, so a search box that navigates as
   one types would lose focus.
@@ -1076,7 +1083,8 @@ existing screen meets six: the action variant, its codec, `decide`, `page`,
 - **A failed decode names the query and not the field.**
 - **Nothing limits the streams.** Review 2a opened 400 without signing in.
 - **A stream that can never work is asked for every two seconds for ever**, such
-  as one whose address is too long, and the page says "No connection".
+  as one whose address is too long, and the page says that the server cannot be
+  reached or is in trouble, which is all it knows.
 - **One slow thing stops the whole process.** `node:sqlite` waits for a locked
   file synchronously, up to its `busy_timeout`, and so does hashing a password.
 - **An open page does not notice that its session has expired** until the next
@@ -1162,10 +1170,11 @@ now says what the code does.
   sender's own response is back. The order of revisions makes this harmless, but
   a test must wait for each side by itself.
 - **The button that assigns disappears when it works, and the keyboard focus goes
-  with it** to the top of the document. Not solved.
+  with it** to the top of the document. `TicketDetail.keepFocus` now moves it to
+  the heading. When somebody else's change removes the button, it is still lost.
 - **A bound field loses what was typed before hydration.** The design kept drafts
   in signals and bound `value` to them. The node stays the same, and the signal
-  writes its empty text into it. The form now leaves the text to the browser.
+  writes its empty text into it. The form now reads the field before anything writes to it.
 - **The PPX cannot compile an interface file.** With `xote-ppx` 7.3.1 any `.resi`
   in a package that uses the PPX fails with `End_of_file`. The kit has its
   interfaces because it does without `@xote.component`. The contexts have none, so
@@ -1180,10 +1189,25 @@ now says what the code does.
 - **Tests that pass prove little until something is broken on purpose.** Ten
   mutations of the kit went unnoticed. Each new test was checked against the
   fault it is meant to find.
-- **The kit is larger than the feature.** 2,060 lines with interfaces. The
-  corrections after review 2a removed four files and still did not make it
-  smaller: `Client` is 315 lines, as long as before, with less to hold in the
-  head. The whole client is about 25 kB gzipped, Xote included.
+- **The kit is larger than the feature.** 2,060 lines with interfaces after the
+  slice, 1,889 with the complete app, which added nothing to it. What went:
+  interfaces that repeated a whole file, and three functions with one caller or
+  none. The whole client is about 27 kB gzipped, Xote included.
+
+## What the complete app taught
+
+- **The model held for the rest**: a form with validation, a list with
+  filters, and two roles needed no new concept and no change to the kit.
+- **A filter exists twice**, in `Ticket.matches` and in SQL. The store's contract
+  test compares the two for every combination. The text is matched outside SQL,
+  because SQLite ignores the case of the letters a to z only.
+- **"Forbidden" is not one thing.** A foreign ticket is not found, a command is
+  refused in the context's words, and an agent at `/tickets/new` gets the screen
+  with a sentence instead of the form, with status 200. The kit needs no case
+  for it.
+- **A form that several components share is the context's own.** `TicketForm` has
+  the field and the button. It is not in the kit, because a second context would
+  have to show first that it wants the same.
 
 There is a ninth package, `kit/testing`: a twelve-line binding to `node:test`.
 

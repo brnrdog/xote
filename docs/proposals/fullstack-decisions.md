@@ -235,6 +235,48 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Rejected.** Fixing it here, or adding the suite to CI, which would turn it red.
 - **Gave up.** `npm test` in the root stops at that test.
 
+## 34. The browser makes the id of a new ticket
+
+- **Decision.** 32 random hexadecimal digits from `crypto.getRandomValues`, one id for each form. `decide` checks the form of the id, and accepts the same draft under the same id again.
+- **Why.** The sender knows where to go without an answer from the command, and sending again after a lost reply opens nothing twice.
+- **Rejected.** Letting commands return values, which adds a codec to each. `crypto.randomUUID`, which browsers offer on HTTPS and `localhost` only.
+- **Gave up.** An id that is taken can be told from a free one.
+
+## 35. An agent at `/tickets/new` gets a sentence, not a status
+
+- **Decision.** The screen says "Only customers open tickets." with status 200. The list shows agents no link to it.
+- **Why.** Who opens tickets is a rule of Ticketing and has its words there already. The command is refused by `decide` in any case.
+- **Rejected.** `Forbidden` in the kit's `Denied` (entry 32), and a query that exists to be denied.
+- **Gave up.** A 403 on that address.
+
+## 36. Text is matched outside SQL
+
+- **Decision.** The SQLite store filters by status, assignee and reader in SQL, and by text with `Ticket.includesText`.
+- **Why.** SQLite's `lower` and `LIKE` know the letters a to z only, and the two stores must agree.
+- **Rejected.** A full-text index, and registering a function with SQLite.
+- **Gave up.** Every ticket that matches the rest is read, and the list has no pages.
+
+## 37. Forms are off until the page is live
+
+- **Decision.** `TicketForm.Send` is disabled in the server's HTML. The field reads its early text when it goes live. Searching and signing in are plain HTML forms that work without a script.
+- **Why.** A form sent before that would load a page and lose the text. The search has an address as its result, so it needs no script.
+- **Rejected.** Commands by plain form posts: a second way to send the same thing.
+- **Gave up.** Opening, replying and assigning need JavaScript.
+
+## 38. Focus goes to the heading, and the context does it
+
+- **Decision.** `TicketDetail.keepFocus` moves the focus to the screen's heading if the button that was pressed is gone.
+- **Why.** Only the screen knows which place makes sense next. It is five lines.
+- **Rejected.** A general rule in the kit, which cannot tell a lost focus from none.
+- **Gave up.** The focus is still lost when somebody else's change removes the button.
+
+## 39. What left the kit
+
+- **Decision.** Interfaces that only repeated their file are merged into it: `Action`, `Answers`, `App`, `Codec`, `Commands`, `Connection`, `Denied`, `Location`, `Query`, `Reuse`, `Wire`, `Live`, `NodeHttp`, `Web`. `Query.make`, `Commands.make` and `Location.href` are gone. `Server.make` returns the function itself. The boundary check refuses the app's names in the kit.
+- **Why.** The kit was to become smaller, and a record written as a record needs no function to make it.
+- **Rejected.** Dropping `Browser.t`, `Reuse` or `Sqlite.migrate`, each of which holds up a promise the design makes.
+- **Gave up.** `Server.changed`: a change made by a timer has no way to tell the open screens. The compiler no longer hides a few helpers in those files.
+
 ## Findings of review 2a
 
 | Finding | Outcome |
@@ -259,6 +301,21 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 | 18 the check forbids a second domain module | Fixed |
 | 19 `HEAD` gives a 405 | Fixed |
 | Trace, size, hidden behaviour | The first gap has a comment. Four files are gone, and the kit is not smaller. The README's trace, and its account of focus, retry and reload, come with the complete app |
+
+## Findings of review 2b
+
+| Finding | Outcome |
+|---|---|
+| 1 a fault outside the handler looks like silence | Fixed: every fault of `/_command` is a `Crashed` reply with a reference. A command from another site is a 400 now, not a 403. A body over 1 MB still gets a plain 413 from `NodeHttp`, before the kit sees it |
+| 2 a fault in a stream has no reference | Fixed: logged like the others, and sent as a failed answer |
+| 3 early text does not count as written | Fixed: `TicketForm.Field` reads the field in `View.onMount`. Browser test |
+| 4 a navigation that finds out about a deploy | Fixed: it becomes a page load. Unit test |
+| 5 the status speaks every two seconds | Fixed: `Offline` lasts until an answer is shown, and its words cover both causes. Unit test |
+| 6 a slow sign-out | Improved: the streams come back after 30 s and not 5. Beyond that it is as before |
+| 7 a failing `encode` | Fixed for commands, with a unit test. A `Needs.map` that throws is not caught |
+| 8 `HEAD` in `/assets` | Fixed |
+| Not checked: a real deploy | Done: a browser test restarts the server on the same port with a changed bundle |
+| The samples ahead of the code | The code has caught up, and the samples follow it |
 
 ## Findings of phase 1
 
