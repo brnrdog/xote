@@ -61,8 +61,8 @@ test("a customer replies to their own ticket, and the text is trimmed", () =>
 )
 test("an empty or a huge reply is refused", () => {
   equal(replyProblems("  ")->Array.length, 1)
-  equal(replyProblems("a"->String.repeat(maxReplyLength + 1))->Array.length, 1)
-  equal(replyProblems("a"->String.repeat(maxReplyLength)), [])
+  equal(replyProblems("a"->String.repeat(maxTextLength + 1))->Array.length, 1)
+  equal(replyProblems("a"->String.repeat(maxTextLength)), [])
   equal(
     decide(Some(ticket), Reply({text: ""}), Agent(ada)),
     Error(Invalid([(ReplyText, "Write a reply first.")])),
@@ -72,4 +72,77 @@ test("agents see every ticket, customers their own", () => {
   equal(canSee(ticket, Agent(ada)), true)
   equal(canSee(ticket, Customer(carl)), true)
   equal(canSee(ticket, Customer(dora)), false)
+})
+
+/* Every command, by everyone, in every state. A line that is missing here is a
+   rule nobody decided on. */
+let newId = "0123456789abcdef0123456789abcdef"
+let draft = {subject: "Printer", text: "It is on fire."}
+let assigned = {...ticket, assignee: Some(grace)}
+let agent = Agent(ada)
+let owner = Customer(carl)
+let stranger = Customer(dora)
+let word = decided =>
+  switch decided {
+  | Ok(_) => "ok"
+  | Error(Invalid(_)) => "invalid"
+  | Error(NoSuchTicket) => "no such ticket"
+  | Error(TicketClosed) => "closed"
+  | Error(AgentsOnly) => "agents only"
+  | Error(CustomersOnly) => "customers only"
+  | Error(UnknownAgent) => "unknown agent"
+  | Error(AlreadyAssigned) => "already assigned"
+  | Error(AlreadyExists) => "already exists"
+  | Error(BadId) => "bad id"
+  }
+test("who may do what, and when", () => {
+  let states = [None, Some(ticket), Some(assigned), Some(closed)]
+  let row = (action, by) =>
+    states->Array.map(current =>
+      word(Ticket.decide(current, {ticketId: newId, action}, {by, at: 2., agents: [ada, grace]}))
+    )
+  let none = "no such ticket"
+  /*                                    none     open           assigned            closed */
+  equal(row(OpenNew(draft), agent), ["customers only", "customers only", "customers only", "customers only"])
+  equal(row(OpenNew(draft), owner), ["ok", "ok", "ok", "ok"])
+  equal(row(OpenNew(draft), stranger), ["ok", none, none, none])
+  equal(row(assignToGrace, agent), [none, "ok", "already assigned", "closed"])
+  equal(row(assignToGrace, owner), [none, "agents only", "agents only", "closed"])
+  equal(row(assignToGrace, stranger), [none, none, none, none])
+  equal(row(Reply({text: "Hi"}), agent), [none, "ok", "ok", "closed"])
+  equal(row(Reply({text: "Hi"}), owner), [none, "ok", "ok", "closed"])
+  equal(row(Reply({text: "Hi"}), stranger), [none, none, none, none])
+  equal(row(Close, agent), [none, "ok", "ok", "closed"])
+  equal(row(Close, owner), [none, "ok", "ok", "closed"])
+  equal(row(Close, stranger), [none, none, none, none])
+})
+
+let openAs = (~id=newId, ~current=None, draft) =>
+  Ticket.decide(current, {ticketId: id, action: OpenNew(draft)}, {by: owner, at: 1., agents: []})
+test("a customer opens a ticket of their own", () =>
+  equal(openAs({subject: " Printer ", text: "It is on fire.\n"}), Ok({...ticket, id: newId}))
+)
+test("opening the same ticket twice changes nothing, and another text is refused", () => {
+  equal(openAs(~current=Some(assigned), draft), Ok(assigned))
+  equal(openAs(~current=Some(ticket), {...draft, text: "Other"}), Error(AlreadyExists))
+})
+test("a new ticket needs both texts, and an id like the ones we make", () => {
+  equal(
+    openAs({subject: " ", text: ""}),
+    Error(Invalid([(Subject, "Give it a subject."), (Text, "Describe the problem.")])),
+  )
+  equal(word(openAs({...draft, subject: "a"->String.repeat(maxSubjectLength + 1)})), "invalid")
+  equal(word(openAs({...draft, subject: "a"->String.repeat(maxSubjectLength)})), "ok")
+  equal(openAs(~id="../t1", draft), Error(BadId))
+})
+test("a filter's parts all have to match", () => {
+  let mine = {...summary(ticket), assignee: Some(ada)}
+  let shown = filter => mine->matches(filter, ~by=agent)
+  equal(shown(everything), true)
+  equal(shown({status: Some(Open), assignment: Some(Me), text: " PRINT "}), true)
+  equal(shown({...everything, status: Some(Closed)}), false)
+  equal(shown({...everything, assignment: Some(Unassigned)}), false)
+  equal(shown({...everything, text: "scanner"}), false)
+  equal(mine->matches({...everything, assignment: Some(Me)}, ~by=Agent(grace)), false)
+  equal(summary(ticket)->matches({...everything, assignment: Some(Unassigned)}, ~by=agent), true)
 })

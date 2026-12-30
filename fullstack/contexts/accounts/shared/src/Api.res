@@ -2,6 +2,10 @@
    are forms, because they change who is asking. See `AccountsServer.Service`. */
 
 /* The person signed in. Denied to a visitor who is not. */
-let me = Kit.Query.make(~name="accounts.me", ~input=Kit.Codec.unit, ~output=UserCodec.user)
+let me: Kit.Query.t<unit, User.t> = {
+  name: "accounts.me",
+  input: Kit.Codec.unit,
+  output: UserCodec.user,
+}
 
-let queries = [Kit.Query.name(me)]
+let queries = [me.name]

@@ -3,7 +3,7 @@ What a screen needs to know, as a value. It lists its questions without asking
 them, so a test can compare them and the server can answer all of them at once.
 
 ```rescript
-let needs = Needs.both(Needs.ask(Api.ticket, id), Needs.ask(Api.desk, ()))
+let needs = Needs.both(Needs.ask(Api.note, id), Needs.ask(Api.me, ()))
 ```
 
 One need cannot depend on the answer to another. Where it would, make one query

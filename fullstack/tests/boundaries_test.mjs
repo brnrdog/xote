@@ -52,6 +52,7 @@ plant("the same for its tests", `${ticketing}/rescript.json`, depend("ticketing-
 plant("a context on another", `${ticketing}/rescript.json`, depend("accounts"), /contexts do not know each other/);
 plant("a context's server on another's", "contexts/ticketing/server/rescript.json", depend("accounts-server"), /contexts do not/);
 plant("the kit on a context", "kit/shared/rescript.json", depend("ticketing"), /the kit does not know/);
+plant("the kit speaking of a context", "kit/server/src/Live.res", append("/* As in Ticketing. */"), /speaks of "Ticketing"/);
 plant("a module that is not public", "app/ui/src/App.res", append("let x = Ticketing.TicketText.error"), /App\.res:\d+ .*TicketText.*not in "public"/);
 plant("the same through `open`", "app/server/src/Main.res", append("let x = Live.make"), /KitServer\.Live.*not in "public"/);
 plant("renaming a context", "app/server/src/Wiring.res", append("module T = Ticketing"), /renames all of Ticketing/);

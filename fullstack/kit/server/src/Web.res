@@ -1,3 +1,8 @@
+/***
+Bindings to the web-standard types a server is made of, and the few helpers a
+route needs. Everything here works in any runtime with `Request` and `Response`.
+*/
+
 module Headers = {
   type t
   @send external get: (t, string) => Null.t<string> = "get"
@@ -38,6 +43,7 @@ module Response = {
 type encoder
 @new external encoder: unit => encoder = "TextEncoder"
 @send external encode: (encoder, string) => Uint8Array.t = "encode"
+/** Text as UTF-8. */
 let bytes = {
   let encoder = encoder()
   text => encoder->encode(text)
@@ -57,10 +63,12 @@ let text = (~status, body) =>
     },
   )
 
+/** Status 303, so the browser follows with a `GET`. */
 let redirect = (~headers=dict{}, target) =>
   Response.make("", {status: 303, headers: Dict.assign(dict{"location": target}, headers)})
 
-/* A browser sends `Origin` with every POST. Only the host is compared, since the
+/** Whether a page of this site sent the request. Check it before any change.
+   A browser sends `Origin` with every POST. Only the host is compared, since the
    server may be behind a proxy that ends TLS. */
 let isSameOrigin = (request: Request.t) =>
   switch request.headers->Headers.get("origin") {

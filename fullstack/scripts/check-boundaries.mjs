@@ -196,6 +196,16 @@ export const boundaryProblems = (root) => {
     }
   }
 
+  /* The kit is for any app, so it does not speak of this one, not in comments either. */
+  const appWords = packages.filter(({ path }) => !path.startsWith("kit/")).map(({ namespace }) => namespace);
+  for (const { path } of packages.filter(({ path }) => path.startsWith("kit/"))) {
+    for (const file of filesIn(join(root, path))) {
+      const text = readFileSync(file, "utf8");
+      const found = text.match(new RegExp(`\\b(${appWords.join("|")}|tickets?)\\b`, "i"));
+      if (found && !file.includes("/lib/")) report(relative(root, file), text, found.index, `speaks of "${found[0]}". The kit does not know the app.`);
+    }
+  }
+
   /* Contexts may share a database, and not each other's tables. */
   const servers = packages.filter(({ context, isShared }) => context && !isShared);
   const textOf = ({ sources }) => sources.map((file) => readFileSync(file, "utf8")).join("\n");

@@ -2,30 +2,30 @@
    each is in `TicketingServer.Service`. */
 
 /* Denied as `NotFound` when the viewer may not see it. */
-let ticket = Kit.Query.make(
-  ~name="ticketing.ticket",
-  ~input=Kit.Codec.string,
-  ~output=TicketCodec.ticket,
-)
+let ticket: Kit.Query.t<string, Ticket.t> = {
+  name: "ticketing.ticket",
+  input: Kit.Codec.string,
+  output: TicketCodec.ticket,
+}
 
 /* Those the viewer may see, last changed first. */
-let tickets = Kit.Query.make(
-  ~name="ticketing.tickets",
-  ~input=TicketCodec.filter,
-  ~output=Kit.Codec.array(TicketCodec.summary),
-)
+let tickets: Kit.Query.t<Ticket.filter, array<Ticket.summary>> = {
+  name: "ticketing.tickets",
+  input: TicketCodec.filter,
+  output: Kit.Codec.array(TicketCodec.summary),
+}
 
-let desk = Kit.Query.make(
-  ~name="ticketing.desk",
-  ~input=Kit.Codec.unit,
-  ~output=TicketCodec.desk,
-)
+let desk: Kit.Query.t<unit, Ticket.desk> = {
+  name: "ticketing.desk",
+  input: Kit.Codec.unit,
+  output: TicketCodec.desk,
+}
 
 /* Add every query here: the server checks when it starts that each is answered. */
-let queries = [Kit.Query.name(ticket), Kit.Query.name(tickets), Kit.Query.name(desk)]
+let queries = [ticket.name, tickets.name, desk.name]
 
-let commands = Kit.Commands.make(
-  ~context="ticketing",
-  ~command=TicketCodec.command,
-  ~error=TicketCodec.error,
-)
+let commands: Kit.Commands.t<Ticket.command, Ticket.error> = {
+  context: "ticketing",
+  command: TicketCodec.command,
+  error: TicketCodec.error,
+}

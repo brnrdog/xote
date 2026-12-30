@@ -9,6 +9,7 @@
         "Api",
         "TicketList",
         "TicketDetail",
+        "NewTicket",
         "TicketCodec",
         "TicketUrl"
       ]

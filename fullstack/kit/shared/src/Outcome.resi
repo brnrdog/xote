@@ -4,7 +4,7 @@ Says next to a button or form why its command did not work. The wording of
 own errors.
 
 ```rescript
-<Kit.Outcome state=action.state refused=TicketText.error />
+<Kit.Outcome state=action.state refused=NoteText.error />
 ```
 */
 type props<'error> = {state: Signal.t<Action.state<'error>>, refused: 'error => string}

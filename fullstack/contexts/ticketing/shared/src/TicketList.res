@@ -1,22 +1,70 @@
 /* The list of tickets, with filters kept in the address. */
 
-type data = array<Ticket.summary>
+type data = {tickets: array<Ticket.summary>, desk: Ticket.desk}
 
 module Filters = {
+  let links = (~label, ~filter, choices) =>
+    <nav class="filters" ariaLabel=label>
+      {View.fragment(
+        choices->Array.map(((name, choice)) =>
+          <Router.Link
+            to={TicketUrl.list(choice)}
+            attrs=[("aria-current", choice == filter ? Some("true") : None)]>
+            {View.text(name)}
+          </Router.Link>
+        ),
+      )}
+    </nav>
+
+  @xote.component
+  let make = (~filter: Ticket.filter, ~me: Ticket.actor) =>
+    <div>
+      {links(
+        ~label="Status",
+        ~filter,
+        [
+          ("All", {...filter, status: None}),
+          ("Open", {...filter, status: Some(Open)}),
+          ("Closed", {...filter, status: Some(Closed)}),
+        ],
+      )}
+      {switch me {
+      | Customer(_) => View.null()
+      | Agent(_) =>
+        links(
+          ~label="Assigned to",
+          ~filter,
+          [
+            ("Anyone", {...filter, assignment: None}),
+            ("Me", {...filter, assignment: Some(Me)}),
+            ("Nobody", {...filter, assignment: Some(Unassigned)}),
+          ],
+        )
+      }}
+    </div>
+}
+
+/* An ordinary form that leads to the same address with or without a script. */
+module Search = {
   @xote.component
   let make = (~filter: Ticket.filter) => {
-    let link = (label, status) => {
-      let isOn = filter.status == status
-      <Router.Link
-        to={TicketUrl.list({status: status})} attrs=[("aria-current", isOn ? Some("true") : None)]>
-        {View.text(label)}
-      </Router.Link>
+    let field = View.Ref.make()
+    let kept = (name, value) =>
+      value->Option.mapOr(View.null(), value => <input type_="hidden" name value />)
+    let submit = event => {
+      TicketForm.preventDefault(event)
+      View.Ref.peek(field)->Option.forEach(field => {
+        let text = TicketForm.value(field)->String.trim
+        Router.push(TicketUrl.tickets, ~search=TicketUrl.search({...filter, text}), ())
+      })
     }
-    <nav class="filters" ariaLabel="Filter tickets">
-      {link("All", None)}
-      {link("Open", Some(Open))}
-      {link("Closed", Some(Closed))}
-    </nav>
+    <form class="inline" role="search" action=TicketUrl.tickets method="get" onSubmit=submit>
+      {kept(TicketUrl.status, filter.status->Option.map(TicketCodec.statusName(_)))}
+      {kept(TicketUrl.assignee, filter.assignment->Option.map(TicketCodec.assignmentName(_)))}
+      <label for_="search"> {"Subject contains"} </label>
+      <input ref=field id="search" type_="search" name=TicketUrl.text value=filter.text />
+      <button type_="submit" class="plain"> {"Search"} </button>
+    </form>
   }
 }
 
@@ -35,18 +83,33 @@ module Row = {
 module Content = {
   @xote.component
   let make = (~page: Kit.Page.t<data>, ~filter: Ticket.filter) => {
-    let isEmpty = page->Kit.Page.select(tickets => tickets == [])
+    /* Fixed for this page: it is loaded again when somebody else signs in. */
+    let {me} = Signal.peek(page.data).desk
+    let tickets = page->Kit.Page.select(data => data.tickets)
+    let isEmpty = page->Kit.Page.select(data => data.tickets == [])
     <main>
-      <h1> {"Tickets"} </h1>
-      <Filters filter />
+      <div class="heading">
+        <h1> {"Tickets"} </h1>
+        {switch me {
+        | Customer(_) =>
+          <Router.Link to=TicketUrl.new class="button"> {View.text("New ticket")} </Router.Link>
+        | Agent(_) => View.null()
+        }}
+      </div>
+      <Filters filter me />
+      <Search filter />
       {if Signal.get(isEmpty) {
-        <p class="empty"> {"No tickets here."} </p>
+        <p class="empty">
+          {View.text(
+            filter == Ticket.everything ? "No tickets yet." : "No tickets match. Try fewer filters.",
+          )}
+        </p>
       } else {
         View.null()
       }}
       <ul class="tickets">
         <View.For
-          each={MaybeSignal.reactive(page.data)}
+          each={MaybeSignal.reactive(tickets)}
           by={ticket => ticket.id}
           render={ticket => <li> <Row ticket /> </li>}
         />
@@ -58,6 +121,9 @@ module Content = {
 let screen = filter =>
   Kit.Screen.make(
     ~title=_ => "Tickets",
-    ~needs=Kit.Needs.ask(Api.tickets, filter),
+    ~needs=Kit.Needs.both(Kit.Needs.ask(Api.tickets, filter), Kit.Needs.ask(Api.desk, ()))->Kit.Needs.map(((
+      tickets,
+      desk,
+    )) => {tickets, desk}),
     ~view=page => <Content page filter />,
   )

@@ -1,7 +1,7 @@
 /* Starts the real server on a free port with a database of its own, and gives
    browser tests a page per person. */
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -16,10 +16,20 @@ export const loadPlaywright = () => {
   }
 };
 
-export const startServer = async ({ port = 0, directory = mkdtempSync(join(tmpdir(), "desk-")) } = {}) => {
+/* A test that fails does not get to stop its own servers, and a server that
+   still runs would keep the test process alive. Call this at the end. */
+const running = new Set();
+export const stopServers = () => Promise.all([...running].map((server) => server.remove()));
+
+export const startServer = async ({ port = 0, directory = mkdtempSync(join(tmpdir(), "desk-")), changedBundle = false } = {}) => {
+  const assets = join(directory, "dist");
+  if (changedBundle) {
+    cpSync(join(root, "app/ui/dist"), assets, { recursive: true });
+    appendFileSync(join(assets, "client.js"), '\nwindow.version = "next";');
+  }
   const child = spawn(process.execPath, ["--no-warnings", "app/server/src/Main.res.mjs"], {
     cwd: root,
-    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATABASE: join(directory, "desk.sqlite") },
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATABASE: join(directory, "desk.sqlite"), ...(changedBundle && { ASSETS: assets }) },
   });
   let output = "";
   child.stderr.on("data", (chunk) => (output += chunk));
@@ -33,20 +43,24 @@ export const startServer = async ({ port = 0, directory = mkdtempSync(join(tmpdi
   });
   const stop = () =>
     new Promise((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) return resolve();
       child.on("exit", resolve);
       child.kill("SIGKILL");
     });
-  return {
+  const server = {
     url,
     port: Number(new URL(url).port),
     directory,
     errors: () => output,
     stop,
     remove: async () => {
+      running.delete(server);
       await stop();
       rmSync(directory, { recursive: true, force: true });
     },
   };
+  running.add(server);
+  return server;
 };
 
 /* A browser context of its own per person. Problems in its console are kept. */

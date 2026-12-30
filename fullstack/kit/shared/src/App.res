@@ -1,9 +1,20 @@
+/***
+What an app is, for both the server and the browser. `Client.start` and
+`Server.make` take the same value.
+*/
 type t = {
+  /** The routes: which screen a location shows. Use `Screen.denied(NotFound)`
+      for an address there is no screen for. */
   screen: Router.location => Screen.t,
+  /** What to show instead when a question was denied. Must have no needs. */
   denied: Denied.t => Screen.t,
+  /** Where to send a visitor who is not signed in and has to be. */
   signIn: Router.location => string,
 }
 
+/* What follows is for `Client` and the server. */
+
+/** If the app's function throws, `fault` logs it and gives a reference. */
 let screen = (app, location, ~fault) =>
   switch app.screen(location) {
   | screen => screen
@@ -16,8 +27,11 @@ let denied = (app, denied, connection) =>
   | Error(_) => JsError.throwWithMessage("The app's `denied` screen must have no needs.")
   }
 
+/** A screen on show. A new key is a new screen. */
 type shown = {key: string, opened: Screen.opened}
 
+/** The outermost element. A keyed list of one, because hydration adopts the rows
+    of a keyed list and rebuilds what is under a condition. */
 let root = (shown: Signal.t<array<shown>>) =>
   View.For.make({
     each: MaybeSignal.reactive(shown),

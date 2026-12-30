@@ -5,7 +5,7 @@ open Testing.Test
 @new external request: (string, {"headers": dict<string>}) => Web.Request.t = "Request"
 @send external body: Web.Response.t => promise<string> = "text"
 
-let whoami = Kit.Query.make(~name="whoami", ~input=Kit.Codec.string, ~output=Kit.Codec.string)
+let whoami = {Kit.Query.name: "whoami", input: Kit.Codec.string, output: Kit.Codec.string}
 let effects = ref(0)
 
 let screen = (location: Router.location) =>
@@ -49,7 +49,7 @@ let config = (~answer): Server.config<string> => {
     request.headers->Web.Headers.get("x-user")->Option.getOr("nobody")
   },
   viewerKey: viewer => viewer,
-  queries: [Kit.Query.name(whoami)],
+  queries: [whoami.name],
   answers: [Server.answer(whoami, answer)],
   handlers: [],
   routes: (_, ~changed as _) => None,
@@ -67,7 +67,7 @@ testAsync("500 renders at once do not mix people, locations or answers", async (
   let pages = await Promise.all(
     numbers->Array.map(async i => {
       let headers = dict{"x-user": `user${Int.toString(i)}`}
-      let page = await server.handle(request(`http://desk/at${Int.toString(i)}`, {"headers": headers}))
+      let page = await server(request(`http://app/at${Int.toString(i)}`, {"headers": headers}))
       await body(page)
     }),
   )
@@ -87,7 +87,7 @@ testAsync("500 renders at once do not mix people, locations or answers", async (
 
 testAsync("text from an answer cannot end the script element", async () => {
   let server = Server.make(config(~answer=async (_, _) => Ok("</SCRIPT><img src=x>")))
-  let page = await body(await server.handle(request("http://desk/", {"headers": dict{}})))
+  let page = await body(await server(request("http://app/", {"headers": dict{}})))
   let data = page->String.split("|")->Array.at(-1)->Option.getOrThrow
   equal(data->String.includes("</SCRIPT>"), false)
   equal(page->String.split("|")->Array.getUnsafe(1)->String.includes("<img"), false)
@@ -99,7 +99,7 @@ testAsync("a fault gives a 500 and a reference, and no details", async () => {
     ...config(~answer=async (_, _) => JsError.throwWithMessage("the secret detail")),
     log: (~reference, details) => logged->Array.push((reference, details)),
   })
-  let response = await server.handle(request("http://desk/", {"headers": dict{}}))
+  let response = await server(request("http://app/", {"headers": dict{}}))
   equal(response.status, 500)
   let page = await body(response)
   equal(page->String.includes("secret"), false)
@@ -132,25 +132,28 @@ let timeouts = () => activeResources()->Array.filter(name => name == "Timeout")-
 
 testAsync("answers carry the revision from before they were made", async () => {
   let change = ref(() => ())
-  let server = Server.make(
-    config(~answer=async (_, _) => {
+  let server = Server.make({
+    ...config(~answer=async (_, _) => {
       change.contents()
       Ok("x")
     }),
-  )
-  change := server.changed
-  let page = await body(await server.handle(request("http://desk/", {"headers": dict{}})))
+    routes: (_, ~changed) => {
+      change := changed
+      None
+    },
+  })
+  let page = await body(await server(request("http://app/", {"headers": dict{}})))
   equal(page->String.includes(`"number":0`), true)
 })
 
 testAsync("a stream that is dropped leaves nothing waiting", async () => {
   let server = Server.make(config(~answer=async (_, _) => Ok("x")))
-  let page = await body(await server.handle(request("http://desk/", {"headers": dict{}})))
+  let page = await body(await server(request("http://app/", {"headers": dict{}})))
   let stamp =
     page->String.match(/"stamp":"([^"]+)"/)->Option.flatMap(found => found[1])->Option.flatMap(x => x)->Option.getOrThrow
   let before = timeouts()
-  let response = await server.handle(
-    request(`http://desk/_live?stamp=${stamp}&questions=[]`, {"headers": dict{}}),
+  let response = await server(
+    request(`http://app/_live?stamp=${stamp}&questions=[]`, {"headers": dict{}}),
   )
   let read: Web.Response.t => promise<unit => promise<unit>> = %raw(`async function (response) {
     const reader = response.body.getReader()
@@ -172,7 +175,7 @@ testAsync("a route that fails is logged like anything else, with the same refere
     routes: (_, ~changed as _) => Some(Promise.reject(Failure("locked"))),
     log: (~reference, _) => logged->Array.push(reference),
   })
-  let response = await server.handle(request("http://desk/sign-in", {"headers": dict{}}))
+  let response = await server(request("http://app/sign-in", {"headers": dict{}}))
   equal(response.status, 500)
   equal(await body(response), `Something went wrong. Reference: ${logged->Array.join(",")}`)
 })

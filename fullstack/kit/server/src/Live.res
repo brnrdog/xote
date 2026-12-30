@@ -1,3 +1,9 @@
+/***
+The revision of what this process has shown, and the streams waiting for it to
+go up. All of it is in memory, so an app runs as one process. Internal to the
+kit.
+*/
+
 /* `next` resolves with `false` after 20 quiet seconds, for a heartbeat. */
 type wait = {mutable wake: option<bool => unit>}
 
@@ -9,6 +15,7 @@ let make = () => {process: randomUUID(), number: 0, waits: Set.make()}
 
 let revision = ({process, number}): Kit.Wire.revision => {process, number}
 
+/** Something may have changed: every stream sends a message. */
 let raise = live => {
   live.number = live.number + 1
   live.waits->Set.toArray->Array.forEach(wait => wait.wake->Option.forEach(wake => wake(true)))
@@ -32,9 +39,12 @@ let next = (live, wait, ~seen) =>
     })
   }
 
-/* The stream asks for one message at a time, and only once the previous one is
-   on its way. So there is never more than one round of answering in progress,
-   and however many changes come meanwhile, one more round covers them. */
+/** Server-sent events: `message` at once, and again after each `raise`. It gives
+    the event, its data, and whether the stream ends there.
+
+    The stream asks for one message at a time, and only once the previous one is
+    on its way. So there is never more than one round of answering in progress,
+    and however many changes come meanwhile, one more round covers them. */
 let stream = (live, ~message) => {
   let wait = {wake: None}
   let seen = ref(-1)

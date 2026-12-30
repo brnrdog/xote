@@ -26,7 +26,7 @@ let make = (
     ~agents=async () => (await accounts.agents())->Array.map(personOf),
     ~actor=viewer => viewer->Option.map(actorOf),
   )
-  let server = Server.make({
+  Server.make({
     app: Desk.App.app,
     document: document => Document.make(~build=assets.build, document),
     build: assets.build,
@@ -39,11 +39,10 @@ let make = (
       switch (request.method, Web.url(request).pathname) {
       | ("POST", "/sign-in") => Some(accounts.signIn(request, ~changed))
       | ("POST", "/sign-out") => Some(accounts.signOut(request, ~changed))
-      | ("GET", path) if path->String.startsWith("/assets/") =>
+      | ("GET" | "HEAD", path) if path->String.startsWith("/assets/") =>
         Some(Promise.resolve(assets.serve(path)))
       | _ => None
       },
     log,
   })
-  server.handle
 }

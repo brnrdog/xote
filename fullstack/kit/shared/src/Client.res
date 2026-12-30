@@ -62,11 +62,12 @@ let isNewer = (open_, revision: Wire.revision) =>
   | None => true
   }
 
-let stale = (client, what: Wire.stale) =>
-  switch what {
-  /* Someone else is signed in now: nothing of this page may stay on show. */
-  | Viewer => client.browser.reload()
-  | Build => Signal.set(client.link, Outdated)
+let stale = (client, open_, what: Wire.stale) =>
+  switch (what, open_.phase) {
+  /* Someone else is signed in now: nothing of this page may stay on show. Or a
+     new screen was asked for, and only the new version can show it. */
+  | (Viewer, _) | (Build, Fetching(_)) => client.browser.reload()
+  | (Build, _) => Signal.set(client.link, Outdated)
   }
 
 /* Opens the stream of a screen, if there is something to open it for. */
@@ -85,16 +86,12 @@ let rec listen = (client, open_) =>
         {
           answers: text =>
             switch Codec.parse(Wire.answered, text) {
-            | Some(answered) =>
-              if Signal.peek(client.link) == Offline {
-                Signal.set(client.link, Live)
-              }
-              show(client, open_, answered)->ignore
+            | Some(answered) => show(client, open_, answered)->ignore
             | None => Console.error("A message of the stream does not decode. It was: " ++ text)
             },
           stale: text => {
             stopStream(open_)
-            Codec.parse(Wire.stale, text)->Option.forEach(what => stale(client, what))
+            Codec.parse(Wire.stale, text)->Option.forEach(what => stale(client, open_, what))
           },
           lost: (~isOver) => {
             if Signal.peek(client.link) == Live {
@@ -115,17 +112,24 @@ and listenAgain = (client, open_, ~seconds) => {
   client.browser.after(~seconds, () => listen(client, open_))
 }
 
+and connected = client =>
+  if Signal.peek(client.link) == Offline {
+    Signal.set(client.link, Live)
+  }
+
 /* `false`, and nothing written, if the answers cannot be shown. */
 and show = (client, open_, {revision, answers}: Wire.answered) =>
   switch open_.phase {
   | Fetching(first) =>
     open_.revision = Some(revision)
+    connected(client)
     first(answers)
     true
   | Showing(opened) if isNewer(open_, revision) =>
     open_.revision = Some(revision)
     switch Screen.show(opened, answers) {
     | Ok() =>
+      connected(client)
       client.browser.setTitle(Screen.title(opened))
       true
     /* A fault on the server. What is shown stays, and so does what was typed. */
@@ -175,7 +179,7 @@ and connection = (client, open_): Connection.t => {
     | Some({result: Denied(denied)}) => Unsent(Denied(denied))
     | Some({result: Crashed(reference)}) => Unsent(Crashed(reference))
     | Some({result: Stale(what)}) =>
-      stale(client, what)
+      stale(client, open_, what)
       Unsent(Outdated)
     }
     let answered = reply->Option.flatMap(({shown}) => shown)
@@ -279,8 +283,9 @@ let make = (app, ~browser: Browser.t, ~location, {stamp, shown: answered}: Wire.
      together. A hidden tab gives its own back. */
   browser.onVisibilityChange(() => both(browser.isHidden() ? stopStream : open_ => listen(made, open_)))
   /* Signing out is a page load, and must not be overtaken by its own news. If
-     the page stays after all, the streams come back. */
-  browser.onLeaving(() => both(open_ => listenAgain(made, open_, ~seconds=5)))
+     the page stays after all, the streams come back. The wait is longer than a
+     slow server takes, or they would come back to such news. */
+  browser.onLeaving(() => both(open_ => listenAgain(made, open_, ~seconds=30)))
   made
 }
 

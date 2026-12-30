@@ -46,8 +46,6 @@ type config<'viewer> = {
   log: (~reference: string, string) => unit,
 }
 
-type t = {handle: Web.Request.t => promise<Web.Response.t>, changed: unit => unit}
-
 /* A request the server cannot make sense of. */
 exception Unreadable(string)
 let maxQuestions = 20
@@ -94,6 +92,12 @@ let statusOf = (denied: Kit.Denied.t) =>
   | NotSignedIn => 401
   | NotFound => 404
   | Failed(_) => 500
+  }
+
+let statusOfFault = error =>
+  switch error {
+  | Unreadable(_) => 400
+  | _ => 500
   }
 
 let make = config => {
@@ -190,11 +194,6 @@ let make = config => {
     }
   }
 
-  let unreadable = message => {
-    let reference = fault(Unreadable(message))
-    Web.text(~status=400, `The server cannot read this request. Reference: ${reference}`)
-  }
-
   let streamAnswers = request => {
     let url = Web.url(request)
     let questions =
@@ -204,12 +203,19 @@ let make = config => {
       /* Who is asking is looked up again for each message: they may have signed
          out since the last one. */
       let message = async () => {
-        let viewer = await config.viewer(request)
-        switch staleness(stamp, viewer) {
-        | Some(stale) => ("stale", Kit.Codec.print(Kit.Wire.stale, stale), true)
-        | None =>
-          let answered = await answerAll(viewer, questions)
-          ("answers", Kit.Codec.print(Kit.Wire.answered, answered), false)
+        let answers = answered => ("answers", Kit.Codec.print(Kit.Wire.answered, answered), false)
+        switch await config.viewer(request) {
+        | viewer =>
+          switch staleness(stamp, viewer) {
+          | Some(stale) => ("stale", Kit.Codec.print(Kit.Wire.stale, stale), true)
+          | None => answers(await answerAll(viewer, questions))
+          }
+        | exception error =>
+          let failed = Error(Kit.Denied.Failed(fault(error)))
+          answers({
+            revision: Live.revision(live),
+            answers: Kit.Answers.fromArray(questions->Array.map(question => (question, failed))),
+          })
         }
       }
       Web.Response.stream(
@@ -217,8 +223,10 @@ let make = config => {
         {status: 200, headers: headers("text/event-stream")},
       )
     | _ =>
-      unreadable(
-        `A stream needs a stamp and at most ${Int.toString(maxQuestions)} questions. The address was: ${request.url}`,
+      throw(
+        Unreadable(
+          `A stream needs a stamp and at most ${Int.toString(maxQuestions)} questions. The address was: ${request.url}`,
+        ),
       )
     }
   }
@@ -229,51 +237,51 @@ let make = config => {
       {status, headers: headers("application/json")},
     )
 
-  let runCommand = async (request: Web.Request.t) =>
+  let runCommand = async (request: Web.Request.t) => {
     if !Web.isSameOrigin(request) {
-      Web.text(~status=403, "Commands are accepted from this site's own pages only.")
-    } else {
-      switch Kit.Codec.parse(Kit.Wire.request, await Web.Request.text(request)) {
-      | Some({stamp, context, command, questions}) if Array.length(questions) <= maxQuestions =>
-        let viewer = await config.viewer(request)
-        switch (staleness(stamp, viewer), handlers->Dict.get(context)) {
-        | (Some(stale), _) => reply(~status=409, Stale(stale))
-        | (None, None) =>
-          let known = handlers->Dict.keysToArray->Array.join(", ")
-          reply(
-            ~status=400,
-            Crashed(
-              fault(
-                Unreadable(
-                  `No handler for the commands of "${context}". Server.make was given handlers for: ${known}.`,
-                ),
-              ),
-            ),
-          )
-        | (None, Some({handle})) =>
-          switch await handle(viewer, command) {
-          | None =>
-            let problem = `A command of "${context}" does not decode. It was: ${JSON.stringify(command)}`
-            reply(~status=400, Crashed(fault(Unreadable(problem))))
-          | Some(Error(denied)) => reply(~status=statusOf(denied), Denied(denied))
-          | Some(Ok(decided)) =>
-            if decided->Result.isOk {
-              Live.raise(live)
-            }
-            let shown = await answerAll(viewer, questions)
-            switch decided {
-            | Ok() => reply(~status=200, ~shown, Done)
-            | Error(error) => reply(~status=422, ~shown, Refused(error))
-            }
-          | exception error => reply(~status=500, Crashed(fault(error)))
-          }
-        }
-      | _ =>
-        unreadable(
+      throw(Unreadable("A command came from another site's page."))
+    }
+    let {stamp, context, command, questions} = switch Kit.Codec.parse(
+      Kit.Wire.request,
+      await Web.Request.text(request),
+    ) {
+    | Some(request) if Array.length(request.questions) <= maxQuestions => request
+    | _ =>
+      throw(
+        Unreadable(
           `A command's request does not decode, or has over ${Int.toString(maxQuestions)} questions.`,
+        ),
+      )
+    }
+    let viewer = await config.viewer(request)
+    switch (staleness(stamp, viewer), handlers->Dict.get(context)) {
+    | (Some(stale), _) => reply(~status=409, Stale(stale))
+    | (None, None) =>
+      let known = handlers->Dict.keysToArray->Array.join(", ")
+      throw(
+        Unreadable(
+          `No handler for the commands of "${context}". Server.make was given handlers for: ${known}.`,
+        ),
+      )
+    | (None, Some({handle})) =>
+      switch await handle(viewer, command) {
+      | None =>
+        throw(
+          Unreadable(`A command of "${context}" does not decode. It was: ${JSON.stringify(command)}`),
         )
+      | Some(Error(denied)) => reply(~status=statusOf(denied), Denied(denied))
+      | Some(Ok(decided)) =>
+        if decided->Result.isOk {
+          Live.raise(live)
+        }
+        let shown = await answerAll(viewer, questions)
+        switch decided {
+        | Ok() => reply(~status=200, ~shown, Done)
+        | Error(error) => reply(~status=422, ~shown, Refused(error))
+        }
       }
     }
+  }
 
   let changed = () => Live.raise(live)
 
@@ -283,20 +291,26 @@ let make = config => {
     | exception _ => false
     }
 
-  let handle = async (request: Web.Request.t) =>
+  async (request: Web.Request.t) =>
     try {
       let {pathname} = Web.url(request)
       switch (request.method, config.routes(request, ~changed)) {
       | (_, Some(response)) => await response
       | _ if !isReadable(pathname) => Web.text(~status=400, "This address cannot be read.")
       | ("GET", None) if pathname == Kit.Wire.live => streamAnswers(request)
-      | ("POST", None) if pathname == Kit.Wire.command => await runCommand(request)
+      | ("POST", None) if pathname == Kit.Wire.command =>
+        /* A fault is a reply too, or the browser could not tell it from silence. */
+        try await runCommand(request) catch {
+        | error => reply(~status=statusOfFault(error), Crashed(fault(error)))
+        }
       | ("GET" | "HEAD", None) => await showPage(request)
       | _ => Web.text(~status=405, "Method not allowed.")
       }
     } catch {
-    | error => Web.text(~status=500, `Something went wrong. Reference: ${fault(error)}`)
+    | error =>
+      Web.text(
+        ~status=statusOfFault(error),
+        `Something went wrong. Reference: ${fault(error)}`,
+      )
     }
-
-  {handle, changed}
 }

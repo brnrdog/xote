@@ -8,6 +8,9 @@ let error = (error: Ticket.error) =>
   | AgentsOnly => "Only agents can do that."
   | UnknownAgent => "That person is not an agent any more."
   | AlreadyAssigned => "The ticket is already theirs."
+  | CustomersOnly => "Only customers open tickets."
+  | BadId => "This ticket could not be given an id. Reload the page and try again."
+  | AlreadyExists => "This ticket has already been opened, with another text. It is in your list."
   }
 
 let status = (status: Ticket.status) =>

@@ -29,14 +29,20 @@ let personOf = actor =>
 
 /* Commands */
 
+/* What a customer fills in to open a ticket. */
+type draft = {subject: string, text: string}
+
 type action =
+  | OpenNew(draft)
   | Assign({agentId: string})
   | Reply({text: string})
   | Close
 
+/* The id of a new ticket is made by whoever sends `OpenNew`. So the sender knows
+   it, and sending the same command again opens nothing twice. */
 type command = {ticketId: string, action: action}
 
-type field = ReplyText
+type field = Subject | Text | ReplyText
 
 type error =
   | Invalid(array<(field, string)>)
@@ -45,51 +51,88 @@ type error =
   | AgentsOnly
   | UnknownAgent
   | AlreadyAssigned
+  | CustomersOnly
+  | BadId
+  | AlreadyExists
 
-let maxReplyLength = 5000
+let maxSubjectLength = 120
+let maxTextLength = 5000
 
-let replyProblems = text =>
+let textProblems = (text, ~field, ~missing, ~max) =>
   if text->String.trim == "" {
-    [(ReplyText, "Write a reply first.")]
-  } else if String.length(text) > maxReplyLength {
-    [(ReplyText, `Keep it under ${Int.toString(maxReplyLength)} characters.`)]
+    [(field, missing)]
+  } else if String.length(text) > max {
+    [(field, `Use ${Int.toString(max)} characters or fewer.`)]
   } else {
     []
   }
 
+/* The forms show these while somebody types, and `decide` refuses what has any. */
+let replyProblems = textProblems(_, ~field=ReplyText, ~missing="Write a reply first.", ~max=maxTextLength)
+let draftProblems = ({subject, text}) => [
+  ...subject->textProblems(~field=Subject, ~missing="Give it a subject.", ~max=maxSubjectLength),
+  ...text->textProblems(~field=Text, ~missing="Describe the problem.", ~max=maxTextLength),
+]
+
+let isNewId = id =>
+  String.length(id) == 32 &&
+    id->String.split("")->Array.every(digit => "0123456789abcdef"->String.includes(digit))
+
 /* What a rule needs to know besides the ticket. */
 type facts = {by: actor, at: float, agents: array<person>}
+
+let openNew = (id, draft, {by, at}): result<t, error> =>
+  switch (by, draftProblems(draft)) {
+  | (Agent(_), _) => Error(CustomersOnly)
+  | (Customer(_), _) if !isNewId(id) => Error(BadId)
+  | (Customer(customer), []) =>
+    Ok({
+      id,
+      subject: draft.subject->String.trim,
+      customer,
+      assignee: None,
+      status: Open,
+      messages: [{author: customer, at, text: draft.text->String.trim}],
+      updatedAt: at,
+    })
+  | (Customer(_), problems) => Error(Invalid(problems))
+  }
+
+let isOpenedWith = (ticket: t, {subject, text}) =>
+  ticket.subject == subject->String.trim &&
+    ticket.messages[0]->Option.mapOr(false, first => first.text == text->String.trim)
 
 /* Every rule about changing a ticket. The server runs it on what it has stored.
    The browser runs it to see whether to offer a button, and to show a change
    before the server has confirmed it. */
-let decide = (current: option<t>, command, facts): result<t, error> =>
-  switch current {
-  | None => Error(NoSuchTicket)
+let decide = (current: option<t>, {ticketId, action}, facts): result<t, error> =>
+  switch (current, action) {
+  | (None, OpenNew(draft)) => openNew(ticketId, draft, facts)
+  | (None, Assign(_) | Reply(_) | Close) => Error(NoSuchTicket)
   /* Said also of a ticket that exists, so that nobody can find out ids. */
-  | Some(ticket) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
-  | Some({status: Closed}) => Error(TicketClosed)
-  | Some(ticket) =>
-    let changed = {...ticket, updatedAt: facts.at}
-    switch command.action {
-    | Assign({agentId}) =>
-      switch (facts.by, facts.agents->Array.find(agent => agent.id == agentId)) {
-      | (Customer(_), _) => Error(AgentsOnly)
-      | (Agent(_), None) => Error(UnknownAgent)
-      | (Agent(_), Some(agent)) =>
-        ticket.assignee == Some(agent)
-          ? Error(AlreadyAssigned)
-          : Ok({...changed, assignee: Some(agent)})
-      }
-    | Reply({text}) =>
-      switch replyProblems(text) {
-      | [] =>
-        let message = {author: personOf(facts.by), at: facts.at, text: text->String.trim}
-        Ok({...changed, messages: [...ticket.messages, message]})
-      | problems => Error(Invalid(problems))
-      }
-    | Close => Ok({...changed, status: Closed})
+  | (Some(ticket), _) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
+  /* The same command again is fine: the first reply to it may have been lost. */
+  | (Some(ticket), OpenNew(draft)) =>
+    switch facts.by {
+    | Agent(_) => Error(CustomersOnly)
+    | Customer(_) => ticket->isOpenedWith(draft) ? Ok(ticket) : Error(AlreadyExists)
     }
+  | (Some({status: Closed}), Assign(_) | Reply(_) | Close) => Error(TicketClosed)
+  | (Some(ticket), Assign({agentId})) =>
+    switch (facts.by, facts.agents->Array.find(agent => agent.id == agentId)) {
+    | (Customer(_), _) => Error(AgentsOnly)
+    | (Agent(_), None) => Error(UnknownAgent)
+    | (Agent(_), Some(agent)) if ticket.assignee == Some(agent) => Error(AlreadyAssigned)
+    | (Agent(_), Some(agent)) => Ok({...ticket, assignee: Some(agent), updatedAt: facts.at})
+    }
+  | (Some(ticket), Reply({text})) =>
+    switch replyProblems(text) {
+    | [] =>
+      let message = {author: personOf(facts.by), at: facts.at, text: text->String.trim}
+      Ok({...ticket, messages: [...ticket.messages, message], updatedAt: facts.at})
+    | problems => Error(Invalid(problems))
+    }
+  | (Some(ticket), Close) => Ok({...ticket, status: Closed, updatedAt: facts.at})
   }
 
 /* Reading */
@@ -113,14 +156,23 @@ let summary = (ticket: t): summary => {
   updatedAt: ticket.updatedAt,
 }
 
-/* `None` shows both. */
-type filter = {status: option<status>}
+/* `None` leaves a part out, and so does an empty text. */
+type assignment = Me | Unassigned
+type filter = {status: option<status>, assignment: option<assignment>, text: string}
 
-let matches = (ticket: summary, filter) =>
-  switch filter.status {
-  | Some(status) => ticket.status == status
+let everything = {status: None, assignment: None, text: ""}
+
+let includesText = (ticket: summary, text) =>
+  ticket.subject->String.toLowerCase->String.includes(text->String.trim->String.toLowerCase)
+
+let matches = (ticket: summary, filter, ~by) =>
+  filter.status->Option.mapOr(true, status => ticket.status == status) &&
+  switch filter.assignment {
   | None => true
-  }
+  | Some(Me) => ticket.assignee->Option.mapOr(false, person => person.id == personOf(by).id)
+  | Some(Unassigned) => ticket.assignee == None
+  } &&
+  ticket->includesText(filter.text)
 
 /* Who is asking, and whom a ticket can be given to. A customer is told of no
    agents. */

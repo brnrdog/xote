@@ -64,11 +64,41 @@ let contract = (adapter, make) => {
   testAsync(adapter ++ " lists what a person may see, last changed first", async () => {
     let store = await filled(make)
     let _ = await store.update("t3", _ => Ok({...ticket("t3", carl, 3.), status: Closed}))
-    let list = (visibleTo, status) => store.list(~visibleTo, {status: status})
+    let list = (visibleTo, status) => store.list(~visibleTo, {...everything, status})
     equal(ids(await list(Agent(ada), None)), ["t3", "t2", "t1"])
     equal(ids(await list(Agent(ada), Some(Open))), ["t2", "t1"])
     equal(ids(await list(Customer(carl), None)), ["t3", "t1"])
     equal(ids(await list(Customer(carl), Some(Closed))), ["t3"])
+  })
+  testAsync(adapter ++ " lists what `Ticket.matches` matches, for every filter", async () => {
+    let store = await filled(make)
+    let stored = [
+      t1,
+      t2,
+      {...ticket("t3", carl, 3.), assignee: Some(ada)},
+      {...ticket("t4", carl, 4.), assignee: Some(dora), status: Closed},
+      {...ticket("t5", dora, 5.), subject: "ÄRGER 100%", status: Closed},
+    ]
+    for i in 0 to Array.length(stored) - 1 {
+      let ticket = stored->Array.getUnsafe(i)
+      let _ = await store.update(ticket.id, _ => Ok(ticket))
+    }
+    let expected = (by, filter) =>
+      stored
+      ->Array.filter(ticket => canSee(ticket, by) && summary(ticket)->matches(filter, ~by))
+      ->Array.map(ticket => ticket.id)
+      ->Array.toReversed
+    let filters =
+      [None, Some(Open), Some(Closed)]->Array.flatMap(status =>
+        [None, Some(Me), Some(Unassigned)]->Array.flatMap(assignment =>
+          ["", "about", "ärger", "%", "_", "'"]->Array.map(text => {status, assignment, text})
+        )
+      )
+    for i in 0 to Array.length(filters) - 1 {
+      let filter = filters->Array.getUnsafe(i)
+      equal(ids(await store.list(~visibleTo=Agent(ada), filter)), expected(Agent(ada), filter))
+      equal(ids(await store.list(~visibleTo=Customer(carl), filter)), expected(Customer(carl), filter))
+    }
   })
 }
 

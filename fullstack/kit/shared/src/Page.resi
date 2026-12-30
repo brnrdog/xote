@@ -8,10 +8,10 @@ and `data` is written each time an answer changes. A half-typed form inside such
 a block would be lost. A `select` is written only when its value differs.
 
 ```rescript
-let assignee = page->Page.select(data => data.ticket.assignee)
+let owner = page->Page.select(data => data.note.owner)
 <div>
-  <h1> {Signal.get(page.data).ticket.subject} </h1>
-  {switch Signal.get(assignee) {
+  <h1> {Signal.get(page.data).note.title} </h1>
+  {switch Signal.get(owner) {
   | Some(person) => <p> {person.name} </p>
   | None => <p> {"Nobody"} </p>
   }}

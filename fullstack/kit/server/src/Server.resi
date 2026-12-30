@@ -50,22 +50,15 @@ type config<'viewer> = {
   answers: array<answer<'viewer>>,
   handlers: array<handler<'viewer>>,
   /** What the app serves besides pages. `None` leaves a request to the kit. Call
-      `changed` after a change that no command made. */
+      `changed` after a change: every open screen is answered again. Commands
+      do that by themselves. */
   routes: (Web.Request.t, ~changed: unit => unit) => option<promise<Web.Response.t>>,
   /** A fault. The browser is told the reference and nothing else. */
   log: (~reference: string, string) => unit,
 }
 
-type t = {
-  handle: Web.Request.t => promise<Web.Response.t>,
-  /** For a change that neither a command nor a route made, such as one by a
-      timer: every open screen is answered again. Without it, such a change stays
-      unseen until the next command. */
-  changed: unit => unit,
-}
-
 /** Throws when a query has no answer, or when a name is used twice. */
-let make: config<'viewer> => t
+let make: config<'viewer> => Web.Request.t => promise<Web.Response.t>
 
 /** 16 hexadecimal digits of SHA-256. For `build`. */
 let hash: string => string

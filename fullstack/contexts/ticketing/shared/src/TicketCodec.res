@@ -107,14 +107,50 @@ let ticket: Codec.t<t> = Codec.make(
     },
 )
 
+let assignmentName = assignment =>
+  switch assignment {
+  | Me => "me"
+  | Unassigned => "unassigned"
+  }
+
+let assignmentOfName = name =>
+  switch name {
+  | "me" => Some(Me)
+  | "unassigned" => Some(Unassigned)
+  | _ => None
+  }
+
+let assignment = Codec.make(
+  ~encode=assignment => JSON.String(assignmentName(assignment)),
+  ~decode=json =>
+    switch json {
+    | JSON.String(name) => assignmentOfName(name)
+    | _ => None
+    },
+)
+
 let filter: Codec.t<filter> = {
   let status = Codec.option(status)
+  let assignment = Codec.option(assignment)
   Codec.make(
-    ~encode=(filter: filter) => JSON.Object(dict{"status": status.encode(filter.status)}),
+    ~encode=(filter: filter) => JSON.Object(
+      dict{
+        "status": status.encode(filter.status),
+        "assignment": assignment.encode(filter.assignment),
+        "text": JSON.String(filter.text),
+      },
+    ),
     ~decode=json =>
       switch json {
-      | JSON.Object(dict{"status": statusJson}) =>
-        status.decode(statusJson)->Option.map((status): filter => {status: status})
+      | JSON.Object(dict{
+          "status": statusJson,
+          "assignment": assignmentJson,
+          "text": JSON.String(text),
+        }) =>
+        switch (status.decode(statusJson), assignment.decode(assignmentJson)) {
+        | (Some(status), Some(assignment)) => Some({status, assignment, text})
+        | _ => None
+        }
       | _ => None
       },
   )
@@ -157,6 +193,14 @@ let desk: Codec.t<desk> = {
 let action: Codec.t<action> = Codec.make(
   ~encode=action =>
     switch action {
+    | OpenNew({subject, text}) =>
+      JSON.Object(
+        dict{
+          "type": JSON.String("openNew"),
+          "subject": JSON.String(subject),
+          "text": JSON.String(text),
+        },
+      )
     | Assign({agentId}) =>
       JSON.Object(dict{"type": JSON.String("assign"), "agentId": JSON.String(agentId)})
     | Reply({text}) => JSON.Object(dict{"type": JSON.String("reply"), "text": JSON.String(text)})
@@ -164,6 +208,12 @@ let action: Codec.t<action> = Codec.make(
     },
   ~decode=json =>
     switch json {
+    | JSON.Object(dict{
+        "type": JSON.String("openNew"),
+        "subject": JSON.String(subject),
+        "text": JSON.String(text),
+      }) =>
+      Some(OpenNew({subject, text}))
     | JSON.Object(dict{"type": JSON.String("assign"), "agentId": JSON.String(agentId)}) =>
       Some(Assign({agentId: agentId}))
     | JSON.Object(dict{"type": JSON.String("reply"), "text": JSON.String(text)}) =>
@@ -188,10 +238,14 @@ let command: Codec.t<command> = Codec.make(
 let field: Codec.t<field> = Codec.make(
   ~encode=field =>
     switch field {
+    | Subject => JSON.String("subject")
+    | Text => JSON.String("text")
     | ReplyText => JSON.String("replyText")
     },
   ~decode=json =>
     switch json {
+    | JSON.String("subject") => Some(Subject)
+    | JSON.String("text") => Some(Text)
     | JSON.String("replyText") => Some(ReplyText)
     | _ => None
     },
@@ -208,6 +262,9 @@ let error: Codec.t<error> = {
       | AgentsOnly => JSON.String("agentsOnly")
       | UnknownAgent => JSON.String("unknownAgent")
       | AlreadyAssigned => JSON.String("alreadyAssigned")
+      | CustomersOnly => JSON.String("customersOnly")
+      | BadId => JSON.String("badId")
+      | AlreadyExists => JSON.String("alreadyExists")
       },
     ~decode=json =>
       switch json {
@@ -218,6 +275,9 @@ let error: Codec.t<error> = {
       | JSON.String("agentsOnly") => Some(AgentsOnly)
       | JSON.String("unknownAgent") => Some(UnknownAgent)
       | JSON.String("alreadyAssigned") => Some(AlreadyAssigned)
+      | JSON.String("customersOnly") => Some(CustomersOnly)
+      | JSON.String("badId") => Some(BadId)
+      | JSON.String("alreadyExists") => Some(AlreadyExists)
       | _ => None
       },
   )

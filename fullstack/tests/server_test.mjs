@@ -95,12 +95,58 @@ test("the rules hold for commands sent by hand", async () => {
   assert.equal(answer.summary.assignee.name, "Ada");
 });
 
+test("a customer opens a ticket once, however often it is sent", async () => {
+  const { signIn, command, ticketStore, get } = await start();
+  const carl = await signIn("carl@example.test");
+  const ada = await signIn("ada@desk.test");
+  const id = "0123456789abcdef0123456789abcdef";
+  const open = { type: "openNew", subject: "Scanner", text: "Only black pages." };
+  assert.deepEqual((await command(ada, id, open)).result, { refused: "customersOnly" });
+  assert.deepEqual((await command(carl, "mine", open)).result, { refused: "badId" });
+  assert.deepEqual((await command(carl, id, { ...open, subject: " " })).result, { refused: { invalid: [["subject", "Give it a subject."]] } });
+  assert.equal(await ticketStore.find(id), undefined);
+  assert.equal((await command(carl, id, open)).result, "done");
+  assert.equal((await command(carl, id, open)).result, "done");
+  assert.equal((await ticketStore.find(id)).messages.length, 1);
+  assert.match(await (await get("/tickets?assignee=unassigned&status=open&q=SCANNER", ada)).text(), /Only|Scanner/);
+  assert.doesNotMatch(await (await get("/tickets?assignee=me&q=scanner", ada)).text(), />Scanner</);
+});
+
+test("when nobody can tell who is asking, that is logged and answered too", async () => {
+  let isBroken = false;
+  const wrap = (store) => ({
+    ...store,
+    ...(store.userOfSession && {
+      userOfSession: async (...args) => {
+        if (isBroken) throw new Error("database is locked");
+        return store.userOfSession(...args);
+      },
+    }),
+  });
+  const { get, signIn, stampOf, command, log } = await start({ wrap });
+  const ada = await signIn("ada@desk.test");
+  const stamp = await stampOf(ada);
+  isBroken = true;
+  const reply = await command(ada, "t1", { type: "close" }, { stamp });
+  assert.equal(reply.status, 500);
+  assert.equal(reply.result.crashed, log.at(-1).reference);
+  const questions = JSON.stringify([{ query: "ticketing.ticket", input: "t1" }]);
+  const live = await get(`/_live?${new URLSearchParams({ stamp, questions })}`, ada);
+  const reader = live.body.getReader();
+  const message = new TextDecoder().decode((await reader.read()).value);
+  assert.match(message, new RegExp(`"failed":"${log.at(-1).reference}"`));
+  assert.match(log.at(-1).details, /database is locked/);
+  await reader.cancel();
+});
+
 test("a command is turned away when it is not from this site, or out of date", async () => {
   const { signIn, stampOf, command, ticketStore, log } = await start();
   const ada = await signIn("ada@desk.test");
   const grace = await signIn("grace@desk.test");
   const close = { type: "close" };
-  assert.equal((await command(ada, "t1", close, { from: "https://evil.test" })).status, 403);
+  const foreign = await command(ada, "t1", close, { from: "https://evil.test" });
+  assert.equal(foreign.status, 400);
+  assert.equal(foreign.result.crashed, log.at(-1).reference);
   const own = await stampOf(ada);
   assert.deepEqual((await command(ada, "t1", close, { stamp: own.replace("build1", "build0") })).result, { stale: "build" });
   /* The page was made for Ada, and Grace has signed in since. */

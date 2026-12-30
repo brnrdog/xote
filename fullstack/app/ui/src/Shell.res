@@ -19,7 +19,7 @@ module Status = {
     switch status {
     | Settled => ""
     | Loading => "Loading…"
-    | Offline => "No connection to the server. Trying again…"
+    | Offline => "The server cannot be reached or is in trouble. Trying again…"
     | Outdated => "A new version is out. Your changes are not saved until you reload the page."
     }
 

@@ -99,16 +99,13 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
       }
     }
 
-  let send = async (command, assumed, onDone) => {
+  let send = async (json, assumed, onDone) => {
     let forget = switch assumed {
     | Some(fn) => assume(page, fn)
     | None => () => ()
     }
     /* In the browser this is `Client.connection`. */
-    let (sent, show) = await connection.send(
-      ~context=commands.context,
-      commands.command.encode(command),
-    )
+    let (sent, show) = await connection.send(~context=commands.context, json)
     let next = outcome(sent)
     Signal.batch(() => {
       forget()
@@ -127,8 +124,10 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
     state,
     run: (command, ~assume=?, ~onDone=() => ()) =>
       if Signal.peek(state) != Sending {
+        /* First, so that a codec that throws leaves the button as it was. */
+        let json = commands.command.encode(command)
         Signal.set(state, Sending)
-        send(command, assume, onDone)->ignore
+        send(json, assume, onDone)->ignore
       },
   }
 }

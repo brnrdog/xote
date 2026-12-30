@@ -54,7 +54,7 @@ test("a select is written only when its value differs", () => {
   equal(runs.contents, 1)
 })
 
-let commands = Commands.make(~context="test", ~command=Codec.int, ~error=Codec.string)
+let commands = {Commands.context: "test", command: Codec.int, error: Codec.string}
 /* A connection whose replies the test gives by hand. */
 let byHand = () => {
   let replies = []
@@ -97,7 +97,7 @@ testAsync("an assumption that throws is left out, and the action still settles",
   equal(Signal.peek(action.state), Done)
 })
 
-let name = Query.make(~name="name", ~input=Codec.string, ~output=Codec.string)
+let name = {Query.name: "name", input: Codec.string, output: Codec.string}
 
 test("needs are a value, and a question asked twice is sent once", () => {
   let needs = Needs.both(Needs.ask(name, "a"), Needs.both(Needs.ask(name, "b"), Needs.ask(name, "a")))

@@ -25,7 +25,7 @@ let memory = (): t => {
       ->Array.fromIterator
       ->Array.filter(ticket => Ticket.canSee(ticket, visibleTo))
       ->Array.map(Ticket.summary)
-      ->Array.filter(ticket => Ticket.matches(ticket, filter))
+      ->Array.filter(ticket => ticket->Ticket.matches(filter, ~by=visibleTo))
       ->Array.toSorted((a, b) => b.updatedAt -. a.updatedAt),
     update: async (id, rule) => {
       let decided = rule(tickets->Map.get(id))
@@ -157,12 +157,23 @@ let sqlite = (db): t => {
       }
       let status =
         filter.status->Option.mapOr(JSON.Null, status => String(TicketCodec.statusName(status)))
+      /* `""` stands for nobody. */
+      let assigneeId = switch filter.assignment {
+      | None => JSON.Null
+      | Some(Me) => String(Ticket.personOf(visibleTo).id)
+      | Some(Unassigned) => String("")
+      }
       db->Sqlite.rows(
         `SELECT * FROM tickets
-         WHERE (?1 IS NULL OR customer_id = ?1) AND (?2 IS NULL OR status = ?2)
+         WHERE (?1 IS NULL OR customer_id = ?1)
+           AND (?2 IS NULL OR status = ?2)
+           AND (?3 IS NULL OR ifnull(assignee_id, '') = ?3)
          ORDER BY updated_at DESC`,
-        [customerId, status],
-      )->Array.map(summaryOfRow)
+        [customerId, status, assigneeId],
+      )
+      ->Array.map(summaryOfRow)
+      /* Not in SQL: SQLite ignores the case of the letters a to z only. */
+      ->Array.filter(ticket => ticket->Ticket.includesText(filter.text))
     },
     update: async (id, rule) =>
       db->Sqlite.transaction(() => {

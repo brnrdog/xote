@@ -16,29 +16,59 @@ let assume = (data, action, ~at) =>
   | Error(_) => data
   }
 
-module AssignToMe = {
+@val @scope("document") external activeElement: Dom.element = "activeElement"
+@val @scope("document") external body: Dom.element = "body"
+@send external focus: Dom.element => unit = "focus"
+
+/* A button that has done its work goes away. Whoever pressed it with the keyboard
+   goes on from the heading, and not from the top of the page. */
+let keepFocus = heading =>
+  if activeElement === body {
+    View.Ref.peek(heading)->Option.forEach(focus)
+  }
+
+module Assign = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>) => {
+  let make = (~page: Kit.Page.t<data>, ~heading: View.Ref.t) => {
     let {ticket, desk} = Signal.peek(page.data)
-    let assign = Ticket.Assign({agentId: Ticket.personOf(desk.me).id})
+    let me = Ticket.personOf(desk.me)
     let action = page->Kit.Page.action(Api.commands)
-    let isAllowed = page->Kit.Page.select(data => decide(data, assign, ~at=0.)->Result.isOk)
-    <div>
-      {if Signal.get(isAllowed) {
-        <button
-          type_="button"
-          onClick={_ => {
-            let at = Date.now()
-            action.run(
-              {ticketId: ticket.id, action: assign},
-              ~assume=data => assume(data, assign, ~at),
-            )
-          }}>
-          {"Assign to me"}
-        </button>
+    let canAssign = (data, agent: Ticket.person) =>
+      decide(data, Assign({agentId: agent.id}), ~at=0.)->Result.isOk
+    let others = page->Kit.Page.select(data =>
+      data.desk.agents->Array.filter(agent => agent.id != me.id && canAssign(data, agent))
+    )
+    let isForMe = page->Kit.Page.select(canAssign(_, me))
+    let chosen = View.Ref.make()
+    let assign = agentId => {
+      let what = Ticket.Assign({agentId: agentId})
+      let at = Date.now()
+      action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
+      keepFocus(heading)
+    }
+    <div class="action">
+      {if Signal.get(isForMe) {
+        <button type_="button" onClick={_ => assign(me.id)}> {"Assign to me"} </button>
       } else {
         View.null()
       }}
+      <form
+        class="inline"
+        hidden={() => Signal.get(others) == []}
+        onSubmit={event => {
+          TicketForm.preventDefault(event)
+          View.Ref.peek(chosen)->Option.forEach(select => assign(TicketForm.value(select)))
+        }}>
+        <label for_="agent"> {"Assign to"} </label>
+        <select ref=chosen id="agent">
+          <View.For
+            each={MaybeSignal.reactive(others)}
+            by={agent => agent.id}
+            render={agent => <option value=agent.id> {View.text(agent.name)} </option>}
+          />
+        </select>
+        <button type_="submit" class="plain"> {"Assign"} </button>
+      </form>
       <Kit.Outcome state=action.state refused=TicketText.error />
     </div>
   }
@@ -46,16 +76,19 @@ module AssignToMe = {
 
 module CloseTicket = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>) => {
+  let make = (~page: Kit.Page.t<data>, ~heading: View.Ref.t) => {
     let {ticket} = Signal.peek(page.data)
     let action = page->Kit.Page.action(Api.commands)
     let isAllowed = page->Kit.Page.select(data => decide(data, Close, ~at=0.)->Result.isOk)
-    <div>
+    let close = _ =>
+      action.run({ticketId: ticket.id, action: Close}, ~onDone=() => keepFocus(heading))
+    <div class="action">
       {if Signal.get(isAllowed) {
         <button
           type_="button"
+          class="plain"
           disabled={() => Signal.get(action.state) == Sending}
-          onClick={_ => action.run({ticketId: ticket.id, action: Close})}>
+          onClick=close>
           {"Close ticket"}
         </button>
       } else {
@@ -66,69 +99,45 @@ module CloseTicket = {
   }
 }
 
-@get external target: Dom.event => {..} = "target"
-@get external currentTarget: Dom.event => {..} = "currentTarget"
-@send external preventDefault: Dom.event => unit = "preventDefault"
-
 module ReplyForm = {
   @xote.component
   let make = (~page: Kit.Page.t<data>) => {
     let {ticket} = Signal.peek(page.data)
     let action = page->Kit.Page.action(Api.commands)
+    let {state} = action
     let isOpen = page->Kit.Page.select(data => data.ticket.status != Closed)
-    /* The field holds the text and this follows it. Binding the field's `value`
-       would empty it at hydration, under somebody who had begun to type. */
     let text = Signal.make("")
     /* Problems show once the person has tried to send. */
     let hasTried = Signal.make(false)
-    let problem = Computed.make(() =>
-      Signal.get(hasTried)
-        ? Ticket.replyProblems(Signal.get(text))->Array.map(((_, message)) => message)->Array.join(" ")
-        : ""
+    let problems = Computed.make(() =>
+      Signal.get(hasTried) ? Ticket.replyProblems(Signal.get(text)) : []
     )
     let submit = event => {
-      preventDefault(event)
-      let form = currentTarget(event)
-      Signal.set(text, form["elements"]["reply"]["value"])
+      TicketForm.preventDefault(event)
       Signal.set(hasTried, true)
-      if Ticket.replyProblems(Signal.peek(text)) == [] {
-        action.run({ticketId: ticket.id, action: Reply({text: Signal.peek(text)})}, ~onDone=() => {
+      if Signal.peek(problems) == [] {
+        action.run({ticketId: ticket.id, action: Reply({text: Signal.peek(text)})}, ~onDone=() =>
           Signal.batch(() => {
             Signal.set(hasTried, false)
             Signal.set(text, "")
           })
-          form["reset"]()
-        })
+        )
       }
     }
     /* The ticket can be closed under somebody who is writing. What they wrote, and
        the answer to it, must not vanish with the reason for the refusal. */
     let isNeeded = Computed.make(() => {
       let isWritten = Signal.get(text) != ""
-      let isRefused = switch Signal.get(action.state) {
+      let isRefused = switch Signal.get(state) {
       | Refused(_) | Unsent(_) | Sending => true
       | Idle | Done => false
       }
       Signal.get(isOpen) || isWritten || isRefused
     })
     <form class="stack" hidden={() => !Signal.get(isNeeded)} onSubmit=submit>
-      <label for_="reply"> {"Reply"} </label>
-      <textarea
-        id="reply"
-        name="reply"
-        rows=4
-        readOnly={() => Signal.get(action.state) == Sending}
-        onInput={event => Signal.set(text, target(event)["value"])}
-        attrs=[
-          ("aria-describedby", MaybeSignal.static("reply-problem")),
-          ("aria-invalid", MaybeSignal.reactive(Computed.make(() => Signal.get(problem) != "" ? "true" : "false"))),
-        ]
-      />
-      <p id="reply-problem" class="outcome" role="alert"> {Signal.get(problem)} </p>
-      <button type_="submit" disabled={() => Signal.get(action.state) == Sending}>
-        {"Send reply"}
-      </button>
-      <Kit.Outcome state=action.state refused=TicketText.error />
+      <TicketForm.Field name="reply" label="Reply" text field=ReplyText problems state rows=4 />
+      <TicketForm.Send label="Send reply" state />
+      <Kit.Outcome state refused=TicketText.error />
     </form>
   }
 }
@@ -136,9 +145,10 @@ module ReplyForm = {
 module Content = {
   @xote.component
   let make = (~page: Kit.Page.t<data>) => {
+    let heading = View.Ref.make()
     let messages = page->Kit.Page.select(data => data.ticket.messages)
     <main>
-      <h1> {Signal.get(page.data).ticket.subject} </h1>
+      <h1 ref=heading tabIndex={-1}> {Signal.get(page.data).ticket.subject} </h1>
       <dl class="facts">
         <dt> {"Status"} </dt>
         <dd> {TicketText.status(Signal.get(page.data).ticket.status)} </dd>
@@ -148,8 +158,8 @@ module Content = {
         <dd id="assignee"> {TicketText.assignee(Signal.get(page.data).ticket.assignee)} </dd>
       </dl>
       <div class="actions">
-        <AssignToMe page />
-        <CloseTicket page />
+        <Assign page heading />
+        <CloseTicket page heading />
       </div>
       <ol class="messages">
         <View.For

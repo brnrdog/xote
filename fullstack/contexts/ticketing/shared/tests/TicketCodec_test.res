@@ -20,28 +20,39 @@ let check = (name, codec: Kit.Codec.t<'a>, values) =>
 
 check("ticket", TicketCodec.ticket, [ticket, {...ticket, assignee: None, status: Open}])
 check("summary", TicketCodec.summary, [summary(ticket)])
-check("filter", TicketCodec.filter, [{status: None}, {status: Some(Open)}, {status: Some(Closed)}])
+check("filter", TicketCodec.filter, [
+  everything,
+  {status: Some(Open), assignment: Some(Me), text: "a"},
+  {status: Some(Closed), assignment: Some(Unassigned), text: ""},
+])
 check("desk", TicketCodec.desk, [{me: Agent(ada), agents: [ada]}, {me: Customer(ada), agents: []}])
 check(
   "command",
   TicketCodec.command,
-  [Assign({agentId: "ada"}), Reply({text: "Hi"}), Close]->Array.map(action => {ticketId: "t1", action}),
+  [OpenNew({subject: "A", text: "B"}), Assign({agentId: "ada"}), Reply({text: "Hi"}), Close]->Array.map(action => {ticketId: "t1", action}),
 )
 check(
   "error",
   TicketCodec.error,
   [
-    Invalid([(ReplyText, "Write a reply first.")]),
+    Invalid([(Subject, "a"), (Text, "b"), (ReplyText, "c")]),
     NoSuchTicket,
     TicketClosed,
     AgentsOnly,
     UnknownAgent,
     AlreadyAssigned,
+    CustomersOnly,
+    BadId,
+    AlreadyExists,
   ],
 )
 test("an address and its filter agree", () =>
-  [{status: None}, {status: Some(Open)}]->Array.forEach(filter => {
-    let search = TicketUrl.list(filter)->String.replace("/tickets", "")
+  [
+    everything,
+    {status: Some(Open), assignment: Some(Unassigned), text: "50% & more?"},
+    {...everything, assignment: Some(Me)},
+  ]->Array.forEach(filter => {
+    let search = TicketUrl.search(filter)
     equal(TicketUrl.filterOf({pathname: "/tickets", search, hash: ""}), filter)
   })
 )

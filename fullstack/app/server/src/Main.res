@@ -24,7 +24,7 @@ await Seed.fill(~accountsStore, ~ticketStore)
 Wiring.make(
   ~accountsStore,
   ~ticketStore,
-  ~assets=Assets.load(resolve(dirname, "../../ui/dist")),
+  ~assets=Assets.load(env->Dict.get("ASSETS")->Option.getOr(resolve(dirname, "../../ui/dist"))),
   ~secureCookies=env->Dict.get("SECURE_COOKIES") == Some("1"),
   ~log,
 )->NodeHttp.serve(~port, ~host, ~maxBytes=1_000_000, ~onListening=port => {
