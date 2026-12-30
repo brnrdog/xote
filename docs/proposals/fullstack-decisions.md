@@ -132,6 +132,8 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 
 ## 19. The server checks its wiring when it starts
 
+*The first half is replaced by [entry 43](#43-the-lists-of-queries-are-gone).*
+
 - **Decision.** Each context exports the names of its queries, and `Server.make` stops the process if one has no answer or two.
 - **Why.** A missing answer compiles, and would be found by the first visitor.
 - **Rejected.** A GADT with one exhaustive `answer` function per context: the compiler would check it, at the price of types few people can read.
@@ -258,7 +260,7 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 
 ## 37. Forms are off until the page is live
 
-- **Decision.** `TicketForm.Send` is disabled in the server's HTML. The field reads its early text when it goes live. Searching and signing in are plain HTML forms that work without a script.
+- **Decision.** `TicketForm.Button`, used for everything that sends a command, is disabled in the server's HTML. The field reads its early text when it goes live. Searching and signing in are plain HTML forms that work without a script.
 - **Why.** A form sent before that would load a page and lose the text. The search has an address as its result, so it needs no script.
 - **Rejected.** Commands by plain form posts: a second way to send the same thing.
 - **Gave up.** Opening, replying and assigning need JavaScript.
@@ -276,6 +278,90 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Why.** The kit was to become smaller, and a record written as a record needs no function to make it.
 - **Rejected.** Dropping `Browser.t`, `Reuse` or `Sqlite.migrate`, each of which holds up a promise the design makes.
 - **Gave up.** `Server.changed`: a change made by a timer has no way to tell the open screens. The compiler no longer hides a few helpers in those files.
+
+## 40. `onDone` is for whoever is still there
+
+- **Decision.** The kit calls `onDone` only if the sender's screen is on show and no other was asked for.
+- **Why.** It is where a form navigates. Late, it took people away from what they were doing and lost what they had typed.
+- **Rejected.** Leaving it to each form, which every new one would forget.
+- **Gave up.** Whoever leaves while a reply is being sent, and comes back before the next screen has arrived, finds the reply sent and its text still in the field.
+
+## 41. Answers and errors keep their codecs
+
+- **Decision.** Review 3c showed that 232 lines go if the server's answers travel as the plain values they are. The lead refused.
+- **Why.** The codecs are the contract, written down, and `encode` is the list of what may leave the server. Without it a record coerced to a smaller type would carry its other fields, such as a password hash, to the browser. "Nothing hidden" comes before "simplicity".
+- **Instead.** `Codec.named` for variants without contents. In codec files, warning 9 is an error, so `encode` has to name every field of a record. Tried with an invented field on `summary`: the compiler refused `encode` and `decode`, each at its line.
+- **Gave up.** A field costs lines in four places of its codec. `decode` can still miss a case of a variant.
+
+## 42. One button for every command
+
+- **Decision.** `TicketForm.Button` submits its form or calls `onClick`. It is disabled until the page is live, and `aria-disabled` while a command is on its way.
+- **Why.** Three buttons had been left without the guard. A disabled button loses the keyboard focus, and `run` ignores a second command anyway.
+- **Rejected.** Hiding the actions from the server's HTML, which moves the page when they appear.
+- **Gave up.** The actions do nothing without JavaScript, as before.
+
+## 43. The lists of queries are gone
+
+- **Decision.** `Api.queries` and `Server.make`'s `queries` are removed. An unanswered query fails when it is asked, with a message that names it and the file. A test opens every screen.
+- **Why.** The list was there to catch forgetting, and could be forgotten itself: the server then started all the same.
+- **Rejected.** Finding the questions by calling `App.screen` at the start: the server does not know the addresses.
+- **Gave up.** Stopping at the start when the list was right and an answer missing. The test's addresses are written by hand.
+
+## 44. The boundary check reads indentation
+
+- **Decision.** Module-level values are found by their indentation, up to the first `=>`. The bracket scanner is gone. New patterns cover `fromArray`, `{contents:`, Belt's mutable collections, `import.meta`, unknown packages, conditions on `page.data`, SQL and the seeded sign-ins in the bundle.
+- **Why.** The scanner was the hardest code in the directory, for a check that finds mistakes and not intent.
+- **Gave up.** A map *beside a function* in one record, `{get: () => 1, seen: Map.make()}`, is no longer caught, and its planted test is gone. Never caught: a record with a `mutable` field, and what a function returns.
+
+## 45. Names
+
+- **Decision.** `Unsent` is `NotDone`, answers are `answered` and no longer `shown`, `desk` is `people`, the browser's `main` is `Main.res`. `Crashed` is gone, since `Denied(Failed(_))` says the same, and so is `Client.link`'s own type.
+- **Kept.** `Outdated`, as a status and as a problem: it is the same fact in both.
+
+## Findings of review 3a
+
+| Finding | Outcome |
+|---|---|
+| 1 `onDone` after leaving (blocking) | Fixed in the kit, entry 40. Unit and browser tests |
+| 2 buttons on before the script runs (blocking) | Fixed, entry 42. A browser test looks at every button of the ticket screen |
+| 3 focus after "Assign" and "Send reply" | Fixed: `keepFocus` also notices a hidden button, and buttons are not disabled while sending. Browser test |
+| 4 Back before the next screen deletes a draft | Fixed: `Client.openLocation` keeps the screen on show. Unit and browser tests |
+| 5 a second assignment is dropped silently | Fixed: both buttons look and read as off meanwhile. Browser test |
+| 6 NUL cuts a text | Fixed: refused by the rule. Domain test |
+| 7 twin messages | Fixed: keyed by position. Browser test |
+| 8 7 px too wide at 320 px | Fixed: the header wraps. Browser test |
+| 9 untruths in the README | Corrected |
+| 10 `BEGIN IMMEDIATE` untested | Test with two connections to one file |
+| 11 the email is typed again after a failed sign-in | Not done: it would have to travel in the address |
+
+## Findings of review 3b
+
+| Finding | Outcome |
+|---|---|
+| 1 nothing tests that streams do not mix | Test: 12 streams and 80 commands of four people with the same questions. It fails with either plant of the review |
+| 2 ordinary spellings of shared state | The patterns are wider, entry 44, and `AGENTS.md` says "the common forms" |
+| 3 the bundle check proves modules, not secrets | SQL, the seeded sign-ins, `import.meta` and unknown packages are caught. The README states the limit |
+| 4 token hashes cut to 64 bits | Fixed: the whole SHA-256. Sessions from before are signed out |
+| 5 `OpenNew` tells taken ids | Fixed for ids that no customer could have made. For others see "What it does badly" |
+| 6 lines forged in the log | Fixed: quoted, on one line, at most 300 characters. Test |
+| 7 `constructor` as a context | Fixed: a `Map`, and a 400. Test |
+| 8 customers and the list of agents | Test |
+| 9 limits not stated | In the README |
+
+## Findings of review 3c
+
+| Finding | Outcome |
+|---|---|
+| 1 codecs for answers | Refused by the lead, entry 41 |
+| 2 `Codec.named` | Done |
+| 3 `Ticket.t` repeats `summary` | Done: `...summary` |
+| 4 the `queries` lists | Done, entry 43 |
+| 5 `Crashed` and `link` | Done, entry 45 |
+| 6 the bracket scanner | Done, entry 44 |
+| 7 conditions on `page.data` | A pattern in the check |
+| 8 names | Done, entry 45 |
+| 9 settings with one value | `maxBytes` is a constant. `rootId` and `App.denied` stay: the app writes the root element, and `denied` is a screen like any other |
+| 10 the documents | The README shows code and explains its words. "Relatives" in `fullstack.md`. That document was not cut down |
 
 ## Findings of review 2a
 

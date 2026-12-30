@@ -511,11 +511,9 @@ let canSee = (ticket, actor) =>
 
 let decide = (current: option<t>, {ticketId, action}, facts): result<t, error> =>
   switch (current, action) {
-  | (None, OpenNew(draft)) => openNew(ticketId, draft, facts)
+  | (_, OpenNew(draft)) => openNew(current, ticketId, draft, facts) /* the same draft again is fine */
   | (None, Assign(_) | Reply(_) | Close) => Error(NoSuchTicket)
   | (Some(ticket), _) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
-  /* The same command again is fine: the first reply to it may have been lost. */
-  | (Some(ticket), OpenNew(draft)) => … /* Ok(ticket) if it was opened with this draft */
   | (Some({status: Closed}), Assign(_) | Reply(_) | Close) => Error(TicketClosed)
   | (Some(ticket), Assign({agentId})) =>
     switch (facts.by, facts.agents->Array.find(agent => agent.id == agentId)) {
@@ -544,9 +542,7 @@ let ticket: Query.t<string, Ticket.t> = {
 }
 let tickets: Query.t<Ticket.filter, array<Ticket.summary>> = …
 /* {me: actor, agents: array<person>}. `agents` is empty for a customer. */
-let desk: Query.t<unit, Ticket.desk> = …
-
-let queries = [ticket.name, tickets.name, desk.name]
+let people: Query.t<unit, Ticket.people> = …
 
 let commands: Commands.t<Ticket.command, Ticket.error> = {
   context: "ticketing",
@@ -556,7 +552,9 @@ let commands: Commands.t<Ticket.command, Ticket.error> = {
 ```
 
 Codecs, in `TicketCodec.res`. A variant is an object with a `type`. `Kit.Codec` is
-`SSRState.Codec` with `unit`, `parse` and `print` added:
+`SSRState.Codec` with `unit`, `named`, `parse` and `print` added. `encode` takes the
+whole record apart, and a pattern that omits a field is a compile error, so a
+field is sent or withheld on purpose:
 
 ```rescript
 let action = Codec.make(
@@ -614,7 +612,7 @@ let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>
     Server.answer(Api.tickets, (viewer, filter) =>
       signedIn(viewer, async by => Ok(await store.list(~visibleTo=by, filter)))
     ),
-    Server.answer(Api.desk, (viewer, ()) =>
+    Server.answer(Api.people, (viewer, ()) =>
       signedIn(viewer, async by =>
         switch by {
         | Agent(_) => Ok({Ticket.me: by, agents: await agents()})
@@ -665,13 +663,13 @@ update: async (id, rule) => {
 **Screen and button**, in `ticketing/shared/TicketDetail.res`:
 
 ```rescript
-type data = {ticket: Ticket.t, desk: Ticket.desk}
+type data = {ticket: Ticket.t, people: Ticket.people}
 
 let decide = (data, action, ~at) =>
   Ticket.decide(
     Some(data.ticket),
     {ticketId: data.ticket.id, action},
-    {by: data.desk.me, at, agents: data.desk.agents},
+    {by: data.people.me, at, agents: data.people.agents},
   )
 
 /* The page's data as it will be if the server agrees. */
@@ -684,8 +682,8 @@ let assume = (data, action, ~at) =>
 module Assign = {
   @xote.component
   let make = (~page: Page.t<data>, ~heading) => {
-    let {ticket, desk} = Signal.peek(page.data)
-    let me = Ticket.personOf(desk.me)
+    let {ticket, people} = Signal.peek(page.data)
+    let me = Ticket.personOf(people.me)
     let action = page->Page.action(Api.commands)
     let canAssign = (data, agent: Ticket.person) =>
       decide(data, Assign({agentId: agent.id}), ~at=0.)->Result.isOk
@@ -698,7 +696,7 @@ module Assign = {
     }
     <div>
       {if Signal.get(isForMe) {
-        <button onClick={_ => assign(me.id)}> {"Assign to me"} </button>
+        <TicketForm.Button label="Assign to me" state=action.state onClick={() => assign(me.id)} />
       } else {
         View.null()
       }}
@@ -716,8 +714,8 @@ module Content = {
 let screen = id =>
   Screen.make(
     ~title=data => data.ticket.subject,
-    ~needs=Needs.both(Needs.ask(Api.ticket, id), Needs.ask(Api.desk, ()))->Needs.map(
-      ((ticket, desk)) => {ticket, desk},
+    ~needs=Needs.both(Needs.ask(Api.ticket, id), Needs.ask(Api.people, ()))->Needs.map(
+      ((ticket, people)) => {ticket, people},
     ),
     ~view=page => <Content page />,
   )
@@ -759,7 +757,7 @@ The two are neighbours and not nested: each has its own page over the same
 answers, and neither sees the other's data. Nothing is added to a screen that
 `App.screen` does not show.
 
-The browser's whole `main`, `app/ui/Browser.res`:
+The browser's whole `main`, `app/ui/Main.res`:
 
 ```rescript
 Client.start(App.app, ~rootId="root")
@@ -783,7 +781,6 @@ let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
     build: assets.build, /* a hash of the script and the style sheet */
     viewer: accounts.viewer, /* Request => promise<option<Accounts.User.t>> */
     viewerKey: Accounts.User.key, /* identity and role */
-    queries: [...Accounts.Api.queries, ...Ticketing.Api.queries],
     answers: [...accounts.answers, ...ticketing.answers],
     handlers: [ticketing.handler],
     routes: (request, ~changed) =>
@@ -802,9 +799,9 @@ let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
 Signing in and out are not commands, so these routes get `changed`, with which
 they tell every open screen to look again.
 
-`Server.make` compares `queries` with `answers` when it starts. A query without
-an answer, or two with one name, stops the process with a message such as
-`No answer for the query "ticketing.desk"`, and what to do about it.
+Two answers for one query stop the process when it starts. A query without one
+fails when it is asked, and the log says `No answer for the query
+"ticketing.people"` and what to add where. A test opens every screen of the app.
 
 ### From click to storage and back
 
@@ -849,7 +846,7 @@ parallel, so they can disagree for a moment, until the next push.
 |---|---|
 | `GET` any page | Finds the screen, awaits the answers to its questions in parallel, renders synchronously, and embeds the answers in the page |
 | `GET /_live?stamp&questions` | Server-sent events, always with status 200. The first message is the answers; then all of them again after each change |
-| `POST /_command` `{stamp, context, command, questions}` | `{result, shown: {revision, answers}}`: the outcome, and the sender's screen answered again. Status 422 for a refusal, 401, 404 or 500 when denied, 409 out of date, 400 or 500 with a reference for a fault. A body over the server's limit is the exception: plain text, with status 413 |
+| `POST /_command` `{stamp, context, command, questions}` | `{result, answered: {revision, answers}}`: the outcome, and the sender's screen answered again. Status 422 for a refusal, 401, 404 or 500 when denied, 409 out of date, 400 or 500 with a reference for a fault. A body over the server's limit is the exception: plain text, with status 413 |
 
 A stream's messages are `answers` and `stale`. A denial is one of the answers.
 Out of date is a message and not a status, because `EventSource` reveals nothing about a response that is not a 200, and gives up
@@ -872,6 +869,9 @@ let shown = Async.make(() => {
 let first = … /* made from the answers embedded in the page */
 Async.mutate(shown, first) /* ready at once, so hydration sees the data and nothing is fetched */
 ```
+
+Going back before the next screen has arrived gives the one still on show, as it
+is, with what was typed in it.
 
 Around it, a screen that was asked for is in one of three phases:
 `Fetching(first)`, `Showing(opened)` or `Over`. Whatever arrives, by stream or in
@@ -959,9 +959,8 @@ enforced, and breaking it wipes a half-typed form at the next push.
 type problem =
   | Unreachable /* no response; it may have been carried out */
   | Outdated /* the app or the person signed in has changed; not carried out */
-  | Denied(Denied.t)
-  | Crashed(string) /* the request id in the server's log */
-type state<'error> = Idle | Sending | Done | Refused('error) | Unsent(problem)
+  | Denied(Denied.t) /* also a fault: `Failed`, with the reference in the server's log */
+type state<'error> = Idle | Sending | Done | Refused('error) | NotDone(problem)
 type t<'data, 'command, 'error> = {
   state: Signal.t<state<'error>>,
   run: ('command, ~assume: 'data => 'data=?, ~onDone: unit => unit=?) => unit,
@@ -969,7 +968,7 @@ type t<'data, 'command, 'error> = {
 ```
 
 `run` does nothing while `Sending`. `onDone` runs after the answers are applied,
-and is where a form clears its draft or `NewTicket` goes to the new ticket. The
+unless the person has left the screen or asked for another one, and is where a form clears its draft or `NewTicket` goes to the new ticket. The
 kit's `Outcome` component shows a problem in one wording for the whole app, and
 takes the context's own function for `Refused`. After `Unreachable` it says that
 the change may have been made, and the stream shows the truth once it is back.
@@ -1017,7 +1016,7 @@ says `Offline`, until an answer comes, and the client asks again every two secon
 | Loading the next screen, offline, outdated | The shell, once, from `page.status` |
 | Empty | The screen's own `switch` on its data |
 | Refused command | `Refused(error)`, in the context's words, next to the button or form |
-| Command not sent, denied or crashed | `Outcome`, once |
+| Command not answered, denied or failed | `Outcome`, once |
 | Denied, not found, or failed on a page load | `App.app`, once, with a status code on a page load |
 
 **Forms.** Text is a signal made in the component body. Binding a field's `value`
@@ -1026,8 +1025,9 @@ in `View.onMount`: first it reads what is in the field by then, and from there o
 each follows the other. `Ticket.draftProblems: draft => array<(field, string)>`
 is part of the domain. After the first attempt to send, the form shows its
 messages as the user types, and `decide` calls the same function on the server.
-The button is disabled until the page is live, since nobody else could receive
-the form. A search is a plain `GET` form and works without a script.
+Every button that sends a command is a `TicketForm.Button`. It is disabled until
+the page is live, since nobody else could receive the form. While a command is on
+its way it is `aria-disabled` only, because a disabled button loses the focus. A search is a plain `GET` form and works without a script.
 
 **Embedding.** Answers go in `<script type="application/json">` with every `<`
 written as `\u003c`. It is data and never executes, so the page has a
@@ -1063,8 +1063,9 @@ existing screen meets six: the action variant, its codec, `decide`, `page`,
 - **Two rules come from Xote and not from the model**: effects in rendering code
   go inside `View.onMount`, which the check enforces, and the root of a keyed row
   is an element, which nothing enforces.
-- **The `select` rule and the form rule are conventions.** A browser test covers
-  the app's own screens, and nothing covers the next one.
+- **The `select` rule and the form rule are conventions.** The check catches an
+  `if` or `switch` that reads `page.data` itself, and not one that does so through
+  a helper. A browser test covers the app's own screens.
 - **Scroll position on going back is wrong.** `Router` scrolls when the location
   changes, while the old screen is still showing. Going forward likewise jumps
   to the top a moment early. The kit does not correct this.
@@ -1090,7 +1091,8 @@ existing screen meets six: the action variant, its codec, `decide`, `page`,
 - **An open page does not notice that its session has expired** until the next
   change of any kind.
 - **An id that is taken can be told from a free one** by sending `OpenNew` with
-  it. Ids are random UUIDs, so this is accepted.
+  it. Ids of new tickets are 128 random bits, so this is accepted. Of an id with
+  another form, as in the example data, nothing can be told.
 
 ### What it does well
 
@@ -1209,6 +1211,16 @@ now says what the code does.
   the field and the button. It is not in the kit, because a second context would
   have to show first that it wants the same.
 
+- **Leaving is not only a matter of the screen that is left.** A command that
+  finished late took its sender away from the screen they had gone to, because
+  `onDone` ran in any case. The kit decides that now, for every form.
+- **A guard on one form is no guard.** One form was off before hydration and two
+  buttons and a form were not. One button component is used for all of them now.
+- **Isolation has to be proven on every path.** The tests covered page loads, and
+  an answer shared between two people's *streams* passed all of them.
+- **What the compiler checks in a codec is half of it.** `encode` could forget a
+  field without a word. Warning 9, as an error in codec files, closes that half.
+
 There is a ninth package, `kit/testing`: a twelve-line binding to `node:test`.
 
 ## Changes to Xote
@@ -1261,6 +1273,24 @@ are listed under [Observed, not proposed](#observed-not-proposed).
 | The PPX drops the content of an interface file, so any `.resi` in a package that uses it fails to compile with `End_of_file` (a dangling `else` in `ppx/ppx.ml`) | No `.resi` in the contexts and `app/ui`; no PPX in the kit. Worth its own issue |
 | `tests/Async_test.res`, "a failure thrown outside any boundary does not stop a boundary from catching it", fails on an untouched checkout, on Node 22 and 24, and on a clean `npm ci` of `main` with the Node 24.10 that CI uses. CI never runs `tests/AsyncTests`, so nobody saw it. The bug: an `ErrorBoundary` does not catch a failed `Async` value that is also read outside any boundary | Not met: the kit's one `Async` value never rejects. Left alone, as it blocks nothing. `npm test` in the root stops there |
 | `SSR.renderToStringWithRoot` adds comments only. Its documentation says it adds the wrapper `hydrateById` looks for | The document template has its own `<div id="root">` |
+
+## Relatives
+
+Pushing again what an open view depends on is not a new idea, and neither is
+loading a screen's data as one value. What follows is from general knowledge of
+these projects, not from building the same app in each.
+
+| Relative | Shared with C | Different here | Where it is better |
+|---|---|---|---|
+| **Phoenix LiveView** | The server owns the truth and pushes changes to an open view | The view runs in the browser and data is pushed, not markup. The server keeps an open stream per viewer and no state of the screen, so typing and toggling need no round trip | Mature, and built for very many connections and several nodes. Subscriptions by topic, so a change wakes only who cares. Sends differences |
+| **Meteor** | Open screens stay up to date by themselves; the client runs a method first and corrects it after | No collections in the browser and no queries there. The browser gets answers, not documents it can search | Only changed documents travel. Works with several servers |
+| **Convex** | A screen subscribes to query functions, and never invalidates | Storage is an interface with any database behind it, and freshness is crude: everything is asked again | Tracks what each query read and runs only what is affected. That is the real solution to C's largest cost |
+| **tRPC, and loaders as in Remix** | A typed contract; the data of a screen known before it renders, so no waterfalls | No client cache or refetching, commands are data and not calls, and codecs are written out | Nearly no code per operation, because types are inferred. Large communities, streaming, forms that work without a script |
+
+What we have not seen elsewhere in this form is one pure `decide` with three jobs:
+the rule on the server, whether a button is offered, and the optimistic result.
+The rest of C is a known idea in a small, explicit form. The four are ready for
+production, and this is not.
 
 ## Comparison
 
