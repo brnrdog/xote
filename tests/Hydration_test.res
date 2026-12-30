@@ -296,6 +296,48 @@ let suite = Zekr.suite(
       let r4 = Dom.Assert.toHaveTextContent(container, "beforeafter[2]")
       combineResults([r1, r2, r3, r4])
     }),
+    test("static text the browser leaves out or joins does not shift what follows", () => {
+      /* No node for `""`, and one for texts next to each other: walking one node
+         per text would land the ref and handler on the wrong node. */
+      let empty = View.null
+      let cases = [
+        ("empty first", [empty()], [View.text("z")]),
+        ("empty middle", [View.text("a"), empty(), View.text("b")], [empty()]),
+        ("empties only", [empty(), empty()], []),
+        ("adjacent", [View.text("a"), View.text("b")], []),
+        ("after an element", [<i />, empty(), <i />, View.text("a"), View.text("b")], []),
+      ]
+      cases
+      ->Array.map(
+        ((name, before, after)) => {
+          let clicks = ref(0)
+          let field = View.Ref.make()
+          let label = Signal.make("old")
+          let component = () =>
+            <div>
+              {View.fragment(before)}
+              <button ref=field onClick={_ => clicks := clicks.contents + 1}> {View.text("go")} </button>
+              {empty()}
+              {View.signalText(() => Signal.get(label))}
+              {View.fragment(after)}
+            </div>
+          let {container} = Dom.render(SSR.renderToString(component))
+          Hydration.hydrate(component, container)
+          let button = Dom.Query.getByRole(container, "button")
+          Dom.Event.click(button)
+          Signal.set(label, "new")
+          combineResults([
+            assertEqual(clicks.contents, 1, ~message=`${name}: the handler`),
+            assertTrue(View.Ref.peek(field)->Option.mapOr(false, el => el === button), ~message=`${name}: the ref`),
+            assertTrue(
+              Zekr__DomBindings.textContent(container)->String.includes("new"),
+              ~message=`${name}: the reactive text`,
+            ),
+          ])
+        },
+      )
+      ->combineResults
+    }),
   ],
   ~afterEach=() => Dom.cleanup(),
 )
