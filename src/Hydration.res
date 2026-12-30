@@ -13,6 +13,7 @@ type hydrateOptions = {
 
 module DOMWalker = {
   /* View types */
+  let textNode = 3
   let commentNode = 8
 
   /* Get node type */
@@ -150,9 +151,14 @@ let logHydrationWarning = (msg: string): unit => {
 /* Hydrate a node by walking the server-rendered siblings of `walker` */
 let rec hydrateNodeWithWalker = (node: View.node, walker: DOMWalker.t): unit => {
   switch node {
-  | View.Text(_) => {
-      /* Skip text node in DOM */
+  | View.Text(_) =>
+    /* The browser makes no node for empty text, and one for texts next to each
+       other. The first text of a run steps over that node, if there is one, and
+       the rest find something else there and leave it. */
+    switch DOMWalker.peek(walker) {
+    | Some(node) if DOMWalker.nodeType(node) == DOMWalker.textNode =>
       let _ = DOMWalker.next(walker)
+    | _ => ()
     }
 
   | View.SignalText(signal) => {
