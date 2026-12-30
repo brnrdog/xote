@@ -125,7 +125,7 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 
 ## 18. How a stream behaves
 
-- **Decision.** Always status 200 with messages `answers`, `denied` or `outdated`; a heartbeat; reopened by the client when `EventSource` gives up; one round in progress and one waiting; revisions paired with a random process id; at most 20 questions per request.
+- **Decision.** Always status 200 with messages `answers` or `stale`; a heartbeat; reopened by the client when `EventSource` gives up; one round in progress and one waiting; revisions paired with a random process id; at most 20 questions per request.
 - **Why.** `EventSource` hides statuses and stops for good after one bad one. A clock used as a revision could go back over a restart, and then every answer would be ignored.
 - **Rejected.** `fetch` with a hand-written stream parser, WebSockets, and a revision seeded with the time.
 - **Gave up.** More than one server process.
@@ -192,6 +192,73 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Why.** One failed read would otherwise wipe a half-typed reply on every open screen.
 - **Rejected.** The `Failed` screen, as designed first.
 - **Gave up.** The person sees "no connection" where "the server has a problem" would be more exact.
+
+## 28. An open screen is in one of three phases
+
+- **Decision.** `Fetching | Showing | Over` in `Client`, and one function through which every set of answers passes.
+- **Why.** Review 2a traced two faults to five fields and an `Async` value that disagreed.
+- **Rejected.** Repairing the two faults where they showed.
+- **Gave up.** Nothing known. The file is as long as before.
+
+## 29. The browser is an argument of the client
+
+- **Decision.** `Client.make` takes a record of functions, `Browser.t`. `Client.start` passes the real one and hydrates.
+- **Why.** Order of events is what breaks in the client, and a test in a browser cannot choose it. It is also principle 3: effects are passed in.
+- **Rejected.** Browser tests only, and mocking globals.
+- **Gave up.** `Client.resi` shows four more names, marked as being for tests.
+
+## 30. The server takes the app's own routes
+
+- **Decision.** `Server.make` has a `routes` function, tried first and inside the kit's only `try`. It gets `changed`.
+- **Why.** A fault while signing in gave an empty page and a log line without a reference. It also removes the `ref` that tied Accounts to the server.
+- **Rejected.** A second function that wraps any handler: one more thing to remember, and forgetting it is silent.
+- **Gave up.** The visitor sees one line of plain text and not a page of the app: when the session cannot be looked up, there is no safe way to render one.
+
+## 31. A form is not hidden while it has something to say
+
+- **Decision.** The reply form is hidden for a closed ticket only if it is empty and nothing was refused. Its field is read-only while a reply is sent.
+- **Why.** Carl's reply and the reason it was refused both vanished when Ada closed the ticket.
+- **Rejected.** Moving only the message outside the form, which still hides what was typed. Clearing the field only if it is unchanged, which leaves the sent text in front of the new.
+- **Gave up.** A person cannot type the next reply during the moment one is being sent.
+
+## 32. `Forbidden` is gone, and `Answer` and `Handler` are part of `Server`
+
+- **Decision.** `Denied` has three cases. `Server.answer` and `Server.handler` make what `Server.make` takes.
+- **Why.** Nothing produced `Forbidden`: what a viewer may not see is `NotFound`, and what a viewer may not do is an error of the context.
+- **Rejected.** Keeping it for later.
+- **Gave up.** An app that wants to say "this exists, and you may not see it" has to add it.
+
+## 33. A failing test in Xote is reported and not fixed
+
+- **Decision.** "a failure thrown outside any boundary does not stop a boundary from catching it", in `tests/Async_test.res`, is left failing.
+- **Why.** It also fails on a clean `npm ci` of `main` with the Node 24.10 that CI uses. CI never runs `tests/AsyncTests`. An `ErrorBoundary` does not catch a failed `Async` value that is also read outside any boundary. The kit's one `Async` value never rejects, so it does not meet this, and the requester allows fixes only for bugs that block.
+- **Rejected.** Fixing it here, or adding the suite to CI, which would turn it red.
+- **Gave up.** `npm test` in the root stops at that test.
+
+## Findings of review 2a
+
+| Finding | Outcome |
+|---|---|
+| 1 "Loading" never appears | Fixed: `status` follows the `Async` value from its first run. Unit and browser test |
+| 2 a refused reply disappears | Fixed: entry 31. Browser test |
+| 3 text typed while sending is deleted | Fixed: entry 31. Browser test |
+| 4 a refused assumption stays | Fixed: it goes in any case. All parts of a screen are read before one is written, and an `assume` that throws is logged and left out. Unit tests |
+| 5 faults in signing in and out | Fixed: entry 30. The page is one line of text with the reference |
+| 6 untested client | Fixed: entry 29. The table's mutations now each fail a test |
+| 7 unknown address answers 200 | Fixed: 404, and 400 for an address that cannot be decoded |
+| 8 a denied push cancels a navigation | Fixed: entry 28 |
+| 9 signing out leads to `?next=` | Fixed: a tab closes its streams before it is left |
+| 10 a failed `COMMIT` | Fixed: rolled back |
+| 11 an older version and migrations | Fixed: it refuses to start on a newer database |
+| 12 a locked database stops the server | Not fixed. Said under "What it does badly" |
+| 13 a change of the hash | Fixed: it opens nothing |
+| 14 a stream that can never work | Not fixed. Said there |
+| 15 expired sessions | Deleted when somebody signs in. An open page still notices late; said there |
+| 16 no limit on streams | Not fixed. Said there |
+| 17 the check misses mutable values | Fixed, except a record with a `mutable` field, which needs types |
+| 18 the check forbids a second domain module | Fixed |
+| 19 `HEAD` gives a 405 | Fixed |
+| Trace, size, hidden behaviour | The first gap has a comment. Four files are gone, and the kit is not smaller. The README's trace, and its account of focus, retry and reload, come with the complete app |
 
 ## Findings of phase 1
 

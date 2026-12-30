@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phase 1: design only, nothing implemented. Three designs were compared and reviewed, and **Design C is chosen**. The code samples show the intended shape. |
+| **Status** | Three designs were compared and reviewed, and **Design C is chosen**. Its first slice, "assign a ticket", runs in [`fullstack/`](../../fullstack/). The rest of the app is not built. Samples under Design C are shortened from the code; those under A and B were never built. |
 | **Scope** | A proof of concept in its own directory, `fullstack/`. One correction to Xote was needed, see [Changes to Xote](#changes-to-xote). |
 | **Decisions** | [`fullstack-decisions.md`](./fullstack-decisions.md) |
 | **Reviews** | [`fullstack-reviews/`](./fullstack-reviews/) |
@@ -104,8 +104,9 @@ and the module list of the built client bundle.
 It rejects `Effect.run` and `Effect.runWithDisposer` in `shared` and `ui`
 packages outside `View.onMount`, for the reason in the constraints table.
 
-It also refuses signals and other mutable values at module level, and one
-context's SQL that names another's table. It covers two things more. The domain modules are listed by name in its
+It also refuses signals, maps, refs, and empty arrays and dicts at module level,
+and one context's SQL that names another's table. It reads text and not types, so
+it does not see a module-level record with a `mutable` field. It covers two things more. The domain modules are listed by name in its
 configuration, and may refer only to each other and the standard library: no
 `Signal`, no kit, no clock. And the bundle is searched for text that only
 server code contains, because a module list would miss a value inlined by the build.
@@ -179,7 +180,9 @@ the results to the server. Sessions are an `HttpOnly`, `SameSite=Lax` cookie
 holding a random token, and the session is looked up on every request and every
 push. Every
 `POST` must also carry this site's `Origin`. A failure that nobody expected is
-logged with a request id, and the client gets the id and nothing else.
+logged with a reference, and the client gets the reference and nothing else. That
+holds for the app's own routes too, because `Server.make` takes them and runs
+them inside the same `try`.
 
 Signing in and out changes who is asking, so both are ordinary HTML form posts
 to explicit routes and end in a full page load. Nothing one user loaded stays
@@ -600,7 +603,7 @@ let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>
     }
 
   let answers = [
-    Answer.make(Api.ticket, (viewer, id) =>
+    Server.answer(Api.ticket, (viewer, id) =>
       signedIn(viewer, async by =>
         switch await store.find(id) {
         | Some(ticket) if Ticket.canSee(ticket, by) => Ok(ticket)
@@ -608,10 +611,10 @@ let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>
         }
       )
     ),
-    Answer.make(Api.tickets, (viewer, filter) =>
+    Server.answer(Api.tickets, (viewer, filter) =>
       signedIn(viewer, async by => Ok(await store.list(~visibleTo=by, filter)))
     ),
-    Answer.make(Api.desk, (viewer, ()) =>
+    Server.answer(Api.desk, (viewer, ()) =>
       signedIn(viewer, async by =>
         switch by {
         | Agent(_) => Ok({Ticket.me: by, agents: await agents()})
@@ -621,7 +624,7 @@ let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>
     ),
   ]
 
-  let handler = Handler.make(Api.commands, (viewer, command: Ticket.command) =>
+  let handler = Server.handler(Api.commands, (viewer, command: Ticket.command) =>
     signedIn(viewer, async by => {
       let facts: Ticket.facts = {by, at: Date.now(), agents: await agents()}
       let saved = await store.update(command.ticketId, current =>
@@ -730,12 +733,12 @@ let screen = (location: Router.location) =>
   | ["tickets", "new"] => Shell.frame(NewTicket.screen())
   | ["tickets", id] => Shell.frame(TicketDetail.screen(id))
   | ["sign-in"] => SignIn.screen(~next=…, ~failed=…) /* from the query string */
-  | _ => Shell.denied(NotFound)
+  | _ => Kit.Screen.denied(NotFound) /* shown by `denied` below, with status 404 */
   }
 
 let app: Kit.App.t = {
   screen,
-  denied: Shell.denied, /* Denied.t => Screen.t, for Forbidden, NotFound and Failed */
+  denied: Shell.denied, /* Denied.t => Screen.t, for NotFound and Failed */
   signIn: location => `/sign-in?next=${encodeURIComponent(Location.href(location))}`,
 }
 ```
@@ -763,17 +766,13 @@ storage in memory and no socket. Shortened:
 
 ```rescript
 let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
-  /* Accounts reports changes to the server, which is made from Accounts. */
-  let server = ref(None)
-  let changed = () => server.contents->Option.forEach((server: Server.t) => server.changed())
-
-  let accounts = AccountsServer.Service.make(~store=accountsStore, ~changed, ~secureCookies)
+  let accounts = AccountsServer.Service.make(~store=accountsStore, ~secureCookies)
   let ticketing = TicketingServer.Service.make(
     ~store=ticketStore,
     ~agents=async () => (await accounts.agents())->Array.map(personOf),
     ~actor=viewer => viewer->Option.map(actorOf), /* Accounts' user to Ticketing's actor */
   )
-  let kit = Server.make({
+  let server = Server.make({
     app: Desk.App.app,
     document: document => Document.make(~build=assets.build, document),
     build: assets.build, /* a hash of the script and the style sheet */
@@ -782,22 +781,22 @@ let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
     queries: [...Accounts.Api.queries, ...Ticketing.Api.queries],
     answers: [...accounts.answers, ...ticketing.answers],
     handlers: [ticketing.handler],
+    routes: (request, ~changed) =>
+      switch (request.method, Web.url(request).pathname) {
+      | ("POST", "/sign-in") => Some(accounts.signIn(request, ~changed))
+      | ("POST", "/sign-out") => Some(accounts.signOut(request, ~changed))
+      | ("GET", path) if path->String.startsWith("/assets/") =>
+        Some(Promise.resolve(assets.serve(path)))
+      | _ => None
+      },
     log,
   })
-  server := Some(kit)
-
-  async request =>
-    switch (request.method, Web.url(request).pathname) {
-    | ("POST", "/sign-in") => await accounts.signIn(request)
-    | ("POST", "/sign-out") => await accounts.signOut(request)
-    | ("GET", path) if path->String.startsWith("/assets/") => assets.serve(path)
-    | _ => await kit.handle(request)
-    }
+  server.handle
 }
 ```
 
-The `ref` ties a knot: the server needs Accounts to know who asks, and Accounts
-needs the server to report a sign-out.
+Signing in and out are not commands, so these routes get `changed`, with which
+they tell every open screen to look again.
 
 `Server.make` compares `queries` with `answers` when it starts. A query without
 an answer, or two with one name, stops the process with a message such as
@@ -809,8 +808,8 @@ an answer, or two with one name, stops the process with a message such as
 |---|---|
 | 1. Click runs `action.run({ticketId, action: Assign(…)})` | `TicketDetail.AssignToMe` |
 | 2. The assumption is added; `page.data` shows the assignee | `kit/shared/Page` |
-| 3. `POST /_command`, with the command encoded by `TicketCodec.command` | `kit/shared/Client` |
-| 4. The wiring passes it to `kit.handle`, which checks origin and stamp | `app/server/Wiring`, `kit/server/Server` |
+| 3. `POST /_command`, with the command encoded by `TicketCodec.command` | `Client.connection` in `kit/shared` |
+| 4. `Server.handle` finds no route of the app for it, and checks origin and stamp | `kit/server/Server`, made in `app/server/Wiring` |
 | 5. The handler named `ticketing` decodes the command and reads the facts | `TicketingServer.Service.make` |
 | 6. `store.update` runs `Ticket.decide` in a transaction and writes the row | `TicketStore.sqlite`, `Ticket.decide` |
 | 7. The revision goes up; the sender's questions are answered; other streams are told | `kit/server/Server`, `kit/server/Live` |
@@ -846,7 +845,7 @@ parallel, so they can disagree for a moment, until the next push.
 |---|---|
 | `GET` any page | Finds the screen, awaits the answers to its questions in parallel, renders synchronously, and embeds the answers in the page |
 | `GET /_live?stamp&questions` | Server-sent events, always with status 200. The first message is the answers; then all of them again after each change |
-| `POST /_command` `{stamp, context, command, questions}` | `{result, shown: {revision, answers}}`: the outcome, and the sender's screen answered again. Status 422 for a refusal, 403 denied, 409 out of date |
+| `POST /_command` `{stamp, context, command, questions}` | `{result, shown: {revision, answers}}`: the outcome, and the sender's screen answered again. Status 422 for a refusal, 401, 404 or 500 when denied, 409 out of date |
 
 A stream's messages are `answers` and `stale`. A denial is one of the answers.
 Out of date is a message and not a status, because `EventSource` reveals nothing about a response that is not a 200, and gives up
@@ -858,31 +857,41 @@ new stream after two seconds. A request may ask at most 20 questions.
 work, and on the client the kit needs it once:
 
 ```rescript
-let seed = Opened.ofPage(app) /* the embedded answers, already decoded */
-let first = ref(Some(seed))
-
-let current = Async.make(() => {
-  let location = Signal.get(Router.location())
-  switch first.contents {
-  | Some(seed) =>
-    first := None
-    Promise.resolve(seed)
-  | None => open_(app, location) /* opens the stream; resolves with its first message */
+let client = ref(None)
+let shown = Async.make(() => {
+  let location = Signal.get(place) /* the location without its hash */
+  switch client.contents {
+  | Some(client) => Signal.untrack(() => openLocation(client, location)) /* opens the stream; resolves with its first message */
+  | None => Promise.make((_, _) => ()) /* the first run */
   }
 })
-Async.mutate(current, seed) /* ready at once, so hydration sees the data and nothing is fetched */
+let first = … /* made from the answers embedded in the page */
+Async.mutate(shown, first) /* ready at once, so hydration sees the data and nothing is fetched */
 ```
+
+Around it, a screen that was asked for is in one of three phases:
+`Fetching(first)`, `Showing(opened)` or `Over`. Whatever arrives, by stream or in
+a reply, goes through one function, `show`, which looks at the phase. `Over`
+takes nothing, so nothing is written to a screen that was left.
+
+A change of the hash alone opens nothing: it is a place on the same screen.
 
 What `Async` promises is what navigation needs. While the next screen loads, a
 read gives the previous one, so the old screen stays. Only the latest location
-settles. `Async.isPending(() => Signal.get(current))` is the loading bar.
+settles. `Async.isPending(() => Signal.get(shown))` is `Loading`.
 
-`open_` never rejects, also when `App.screen` throws. A denied answer resolves with the app's `denied` screen,
-or goes to the sign-in page. A server out of reach leaves it pending, with the
+`openLocation` never rejects, also when `App.screen` throws. A denied answer resolves with the app's `denied` screen,
+or goes to the sign-in page. If another screen is already on its way, a denial
+only closes the stream. A server out of reach leaves it pending, with the
 status `Offline`, until a stream gets through. `Async` does not tell a fetch
 that it was superseded, so the kit closes the previous stream itself. Loading,
 refreshing and live updates are one mechanism: the first message of the stream
 is the load, and after hydration it covers whatever changed since the render.
+
+What `Client` does to the browser (streams, posts, timers, visibility, title,
+reloading) is a record of functions, `Browser.t`. `Client.start` passes the real
+one. The tests pass one made by hand, so the order of events is theirs to choose
+and no DOM is needed.
 
 **Commands are not async values.** They are plain promises, started by an event
 handler. A computed runs again when a dependency changes, or when an error
@@ -896,15 +905,17 @@ is a plain `<div>`. Hydration adopts a keyed list, where it clears and renders
 again what is under an `if` or `switch`. So the screen's elements survive
 hydration. Conditions *inside* a screen are still rebuilt once at hydration, and
 text typed there before that moment is lost. **Forms go outside conditions**;
-where one must disappear, use `hidden`.
+where one must disappear, use `hidden`. **And do not hide a message for the
+reason it reports**: the reply form stays while it holds text or a refusal, also
+when the ticket has been closed. Its field is read-only while `Sending`, so what
+is cleared afterwards is exactly what was sent.
 
 **Page** is what a view receives:
 
 ```rescript
-type status = Settled | Loading | Offline | Outdated
 type t<'data> = {
   data: Signal.t<'data>, /* latest answers, with pending assumptions applied */
-  status: Signal.t<status>,
+  status: Signal.t<Connection.status>, /* Settled | Loading | Offline | Outdated */
   … /* internal */
 }
 let select: (t<'data>, 'data => 'b) => Signal.t<'b>
@@ -913,7 +924,8 @@ let action: (t<'data>, Commands.t<'command, 'error>) => Action.t<'data, 'command
 
 `data` is `pending->Array.reduce(answers, (data, assume) => assume(data))`.
 When a command settles, its assumption is removed and the new answers are
-applied in one batch. A refusal therefore needs no rollback code, and a push
+applied in one batch. The assumption goes even when those answers cannot be
+shown, because one failed or a newer set is already there. A refusal therefore needs no rollback code, and a push
 from someone else in between is kept. One duty falls on the author: an
 assumption can meet data that already includes it, so it must be harmless
 twice. Rules that set a value are; adding a reply is not, so replies are not
@@ -939,6 +951,7 @@ enforced, and breaking it wipes a half-typed form at the next push.
 **Action** is one button's or form's line to the server:
 
 ```rescript
+/* Connection.problem */
 type problem =
   | Unreachable /* no response; it may have been carried out */
   | Outdated /* the app or the person signed in has changed; not carried out */
@@ -981,11 +994,12 @@ the answer is `stale`, with which of the two it was, and nothing else is sent or
 | What changed | Then |
 |---|---|
 | The viewer: signed out, signed in as someone else in another tab, or given another role | The page reloads at once, so nobody's data stays on show |
-| The build: a deploy | The shell offers a reload, drafts are kept, and the next navigation is a full page load |
+| The build: a deploy | The shell says so and has a "Reload" link, drafts are kept, and the next navigation is a full page load |
 
 There is no attempt at compatibility between versions. Sign-in, sign-out and
-other changes in Accounts are not commands, so their routes call
-`server.changed()`, which starts a round for every stream.
+other changes in Accounts are not commands, so their routes call `changed()`,
+which starts a round for every stream. A tab that is being left for another page
+closes its own streams first, or the news of its sign-out would overtake it.
 
 **A failed answer does not take the screen away.** On a page load it gives the
 `Failed` screen. In a push, what is shown stays, typed text included; the status
@@ -1014,8 +1028,8 @@ Content Security Policy with no inline script. It must allow style *attributes*,
 because Xote writes `style="display: contents"` around its blocks.
 
 **When a value does not decode**, the side that failed logs the query or context
-name and the JSON. For a command that is a 400. For a question it is a `Failed`
-answer. The stamp makes it a bug in a codec, not a version problem.
+name and the JSON. For a command, or the request for a stream, that is a 400 with
+a reference. For a question it is a `Failed` answer. The stamp makes it a bug in a codec, not a version problem.
 
 ### Concepts to learn
 
@@ -1060,6 +1074,13 @@ existing screen meets six: the action variant, its codec, `decide`, `page`,
 - **A deploy interrupts everyone with a form open**: they can finish typing, but
   must reload before sending, and the draft does not survive that.
 - **A failed decode names the query and not the field.**
+- **Nothing limits the streams.** Review 2a opened 400 without signing in.
+- **A stream that can never work is asked for every two seconds for ever**, such
+  as one whose address is too long, and the page says "No connection".
+- **One slow thing stops the whole process.** `node:sqlite` waits for a locked
+  file synchronously, up to its `busy_timeout`, and so does hashing a password.
+- **An open page does not notice that its session has expired** until the next
+  change of any kind.
 - **An id that is taken can be told from a free one** by sending `OpenNew` with
   it. Ids are random UUIDs, so this is accepted.
 
@@ -1114,7 +1135,7 @@ The vertical slice settled the five that were open:
 | Reusing equal parts keeps the focus in a list row through a push | Holds, also when another row moves to the top. 1.1 ms for 1,000 rows, 2.4 ms for 2,000 (Node, one machine) |
 | Selects written before `data` behave in a real page as on bare signals | Holds on the app's screens |
 | The one-row root keeps the same elements through hydration | Holds: the screen, heading, form field and message rows are the same nodes, and text typed before hydration stays |
-| A changed viewer reloads the right tab | Holds for signing out in another tab. That it reloads *once* was not measured. The `Outdated` path after a deploy is tested on the server and not in a browser |
+| A changed viewer reloads the right tab | Holds for signing out in another tab. That it reloads *once* was not measured. Review 2a then saw one reload, 5 times of 5. The `Outdated` path is now tested in a browser, with a made-up message in place of a real deploy |
 | A stream reopens after a restart, and the new process id is accepted | Holds |
 
 The claims about A (that a test can catch a wrong topic) and B (that `redact`
@@ -1133,7 +1154,8 @@ now says what the code does.
 - **The wiring could not be tested** while it was inside `main`. It is a function
   that takes its stores.
 - **Accounts and the server need each other**, which the `main` shown here hid by
-  passing `changed` at each call. It is one `ref` in `Wiring`.
+  passing `changed` at each call. It was a `ref` in `Wiring`, and is gone since the
+  server takes the app's routes and hands them `changed`.
 - **`select` belongs around every condition, and not around `hidden`.** An
   attribute can read `page.data` directly without rebuilding anything.
 - **A stream may overtake a response.** Another person can see a change before the
@@ -1150,9 +1172,18 @@ now says what the code does.
   what a *module* hides there is up to the `public` list and the check.
 - **The check needed its own tests.** It reads source text, so it finds mistakes
   and not intent. Each rule has a planted violation that it must catch.
-- **The kit is larger than the feature.** About 2,000 lines with interfaces, of
-  which `Client` is 300 and the hardest to read. The whole client is 25 kB
-  gzipped, Xote included.
+- **The client kept one fact in six places.** Which screen is open was spread over
+  five fields and the `Async` value. They disagreed, so "Loading" was never shown
+  and a denied screen could cancel a navigation. It is one variant now.
+- **A form can hide the reason it failed.** The reply form was hidden for a closed
+  ticket, and with it the message that the ticket was closed.
+- **Tests that pass prove little until something is broken on purpose.** Ten
+  mutations of the kit went unnoticed. Each new test was checked against the
+  fault it is meant to find.
+- **The kit is larger than the feature.** 2,060 lines with interfaces. The
+  corrections after review 2a removed four files and still did not make it
+  smaller: `Client` is 315 lines, as long as before, with less to hold in the
+  head. The whole client is about 25 kB gzipped, Xote included.
 
 There is a ninth package, `kit/testing`: a twelve-line binding to `node:test`.
 
@@ -1204,7 +1235,7 @@ are listed under [Observed, not proposed](#observed-not-proposed).
 | `SSRState.generateScript` escapes `</script>` in lower case only, so `</SCRIPT>` ends the element | Not used |
 | `Router.link` and `Router.Link` take over Ctrl-click and Cmd-click. `Router.resi` says only a plain left click is intercepted | Accepted in the proof of concept |
 | The PPX drops the content of an interface file, so any `.resi` in a package that uses it fails to compile with `End_of_file` (a dangling `else` in `ppx/ppx.ml`) | No `.resi` in the contexts and `app/ui`; no PPX in the kit. Worth its own issue |
-| `tests/Async_test.res`, "a failure thrown outside any boundary does not stop a boundary from catching it", fails on an untouched checkout, on Node 22 and 24. Cause not found | None known here. `npm test` in the root stops there |
+| `tests/Async_test.res`, "a failure thrown outside any boundary does not stop a boundary from catching it", fails on an untouched checkout, on Node 22 and 24, and on a clean `npm ci` of `main` with the Node 24.10 that CI uses. CI never runs `tests/AsyncTests`, so nobody saw it. The bug: an `ErrorBoundary` does not catch a failed `Async` value that is also read outside any boundary | Not met: the kit's one `Async` value never rejects. Left alone, as it blocks nothing. `npm test` in the root stops there |
 | `SSR.renderToStringWithRoot` adds comments only. Its documentation says it adds the wrapper `hydrateById` looks for | The document template has its own `<div id="root">` |
 
 ## Comparison
