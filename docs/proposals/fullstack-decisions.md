@@ -165,6 +165,34 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Rejected.** An inner page whose `data` is a `select` of the outer one.
 - **Gave up.** A screen cannot read the shell's data. If it needs the same answer, it asks the same question, which is sent once.
 
+## 24. Tests run on `node:test`, through a binding of twelve lines
+
+- **Decision.** `kit/testing` binds `test` and `assert.deepEqual`. Browser tests use Playwright from the same runner.
+- **Why.** It comes with Node, so it adds no dependency, and it runs ReScript's output and plain JavaScript alike.
+- **Rejected.** Zekr, which Xote's own tests use: its runner would be a second one beside what the browser tests need.
+- **Gave up.** A ninth package, and messages that show JavaScript values instead of ReScript ones.
+
+## 25. No interface files where the PPX runs
+
+- **Decision.** The kit has `.resi` files and no `@xote.component`. The contexts and `app/ui` have components and no `.resi`.
+- **Why.** The published PPX drops the content of interface files, and the compiler then fails with `End_of_file`. The mission allows changes to Xote where a fault blocks; this one has a way round.
+- **Rejected.** Fixing the PPX, which would also need a newly built binary in every clone. Moving components to separate packages.
+- **Gave up.** The compiler does not hide a context's helpers. The `public` list and the check script do, by reading source text.
+
+## 26. The wiring is a function beside `main`
+
+- **Decision.** `Wiring.make` takes the stores and returns `Request => promise<Response>`. `Main` picks SQLite and the port.
+- **Why.** The isolation and authorisation tests must run the real wiring.
+- **Rejected.** Tests that build their own wiring, which would prove nothing about the app's.
+- **Gave up.** One more file between the click and the store.
+
+## 27. A fault in a push does not replace the screen
+
+- **Decision.** A `Failed` answer keeps what is shown, sets the status to `Offline` and asks again after two seconds.
+- **Why.** One failed read would otherwise wipe a half-typed reply on every open screen.
+- **Rejected.** The `Failed` screen, as designed first.
+- **Gave up.** The person sees "no connection" where "the server has a problem" would be more exact.
+
 ## Findings of phase 1
 
 What became of each finding. "Design" is [`fullstack.md`](./fullstack.md), with the section named.

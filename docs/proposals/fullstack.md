@@ -79,6 +79,7 @@ or in review 1b.
 fullstack/
   kit/shared/                  browser and server: contract, needs, screen, page
   kit/server/                  Request => promise<Response>, Node adapter
+  kit/testing/                 a binding to node:test
   contexts/ticketing/shared/   domain rules, contract, screens
   contexts/ticketing/server/   answers, command handler, storage
   contexts/accounts/shared/    user and role, contract, sign-in screen
@@ -103,12 +104,13 @@ and the module list of the built client bundle.
 It rejects `Effect.run` and `Effect.runWithDisposer` in `shared` and `ui`
 packages outside `View.onMount`, for the reason in the constraints table.
 
-It also covers two things more. The domain modules are listed by name in its
+It also refuses signals and other mutable values at module level, and one
+context's SQL that names another's table. It covers two things more. The domain modules are listed by name in its
 configuration, and may refer only to each other and the standard library: no
-`Signal`, no kit, no clock. And the bundle is searched for a string planted in
-server code, because a module list would miss a value inlined by the build.
+`Signal`, no kit, no clock. And the bundle is searched for text that only
+server code contains, because a module list would miss a value inlined by the build.
 
-This is eight small packages. The cost is eight `rescript.json` files.
+This is nine small packages. The cost is nine `rescript.json` files.
 
 Xote itself is installed from this repository as `"xote": "file:.."`, with
 `install-links=true` in `fullstack/.npmrc`. npm then packs a copy, so a change in
@@ -467,6 +469,10 @@ latest answers and nothing else. After a command, the server answers the
 questions again: in the command's own response for the sender, and down an open
 stream for everyone else.
 
+The code below is that of `fullstack/`, shortened. `OpenNew`, drafts and the
+form for a new ticket are designed here and not built yet: they come with the
+complete app.
+
 ### Assign a ticket
 
 **Rule**, in `ticketing/shared/Ticket.res`. It returns the new ticket, not
@@ -478,7 +484,7 @@ type actor = Agent(person) | Customer(person)
 type status = Open | Closed
 
 type action = OpenNew(draft) | Assign({agentId: string}) | Reply({text: string}) | Close
-type command = {ticket: string, action: action} /* the browser makes the id of a new ticket */
+type command = {ticketId: string, action: action} /* the browser makes the id of a new ticket */
 
 type field = Subject | Body | ReplyText
 type error =
@@ -494,7 +500,7 @@ type error =
 /* What the rule needs to know besides the ticket. */
 type facts = {by: actor, at: float, agents: array<person>}
 
-let canSee = (actor, ticket) =>
+let canSee = (ticket, actor) =>
   switch actor {
   | Agent(_) => true
   | Customer({id}) => ticket.customer.id == id
@@ -502,8 +508,8 @@ let canSee = (actor, ticket) =>
 
 let decide = (current: option<t>, command: command, facts: facts): result<t, error> =>
   switch (command.action, current) {
-  | (_, Some(ticket)) if !canSee(facts.by, ticket) => Error(NoSuchTicket)
-  | (OpenNew(draft), None) => openNew(command.ticket, draft, facts)
+  | (_, Some(ticket)) if !canSee(ticket, facts.by) => Error(NoSuchTicket)
+  | (OpenNew(draft), None) => openNew(command.ticketId, draft, facts)
   /* The same person sending the same thing twice: a retry, not a clash. */
   | (OpenNew(draft), Some(ticket)) => ticket.draft == draft ? Ok(ticket) : Error(AlreadyExists)
   | (_, None) => Error(NoSuchTicket)
@@ -535,19 +541,19 @@ let tickets = Query.make(
   ~output=Codec.array(TicketCodec.summary),
 )
 /* {me: actor, agents: array<person>}. `agents` is empty for a customer. */
-let desk = Query.make(~name="ticketing.desk", ~input=Contract.unit, ~output=TicketCodec.desk)
+let desk = Query.make(~name="ticketing.desk", ~input=Codec.unit, ~output=TicketCodec.desk)
 
 let queries = [Query.name(ticket), Query.name(tickets), Query.name(desk)]
 
 let commands = Commands.make(
-  ~name="ticketing",
+  ~context="ticketing",
   ~command=TicketCodec.command,
   ~error=TicketCodec.error,
 )
 ```
 
-Codecs, in `TicketCodec.res`. A variant is an object with a `type`. The kit adds
-the `unit` codec, which `SSRState.Codec` does not have:
+Codecs, in `TicketCodec.res`. A variant is an object with a `type`. `Kit.Codec` is
+`SSRState.Codec` with `unit`, `parse` and `print` added:
 
 ```rescript
 let action = Codec.make(
@@ -582,7 +588,7 @@ let error = Codec.make(
 The compiler checks that `encode` covers every case, and not that `decode`
 does. Each codec therefore has a round-trip test over one value per case.
 
-**Server**, in `ticketing/server/TicketingServer.res`. A new command changes
+**Server**, in `ticketing/server/Service.res`. A new command changes
 nothing here:
 
 ```rescript
@@ -597,7 +603,7 @@ let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>
     Answer.make(Api.ticket, (viewer, id) =>
       signedIn(viewer, async by =>
         switch await store.find(id) {
-        | Some(ticket) if Ticket.canSee(by, ticket) => Ok(ticket)
+        | Some(ticket) if Ticket.canSee(ticket, by) => Ok(ticket)
         | _ => Error(Denied.NotFound)
         }
       )
@@ -618,14 +624,14 @@ let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>
   let handler = Handler.make(Api.commands, (viewer, command: Ticket.command) =>
     signedIn(viewer, async by => {
       let facts: Ticket.facts = {by, at: Date.now(), agents: await agents()}
-      let saved = await store.update(command.ticket, current =>
+      let saved = await store.update(command.ticketId, current =>
         Ticket.decide(current, command, facts)
       )
       Ok(saved->Result.map(_ => ()))
     })
   )
 
-  (answers, handler)
+  {answers, handler}
 }
 ```
 
@@ -666,7 +672,7 @@ module AssignToMe = {
   let make = (~page: Page.t<data>) => {
     let {ticket, desk} = Signal.peek(page.data)
     let command: Ticket.command = {
-      ticket: ticket.id,
+      ticketId: ticket.id,
       action: Assign({agentId: Ticket.personOf(desk.me).id}),
     }
     let action = page->Page.action(Api.commands)
@@ -675,7 +681,6 @@ module AssignToMe = {
     <div>
       {if Signal.get(allowed) {
         <button
-          disabled={Signal.get(action.state) == Sending}
           onClick={_ => {
             let at = Date.now()
             action.run(command, ~assume=data =>
@@ -690,12 +695,12 @@ module AssignToMe = {
       } else {
         View.null()
       }}
-      <Outcome state=action.state message=TicketText.error />
+      <Outcome state=action.state refused=TicketText.error />
     </div>
   }
 }
 
-module View_ = {
+module Content = {
   @xote.component
   let make = (~page: Page.t<data>) => … /* title, messages, <AssignToMe page />, reply form */
 }
@@ -706,7 +711,7 @@ let screen = id =>
     ~needs=Needs.both(Needs.ask(Api.ticket, id), Needs.ask(Api.desk, ()))->Needs.map(
       ((ticket, desk)) => {ticket, desk},
     ),
-    ~view=page => <View_ page />,
+    ~view=page => <Content page />,
   )
 ```
 
@@ -721,17 +726,17 @@ the button when the answer would be no, and it is the optimistic update. After
 ```rescript
 let screen = (location: Router.location) =>
   switch Location.segments(location) {
-  | [] | ["tickets"] => Shell.frame(TicketList.screen(Ticket.filterOfSearch(location.search)))
+  | [] | ["tickets"] => Shell.frame(TicketList.screen(TicketUrl.filterOf(location)))
   | ["tickets", "new"] => Shell.frame(NewTicket.screen())
   | ["tickets", id] => Shell.frame(TicketDetail.screen(id))
-  | ["sign-in"] => SignIn.screen(location.search)
-  | _ => Shell.notFound
+  | ["sign-in"] => SignIn.screen(~next=…, ~failed=…) /* from the query string */
+  | _ => Shell.denied(NotFound)
   }
 
 let app: Kit.App.t = {
   screen,
   denied: Shell.denied, /* Denied.t => Screen.t, for Forbidden, NotFound and Failed */
-  signIn: location => `/sign-in?next=${encodeURIComponent(location.pathname ++ location.search)}`,
+  signIn: location => `/sign-in?next=${encodeURIComponent(Location.href(location))}`,
 }
 ```
 
@@ -752,57 +757,63 @@ The browser's whole `main`, `app/ui/Browser.res`:
 Client.start(App.app, ~rootId="root")
 ```
 
-The server's `main`, `app/server/Main.res`, is the only wiring. It is short
-enough to show nearly whole:
+The server has its wiring in one function, `app/server/Wiring.res`. `Main.res`
+calls it with SQLite, the built files and the environment; the tests call it with
+storage in memory and no socket. Shortened:
 
 ```rescript
-let db = Sqlite.open_(env.databaseFile)
-let accounts = AccountsServer.make(~store=AccountsStore.sqlite(db))
-let (ticketAnswers, ticketHandler) = TicketingServer.make(
-  ~store=TicketStore.sqlite(db),
-  ~agents=async () => (await accounts.staff())->Array.map(personOfUser),
-  ~actor=viewer => viewer->Option.map(actorOfUser), /* Accounts' user to Ticketing's actor */
-)
+let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
+  /* Accounts reports changes to the server, which is made from Accounts. */
+  let server = ref(None)
+  let changed = () => server.contents->Option.forEach((server: Server.t) => server.changed())
 
-let server = Server.make({
-  app: App.app,
-  document: Document.html,
-  build: Assets.hash("app/ui/dist/client.js"),
-  viewer: accounts.viewer, /* Request => promise<option<Accounts.User.t>> */
-  viewerKey: Accounts.User.key, /* identity and role */
-  queries: Array.concat(Ticketing.Api.queries, Accounts.Api.queries),
-  answers: Array.concat(ticketAnswers, accounts.answers),
-  handlers: [ticketHandler],
-  log: Log.toStdout,
-})
+  let accounts = AccountsServer.Service.make(~store=accountsStore, ~changed, ~secureCookies)
+  let ticketing = TicketingServer.Service.make(
+    ~store=ticketStore,
+    ~agents=async () => (await accounts.agents())->Array.map(personOf),
+    ~actor=viewer => viewer->Option.map(actorOf), /* Accounts' user to Ticketing's actor */
+  )
+  let kit = Server.make({
+    app: Desk.App.app,
+    document: document => Document.make(~build=assets.build, document),
+    build: assets.build, /* a hash of the script and the style sheet */
+    viewer: accounts.viewer, /* Request => promise<option<Accounts.User.t>> */
+    viewerKey: Accounts.User.key, /* identity and role */
+    queries: [...Accounts.Api.queries, ...Ticketing.Api.queries],
+    answers: [...accounts.answers, ...ticketing.answers],
+    handlers: [ticketing.handler],
+    log,
+  })
+  server := Some(kit)
 
-let handle = request =>
-  switch (request.method, Url.pathname(request)) {
-  | ("POST", "/sign-in") => accounts.signIn(request, ~changed=server.changed)
-  | ("POST", "/sign-out") => accounts.signOut(request, ~changed=server.changed)
-  | ("GET", path) if path->String.startsWith("/assets/") => Assets.serve(path)
-  | _ => server.handle(request)
-  }
-
-NodeHttp.listen(handle, ~port=env.port)
+  async request =>
+    switch (request.method, Web.url(request).pathname) {
+    | ("POST", "/sign-in") => await accounts.signIn(request)
+    | ("POST", "/sign-out") => await accounts.signOut(request)
+    | ("GET", path) if path->String.startsWith("/assets/") => assets.serve(path)
+    | _ => await kit.handle(request)
+    }
+}
 ```
+
+The `ref` ties a knot: the server needs Accounts to know who asks, and Accounts
+needs the server to report a sign-out.
 
 `Server.make` compares `queries` with `answers` when it starts. A query without
 an answer, or two with one name, stops the process with a message such as
-`No answer for "ticketing.desk". Add Answer.make(Api.desk, …) and pass it in
-Server.make's answers.`
+`No answer for the query "ticketing.desk"`, and what to do about it.
 
 ### From click to storage and back
 
 | Step | Where |
 |---|---|
-| 1. Click runs `action.run({ticket, action: Assign(…)})` | `TicketDetail.AssignToMe` |
+| 1. Click runs `action.run({ticketId, action: Assign(…)})` | `TicketDetail.AssignToMe` |
 | 2. The assumption is added; `page.data` shows the assignee | `kit/shared/Page` |
 | 3. `POST /_command`, with the command encoded by `TicketCodec.command` | `kit/shared/Client` |
-| 4. `main`'s `handle` passes it to `server.handle`, which checks origin and stamp | `app/server/Main`, `kit/server/Server` |
-| 5. The handler named `ticketing` decodes the command and reads the facts | `TicketingServer.make` |
+| 4. The wiring passes it to `kit.handle`, which checks origin and stamp | `app/server/Wiring`, `kit/server/Server` |
+| 5. The handler named `ticketing` decodes the command and reads the facts | `TicketingServer.Service.make` |
 | 6. `store.update` runs `Ticket.decide` in a transaction and writes the row | `TicketStore.sqlite`, `Ticket.decide` |
-| 7. The revision goes up; the sender's questions are answered; other streams are told | `kit/server/Server` |
+| 7. The revision goes up; the sender's questions are answered; other streams are told | `kit/server/Server`, `kit/server/Live` |
 | 8. The browser drops the assumption and applies the answers in one batch | `kit/shared/Page` |
 | 9. Every other open screen gets its answers from its stream | `Server`, then `Client`, then `Page` |
 
@@ -835,10 +846,10 @@ parallel, so they can disagree for a moment, until the next push.
 |---|---|
 | `GET` any page | Finds the screen, awaits the answers to its questions in parallel, renders synchronously, and embeds the answers in the page |
 | `GET /_live?stamp&questions` | Server-sent events, always with status 200. The first message is the answers; then all of them again after each change |
-| `POST /_command` `{stamp, context, command, questions}` | `{result, revision, answers}`: the outcome, and the sender's screen answered again |
+| `POST /_command` `{stamp, context, command, questions}` | `{result, shown: {revision, answers}}`: the outcome, and the sender's screen answered again. Status 422 for a refusal, 403 denied, 409 out of date |
 
-A stream's messages are `answers`, `denied` and `outdated`, because
-`EventSource` reveals nothing about a response that is not a 200, and gives up
+A stream's messages are `answers` and `stale`. A denial is one of the answers.
+Out of date is a message and not a status, because `EventSource` reveals nothing about a response that is not a 200, and gives up
 on it. A comment is sent every 20 seconds as a heartbeat. If the browser still
 gives up (`readyState` is `CLOSED`, as after a proxy's 503), the client opens a
 new stream after two seconds. A request may ask at most 20 questions.
@@ -958,12 +969,14 @@ dropped, except for its result.
 
 **Rounds.** Per stream there is at most one round of answering in progress and
 one waiting. Twenty commands in a burst cost a stream two rounds, not twenty.
+No code counts them: the response's stream asks for one message at a time, and a
+message is the answers of that moment.
 
 **Stamp.** Each page carries a stamp of two parts: the hash of the client
 bundle, which includes the contract, and a hash of the viewer's identity and
 role. Every stream and command sends it back. The server works it out again for
 each request **and each push**, by looking up the session again. If they differ
-the answer is `Outdated`, and nothing else is sent or done:
+the answer is `stale`, with which of the two it was, and nothing else is sent or done:
 
 | What changed | Then |
 |---|---|
@@ -974,6 +987,10 @@ There is no attempt at compatibility between versions. Sign-in, sign-out and
 other changes in Accounts are not commands, so their routes call
 `server.changed()`, which starts a round for every stream.
 
+**A failed answer does not take the screen away.** On a page load it gives the
+`Failed` screen. In a push, what is shown stays, typed text included; the status
+says `Offline` and the client asks again after two seconds.
+
 **One place for each state.**
 
 | State | Defined by |
@@ -983,20 +1000,22 @@ other changes in Accounts are not commands, so their routes call
 | Empty | The screen's own `switch` on its data |
 | Refused command | `Refused(error)`, in the context's words, next to the button or form |
 | Command not sent, denied or crashed | `Outcome`, once |
-| Denied, not found, failed answer | `App.app`, once, with a status code on a page load |
+| Denied, not found, or failed on a page load | `App.app`, once, with a status code on a page load |
 
-**Forms.** A draft is one signal of a record of strings, made in the component
-body. `Ticket.validate: draft => array<(field, string)>` is part of the domain.
+**Forms.** The browser holds the text of a field, and a signal made in the
+component body follows it through `onInput`. Submitting reads the form itself.
+Binding `value` to the signal would empty the field at hydration. `Ticket.validate: draft => array<(field, string)>` is part of the domain.
 The form shows its messages as the user types, and `decide` calls the same
 function on the server.
 
 **Embedding.** Answers go in `<script type="application/json">` with every `<`
-written as `\u003c`. It is data and never executes, so the page can have a
-Content Security Policy with no inline script.
+written as `\u003c`. It is data and never executes, so the page has a
+Content Security Policy with no inline script. It must allow style *attributes*,
+because Xote writes `style="display: contents"` around its blocks.
 
 **When a value does not decode**, the side that failed logs the query or context
-name, which side it is and the JSON. On the server that is a 400, on the client
-the `Failed` screen. The stamp makes it a bug in a codec, not a version problem.
+name and the JSON. For a command that is a 400. For a question it is a `Failed`
+answer. The stamp makes it a bug in a codec, not a version problem.
 
 ### Concepts to learn
 
@@ -1088,18 +1107,54 @@ Design C; `select` keeping typed text and focus through a push; 3,000 random
 orders of pushes, responses and refusals all ending in the server's state; and
 the cost above. What failed is corrected in this version.
 
-Still unproven, for the vertical slice to settle:
+The vertical slice settled the five that were open:
 
-1. Reusing equal parts keeps the focus in a list row through a real push, and is
-   fast enough for a list of some hundreds.
-2. Selects written before `data` in one batch behave in a real page as they did
-   on bare signals.
-3. The one-row root keeps the very same elements through hydration in Chromium.
-4. A stamp mismatch on a push reloads the right tab, once.
-5. A stream reopens after a server restart, and the new process id is accepted.
+| Claim | Result |
+|---|---|
+| Reusing equal parts keeps the focus in a list row through a push | Holds, also when another row moves to the top. 1.1 ms for 1,000 rows, 2.4 ms for 2,000 (Node, one machine) |
+| Selects written before `data` behave in a real page as on bare signals | Holds on the app's screens |
+| The one-row root keeps the same elements through hydration | Holds: the screen, heading, form field and message rows are the same nodes, and text typed before hydration stays |
+| A changed viewer reloads the right tab | Holds for signing out in another tab. That it reloads *once* was not measured. The `Outdated` path after a deploy is tested on the server and not in a browser |
+| A stream reopens after a restart, and the new process id is accepted | Holds |
 
 The claims about A (that a test can catch a wrong topic) and B (that `redact`
 can be tested completely) were not tried.
+
+## What the slice taught
+
+"Assign a ticket" runs end to end in `fullstack/`. The model survived: no concept
+was added or removed. These things were wrong or missing here, and the text above
+now says what the code does.
+
+- **A fault was treated as an answer.** `Failed` in a push replaced the screen,
+  and with it a half-typed reply. It now keeps the screen and asks again.
+- **A denied screen kept its stream**, which would have gone on answering a
+  question nobody could see. It is now closed.
+- **The wiring could not be tested** while it was inside `main`. It is a function
+  that takes its stores.
+- **Accounts and the server need each other**, which the `main` shown here hid by
+  passing `changed` at each call. It is one `ref` in `Wiring`.
+- **`select` belongs around every condition, and not around `hidden`.** An
+  attribute can read `page.data` directly without rebuilding anything.
+- **A stream may overtake a response.** Another person can see a change before the
+  sender's own response is back. The order of revisions makes this harmless, but
+  a test must wait for each side by itself.
+- **The button that assigns disappears when it works, and the keyboard focus goes
+  with it** to the top of the document. Not solved.
+- **A bound field loses what was typed before hydration.** The design kept drafts
+  in signals and bound `value` to them. The node stays the same, and the signal
+  writes its empty text into it. The form now leaves the text to the browser.
+- **The PPX cannot compile an interface file.** With `xote-ppx` 7.3.1 any `.resi`
+  in a package that uses the PPX fails with `End_of_file`. The kit has its
+  interfaces because it does without `@xote.component`. The contexts have none, so
+  what a *module* hides there is up to the `public` list and the check.
+- **The check needed its own tests.** It reads source text, so it finds mistakes
+  and not intent. Each rule has a planted violation that it must catch.
+- **The kit is larger than the feature.** About 2,000 lines with interfaces, of
+  which `Client` is 300 and the hardest to read. The whole client is 25 kB
+  gzipped, Xote included.
+
+There is a ninth package, `kit/testing`: a twelve-line binding to `node:test`.
 
 ## Changes to Xote
 
@@ -1148,6 +1203,8 @@ are listed under [Observed, not proposed](#observed-not-proposed).
 | `Computed.make(~equals)` does not keep a conditional block still, although `Computed.resi` says it "keeps dependents asleep". The cause is in the scheduler of `rescript-signals` | `Page.select` is not a `Computed` |
 | `SSRState.generateScript` escapes `</script>` in lower case only, so `</SCRIPT>` ends the element | Not used |
 | `Router.link` and `Router.Link` take over Ctrl-click and Cmd-click. `Router.resi` says only a plain left click is intercepted | Accepted in the proof of concept |
+| The PPX drops the content of an interface file, so any `.resi` in a package that uses it fails to compile with `End_of_file` (a dangling `else` in `ppx/ppx.ml`) | No `.resi` in the contexts and `app/ui`; no PPX in the kit. Worth its own issue |
+| `tests/Async_test.res`, "a failure thrown outside any boundary does not stop a boundary from catching it", fails on an untouched checkout, on Node 22 and 24. Cause not found | None known here. `npm test` in the root stops there |
 | `SSR.renderToStringWithRoot` adds comments only. Its documentation says it adds the wrapper `hydrateById` looks for | The document template has its own `<div id="root">` |
 
 ## Comparison
