@@ -5,6 +5,8 @@ import * as Wiring from "../app/server/src/Wiring.res.mjs";
 import * as Seed from "../app/server/src/Seed.res.mjs";
 import * as AccountsStore from "../contexts/accounts/server/src/AccountsStore.res.mjs";
 import * as TicketStore from "../contexts/ticketing/server/src/TicketStore.res.mjs";
+import * as Ticket from "../contexts/ticketing/shared/src/Ticket.res.mjs";
+import * as TicketCodec from "../contexts/ticketing/shared/src/TicketCodec.res.mjs";
 
 const origin = "http://desk.test";
 const slowly = (store) =>
@@ -49,7 +51,10 @@ const start = async ({ wrap = (store) => store } = {}) => {
     });
     const response = await post("/_command", body, { cookie, ...options });
     const text = await response.text();
-    return { status: response.status, ...(text.startsWith("{") ? JSON.parse(text) : { text }) };
+    const reply = { status: response.status, ...(text.startsWith("{") ? JSON.parse(text) : { text }) };
+    /* So that a test that did not expect it shows the reason, not only a reference. */
+    if (reply.result?.denied?.failed) reply.result.why = log.find(({ reference }) => reference === reply.result.denied.failed)?.details;
+    return reply;
   };
   return { handle, get, post, signIn, stampOf, command, log, ticketStore };
 };
@@ -301,16 +306,20 @@ test("a stored token is the whole hash", async () => {
 /* The streams ask the same questions, so an answer shared between them, or a
    person kept anywhere but in the request, shows up as somebody else's data. */
 test("streams and replies of several people, all at once, never mix", async () => {
-  const { get, signIn, stampOf, command } = await start({ wrap: slowly });
+  const { get, signIn, stampOf, command, log } = await start({ wrap: slowly });
   const cookies = await Promise.all(people.map(([email]) => signIn(email)));
   const stamps = await Promise.all(cookies.map(stampOf));
   const questions = [
     { query: "accounts.me", input: null },
-    { query: "ticketing.tickets", input: { status: null, priority: null, assignment: null, text: "" } },
+    { query: "ticketing.tickets", input: TicketCodec.filter.encode(Ticket.everything) },
   ];
   let checked = 0;
   const check = ({ answers }, who) => {
-    const [me, tickets] = questions.map(({ query }) => Object.entries(answers).find(([key]) => key.startsWith(query))[1].answer);
+    const [me, tickets] = questions.map(({ query }) => {
+      const found = Object.entries(answers).find(([key]) => key.startsWith(query))[1];
+      assert.ok("answer" in found, `${query}: ${JSON.stringify(found)}. The log: ${log.at(-1)?.details}`);
+      return found.answer;
+    });
     const name = people[who][1];
     assert.equal(me.name, name);
     const customers = new Set(tickets.map(({ customer }) => customer.name));

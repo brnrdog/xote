@@ -63,13 +63,20 @@ export const startServer = async ({ port = 0, directory = mkdtempSync(join(tmpdi
   return server;
 };
 
-/* A browser context of its own per person. Problems in its console are kept. */
+/* What Xote warned about in any page, such as an element that hydration did not
+   find. No test may leave one. */
+export const xoteWarnings = [];
+
+/* A browser context of its own per person. Errors in its console are kept. */
 export const signIn = async (browser, url, name, path = "/tickets") => {
   const context = await browser.newContext();
   const page = await context.newPage();
   const problems = [];
   const watch = (page) => {
-    page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+      if (message.text().includes("[Xote")) xoteWarnings.push(`${page.url()}: ${message.text()}`);
+    });
     page.on("pageerror", (error) => problems.push(String(error)));
   };
   context.on("page", watch);

@@ -143,7 +143,14 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 
 **A query.** Declare it in the context's `Api.res`, answer it in the context's `Service.res`, and ask it with `Needs.ask`. If you forget the answer, the screen fails and the log names the query and the file. `server_test.mjs` opens every screen to find that out: add the address of a new one there.
 
-**A field of something stored.** Add it to the type and follow the compiler: rules, both halves of the codec, stores, tests. What a browser may not have does not go on this type: give it a type of its own on the server, as `AccountsStore` does with the password hash. If the field is a variant whose cases all have no contents, its codec is `Codec.named` with a list of the cases. The compiler does not notice a case missing from that list, so give each one to the round-trip test. Add a step to the **end** of `migrations`, with a default for the rows that exist, and never edit an old step. The columns are named in `summaryOfRow` and in both halves of the `INSERT`; the compiler sees neither. If the field can change, it also goes under `DO UPDATE SET`. The store's contract test runs on both stores, so give the field a value there that is not the default, and another one in `changed`. To filter by it, add it to `Ticket.filter`, `Ticket.matches`, `TicketUrl` and the `WHERE` of `list`. The `.mjs` tests write commands and filters as plain JSON, so only running them shows what they miss.
+**A field of something stored.** Add it to the type and follow the compiler through the rules, both halves of the codec, the stores and the tests. Then what it does not see:
+
+- **Storage.** A step at the **end** of `migrations`, with a default for the rows that exist; never edit an old step. The column in both halves of the `INSERT`, and under `DO UPDATE SET` if it can change. In the store's test, a value that is not the default, and another in `changed`.
+- **A variant without contents.** Its codec is `Codec.named` with a list of the cases. Give each to the round-trip test, which finds one missing from the list.
+- **A filter by it.** `Ticket.filter` and `matches`, the `WHERE` in `TicketStore`, both functions of `TicketUrl`, and in `TicketList` the links and what the search form keeps.
+- **The `.mjs` tests** write commands as JSON, so only running them shows what they lack.
+
+What a browser may not have gets a type of its own on the server, as the password hash has in `AccountsStore`.
 
 **A screen.** A module with `let screen = Kit.Screen.make(…)`, named under `public` in the context's `rescript.json`, and a line in `App.res`.
 

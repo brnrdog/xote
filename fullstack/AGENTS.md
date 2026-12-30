@@ -36,7 +36,7 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 5. In JSX, an `if` or `switch` reads a `page->Page.select(…)`, never `page.data`, which would wipe a half-typed form at the next change. Text and attributes read `page.data`.
 6. Forms go outside conditions. To make one disappear use `hidden`, and not while it holds text or a message.
 7. The root of a row in `View.For` is an element: `<li> <Row /> </li>`.
-8. A field's `value` is not bound to a signal. Use `TicketForm.Field`, and `TicketForm.Button` for whatever sends a command.
+8. A field's `value` is not bound to a signal. Use `TicketForm.Field` for text and `TicketForm.Choice` for one of a few. `TicketForm.Button` is for whatever sends a command.
 9. Reading is `Async`, and the kit does it: declare needs. A command is a plain promise: use `Page.action`. Do not start one from a computed or an effect.
 10. The server decides. What the browser hides or assumes comes from the same `decide`.
 
@@ -48,6 +48,8 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 - `~assume` can be applied to data that already has the change. Setting a value twice is fine, adding a message twice is not.
 - A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.
 - `@xote.component` and `.resi` do not go together: the PPX fails with `End_of_file`.
-- A `View.null()` in front of other elements shifts them at hydration: their handlers and refs land on the wrong ones after a page load, with a warning in the console and no failed test. Leave the element out of an array instead, as `TicketList.Search` does.
+- A `View.null()` in front of other elements shifts them at hydration: their handlers and refs land on the wrong ones after a page load. Leave the element out of an array instead, as `TicketList.Search` does. The browser tests fail when Xote warns of that, on the pages they load.
+- Each browser test has a server and data of its own. A refused command makes Chromium itself log a 422.
+- When a server test gets `failed`, `why` beside it is what the server logged.
 - A module that another package uses has to be under `public` in `rescript.json`.
 - After changing Xote's own `src/`, run `npm install` here: it is a packed copy.

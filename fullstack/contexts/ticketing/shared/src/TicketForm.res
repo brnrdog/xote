@@ -59,31 +59,47 @@ module Field = {
   }
 }
 
-/* A choice of priority. Nothing depends on it before the form is sent, so it has no
-   signal: read it then, with `chosen`. That way what somebody chose before the page
-   was live counts too. */
-module PriorityChoice = {
-  let chosen = element =>
-    View.Ref.peek(element)->Option.flatMap(element =>
-      TicketCodec.priority.decode(String(value(element)))
-    )
+/* One of a few. Its choices are those it was made with: a list that changed while
+   somebody was choosing would leave them on another choice. Nothing depends on it
+   before the form is sent, so it has no signal: read it then, with `chosen`. That
+   way what somebody chose before the page was live counts too. */
+module Choice = {
+  let chosen = element => View.Ref.peek(element)->Option.mapOr("", value)
 
   @xote.component
-  let make = (~id: string, ~label: string, ~element: View.Ref.t, ~initial: Ticket.priority) =>
+  let make = (
+    ~id: string,
+    ~label: string,
+    ~element: View.Ref.t,
+    ~choices: array<(string, string)>,
+    ~initial: string="",
+  ) =>
     <>
       <label for_=id> {View.text(label)} </label>
       <select ref=element id>
         {View.fragment(
-          Ticket.priorities->Array.map(priority =>
-            <option
-              value={TicketCodec.priorityName(priority)}
-              attrs=[("selected", priority == initial ? Some("") : None)]>
-              {View.text(TicketText.priority(priority))}
+          choices->Array.map(((value, words)) =>
+            <option value attrs=[("selected", value == initial ? Some("") : None)]>
+              {View.text(words)}
             </option>
           ),
         )}
       </select>
     </>
+}
+
+/* A `Choice` of priority. */
+module PriorityChoice = {
+  let choices =
+    Ticket.priorities->Array.map(priority => (
+      TicketCodec.priorityName(priority),
+      TicketText.priority(priority),
+    ))
+  let chosen = element => TicketCodec.priority.decode(String(Choice.chosen(element)))
+
+  @xote.component
+  let make = (~id: string, ~label: string, ~element: View.Ref.t, ~initial: Ticket.priority) =>
+    <Choice id label element choices initial={TicketCodec.priorityName(initial)} />
 }
 
 /* Every button that sends a command. It submits its form, or else calls `onClick`.

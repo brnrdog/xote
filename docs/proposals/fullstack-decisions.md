@@ -318,6 +318,25 @@ rejected and what that gave up. Later entries may replace earlier ones and say s
 - **Decision.** `Unsent` is `NotDone`, answers are `answered` and no longer `shown`, `desk` is `people`, the browser's `main` is `Main.res`. `Crashed` is gone, since `Denied(Failed(_))` says the same, and so is `Client.link`'s own type.
 - **Kept.** `Outdated`, as a status and as a problem: it is the same fact in both.
 
+## 46. What the first newcomer test changed
+
+A new agent with a clone and one sentence of task added a priority to tickets across rules, codec, storage, queries and screens. Its own log is [`4a`](./fullstack-reviews/4a-newcomer-priority.md). It worked, with a migration, and is in the application as the newcomer wrote it. Corrections are in a commit of their own.
+
+- **Read.** The README, `AGENTS.md`, nearly all of Ticketing, the tests, and little of the kit. It never opened the kit's README or the design. `Service.res` needed no change, as promised.
+- **Changed.** 18 files: 9 of Ticketing, the seed, the styles, 5 of tests, 2 of documentation.
+
+| What went wrong | What was changed |
+|---|---|
+| Searching on a freshly loaded list did nothing. **This was a bug of ours that the four reviews of phase 3 and the browser tests had missed**: a `View.null()` before the field shifts hydration by one node | The newcomer's fix. Each browser test now fails when Xote warns of anything. With the `View.null()` put back, many do. The cause is in Xote (X4), decided separately |
+| A command in a server test lacked the new field, and the test showed only a reference | The reply in the test now carries `why`, the line from the log. The filter in the tests goes through the real codec. Commands stay JSON by hand, since those tests are about what somebody can send by hand |
+| Nothing said how to write a `<select>`, and "Assign to" could switch to another agent while somebody was choosing | `TicketForm.Choice` for all of them, with choices that do not change. A rule in `AGENTS.md` names it |
+| A test failed because an earlier one had closed the ticket it used | Each browser test has a server and data of its own |
+| "A field of something stored" did not mention filters | It is a list now, of exactly what the compiler does not see |
+
+- **Left alone: "already assigned" takes a round trip.** The browser could run `decide` first. But what it knows can be old, and it would refuse something the server allows. It would also need a second way to set an action's state.
+- **Left alone: the length of the codecs.** A field on `summary` and `filter` took some 25 lines there. The ways to shorten that all lose the check that `encode` names every field, or need a record operation that ReScript 12 does not have.
+- **Gave up.** The list of agents to choose from is that of when the screen was opened.
+
 ## Findings of review 3a
 
 | Finding | Outcome |

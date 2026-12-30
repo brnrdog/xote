@@ -36,17 +36,20 @@ module Assign = {
     let action = page->Kit.Page.action(Api.commands)
     let canAssign = (data, agent: Ticket.person) =>
       decide(data, Assign({agentId: agent.id}), ~at=0.)->Result.isOk
-    let others =
-      page->Kit.Page.select(data =>
-        data.people.agents->Array.filter(agent => agent.id != me.id && canAssign(data, agent))
-      )
     let isForMe = page->Kit.Page.select(canAssign(_, me))
-    let chosen = View.Ref.make()
+    let others = people.agents->Array.filter(agent => agent.id != me.id)
+    let isAllowed =
+      page->Kit.Page.select(data => others != [] && people.agents->Array.some(canAssign(data, _)))
+    let choice = View.Ref.make()
     let assign = agentId => {
       let what = Ticket.Assign({agentId: agentId})
       let at = Date.now()
       action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
       keepFocus(heading)
+    }
+    let submit = event => {
+      TicketForm.preventDefault(event)
+      assign(TicketForm.Choice.chosen(choice))
     }
     <div class="action">
       {if Signal.get(isForMe) {
@@ -54,21 +57,13 @@ module Assign = {
       } else {
         View.null()
       }}
-      <form
-        class="inline"
-        hidden={() => Signal.get(others) == []}
-        onSubmit={event => {
-          TicketForm.preventDefault(event)
-          View.Ref.peek(chosen)->Option.forEach(select => assign(TicketForm.value(select)))
-        }}>
-        <label for_="agent"> {"Assign to"} </label>
-        <select ref=chosen id="agent">
-          <View.For
-            each={MaybeSignal.reactive(others)}
-            by={agent => agent.id}
-            render={agent => <option value=agent.id> {View.text(agent.name)} </option>}
-          />
-        </select>
+      <form class="inline" hidden={() => !Signal.get(isAllowed)} onSubmit=submit>
+        <TicketForm.Choice
+          id="agent"
+          label="Assign to"
+          element=choice
+          choices={others->Array.map(agent => (agent.id, agent.name))}
+        />
         <TicketForm.Button label="Assign" class="plain" state=action.state />
       </form>
       <Kit.Outcome state=action.state refused=TicketText.error />
@@ -76,8 +71,6 @@ module Assign = {
   }
 }
 
-/* The choices stay when the priority changes under somebody who is choosing: a list
-   of the other ones would switch to another choice by itself. */
 module ChangePriority = {
   @xote.component
   let make = (~page: Kit.Page.t<data>) => {

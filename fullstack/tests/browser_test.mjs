@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, before, test } from "node:test";
-import { loadPlaywright, signIn, startServer, stopServers } from "./harness.mjs";
+import { after, afterEach, before, beforeEach, test } from "node:test";
+import { loadPlaywright, signIn, startServer, stopServers, xoteWarnings } from "./harness.mjs";
 
 let browser, server;
 
-before(async () => {
-  server = await startServer();
-  browser = await loadPlaywright().chromium.launch();
-});
-after(async () => {
-  await browser?.close();
+before(async () => (browser = await loadPlaywright().chromium.launch()));
+after(() => browser?.close());
+/* Each test has a server of its own, with only the seeded data. */
+beforeEach(async () => (server = await startServer()));
+afterEach(async () => {
   await stopServers();
+  assert.deepEqual(xoteWarnings.splice(0), []);
 });
 
 const person = (name, path) => signIn(browser, server.url, name, path);
@@ -266,20 +266,18 @@ test("after a deploy the page offers a reload and keeps what was typed", async (
 });
 
 test("a restarted server is found again, and a click without one is explained", async () => {
-  const own = await startServer();
-  const { page, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
-  await own.stop();
+  const { page, context } = await person("ada", "/tickets/t1");
+  await server.stop();
   await page.getByText("The server cannot be reached").waitFor();
   await page.getByRole("button", { name: "Assign to me" }).click();
   await page.getByText("Your change may have been made").waitFor();
   assert.equal(await assignee(page).textContent(), "Nobody");
-  const again = await startServer({ port: own.port, directory: own.directory });
+  await startServer({ port: server.port, directory: server.directory });
   await until(async () => (await page.getByRole("status").textContent()) === "", "the stream");
   await page.getByRole("button", { name: "Assign to me" }).click();
   await until(async () => (await page.getByRole("button", { name: "Assign to me" }).count()) === 0, "it");
   assert.equal(await assignee(page).textContent(), "Ada");
   await context.close();
-  await again.remove();
 });
 
 test("a customer opens a ticket: checked while typing, once, and seen by an agent", async () => {
@@ -336,8 +334,7 @@ test("only customers open tickets", async () => {
 });
 
 test("filters and search combine, live in the address, and work without a script", async () => {
-  const own = await startServer();
-  const { page, problems, context } = await signIn(browser, own.url, "ada");
+  const { page, problems, context } = await person("ada");
   const subjects = () => page.locator(".tickets a").allTextContents();
   await page.evaluate(() => (window.samePage = true));
   await page.getByRole("link", { name: "Nobody" }).click();
@@ -356,7 +353,7 @@ test("filters and search combine, live in the address, and work without a script
 
   const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState() });
   const still = await plain.newPage();
-  await still.goto(`${own.url}/tickets?status=open`);
+  await still.goto(`${server.url}/tickets?status=open`);
   await still.getByLabel("Subject contains").fill("WRONG");
   await still.getByRole("button", { name: "Search" }).click();
   await still.waitForURL("**/tickets?status=open&q=WRONG");
@@ -364,12 +361,10 @@ test("filters and search combine, live in the address, and work without a script
   assert.equal(await still.getByLabel("Subject contains").inputValue(), "WRONG");
   await plain.close();
   await context.close();
-  await own.remove();
 });
 
 test("an agent gives a ticket to another one, and the heading takes over from a button that goes", async () => {
-  const own = await startServer();
-  const { page, problems, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
+  const { page, problems, context } = await person("ada", "/tickets/t1");
   const focused = () => page.evaluate(() => document.activeElement.textContent);
   await page.getByLabel("Assign to", { exact: true }).selectOption("Grace");
   /* A second command waits its turn: nothing is sent while one is on its way. */
@@ -389,12 +384,10 @@ test("an agent gives a ticket to another one, and the heading takes over from a 
   assert.equal(await page.getByRole("button", { name: "Assign" }).count(), 0);
   assert.deepEqual(problems, []);
   await context.close();
-  await own.remove();
 });
 
 test("the keyboard keeps its place through every command, sent or refused", async () => {
-  const own = await startServer();
-  const { page, problems, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
+  const { page, problems, context } = await person("ada", "/tickets/t1");
   const focused = () => page.evaluate(() => document.activeElement.textContent);
   /* Two frames: Chromium takes the focus off a hidden element late. */
   const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -405,7 +398,9 @@ test("the keyboard keeps its place through every command, sent or refused", asyn
   await press("Assign");
   await until(async () => (await assignee(page).textContent()) === "Grace", "Grace");
   await frames();
-  assert.equal(await focused(), "Cannot print invoices");
+  assert.equal(await focused(), "Assign");
+  /* The choices stay, so the one made cannot turn into another. */
+  assert.equal(await page.getByLabel("Assign to", { exact: true }).inputValue(), "grace");
 
   const release = await holdCommands(page);
   const reply = page.getByLabel("Reply", { exact: true });
@@ -418,12 +413,10 @@ test("the keyboard keeps its place through every command, sent or refused", asyn
   assert.equal(await focused(), "Send reply");
   assert.deepEqual(problems, []);
   await context.close();
-  await own.remove();
 });
 
 test("a second assignment waits visibly for the first", async () => {
-  const own = await startServer();
-  const { page, context } = await signIn(browser, own.url, "ada", "/tickets/t1");
+  const { page, context } = await person("ada", "/tickets/t1");
   const release = await holdCommands(page);
   const assign = page.getByRole("button", { name: "Assign", exact: true });
   await page.getByRole("button", { name: "Assign to me" }).click();
@@ -433,7 +426,6 @@ test("a second assignment waits visibly for the first", async () => {
   await assign.click();
   await until(async () => (await assignee(page).textContent()) === "Grace", "the second");
   await context.close();
-  await own.remove();
 });
 
 test("a command that finishes later leaves the person where they went", async () => {
@@ -507,17 +499,15 @@ test("before the script runs no button can lose what was typed", async () => {
 });
 
 test("two messages of one person at the same moment are both shown", async () => {
-  const own = await startServer();
-  const db = new DatabaseSync(join(own.directory, "desk.sqlite"));
+  const db = new DatabaseSync(join(server.directory, "desk.sqlite"));
   db.exec("INSERT INTO messages SELECT ticket_id, 1, author_id, author_name, at, 'twin' FROM messages WHERE ticket_id = 't1'");
   db.close();
-  const { page, context } = await signIn(browser, own.url, "carl", "/tickets/t1");
+  const { page, context } = await person("carl", "/tickets/t1");
   await page.getByRole("link", { name: "Support desk" }).click();
   await page.getByRole("link", { name: "Cannot print invoices" }).click();
   await page.locator(".messages .text", { hasText: "twin" }).waitFor();
   assert.deepEqual(await page.locator(".messages .text").allTextContents(), ["The print button does nothing.", "twin"]);
   await context.close();
-  await own.remove();
 });
 
 test("nothing is wider than a screen of 320 pixels", async () => {
@@ -531,9 +521,8 @@ test("nothing is wider than a screen of 320 pixels", async () => {
 });
 
 test("a customer picks a priority, an agent changes it, and the list is filtered by it", async () => {
-  const own = await startServer();
-  const carl = await signIn(browser, own.url, "carl", "/tickets/new");
-  const ada = await signIn(browser, own.url, "ada", "/tickets?priority=high");
+  const carl = await person("carl", "/tickets/new");
+  const ada = await person("ada", "/tickets?priority=high");
   const priority = (page) => page.locator("#priority");
   assert.equal(await carl.page.getByLabel("Priority").inputValue(), "normal");
   await carl.page.getByLabel("Subject").fill("Smoke in the office");
@@ -572,26 +561,20 @@ test("a customer picks a priority, an agent changes it, and the list is filtered
   assert.deepEqual(ada.problems.filter((problem) => !problem.includes("422")), []);
   await carl.context.close();
   await ada.context.close();
-  await own.remove();
 });
 
 test("searching works on a page that was just loaded, whatever the filters", async () => {
-  const own = await startServer();
-  const { page, context } = await signIn(browser, own.url, "ada");
-  const warnings = [];
-  page.on("console", (message) => message.text().includes("Hydration") && warnings.push(message.text()));
+  const { page, context } = await person("ada");
   for (const [search, found] of [["", "?q=late"], ["?priority=normal", "?priority=normal&q=late"], ["?status=open&priority=normal", "?status=open&priority=normal&q=late"]]) {
     const streamed = page.waitForRequest("**/_live*");
-    await page.goto(`${own.url}/tickets${search}`);
+    await page.goto(`${server.url}/tickets${search}`);
     await streamed;
     await page.getByLabel("Subject contains").fill("late");
     await page.getByLabel("Subject contains").press("Enter");
     await page.waitForURL(`**/tickets${found}`);
     await page.getByRole("link", { name: "Password reset mail is late" }).waitFor();
   }
-  assert.deepEqual(warnings, []);
   await context.close();
-  await own.remove();
 });
 
 test("a priority chosen before the script runs is kept", async () => {
@@ -609,13 +592,12 @@ test("a priority chosen before the script runs is kept", async () => {
 });
 
 test("a real deploy: a new bundle behind the same address", async () => {
-  const own = await startServer();
-  const { page, context } = await signIn(browser, own.url, "carl", "/tickets/t1");
+  const { page, context } = await person("carl", "/tickets/t1");
   const other = await context.newPage();
-  await other.goto(`${own.url}/tickets`);
+  await other.goto(`${server.url}/tickets`);
   await page.getByLabel("Reply", { exact: true }).fill("draft");
-  await own.stop();
-  const next = await startServer({ port: own.port, directory: own.directory, changedBundle: true });
+  await server.stop();
+  await startServer({ port: server.port, directory: server.directory, changedBundle: true });
   for (const open of [page, other]) await open.getByText("A new version is out.").waitFor();
   assert.equal(await page.getByLabel("Reply", { exact: true }).inputValue(), "draft");
   /* A command from the old version is not carried out, and says so. */
@@ -629,5 +611,4 @@ test("a real deploy: a new bundle behind the same address", async () => {
   await other.waitForFunction(() => window.version === "next");
   await other.locator("h1", { hasText: "Cannot print invoices" }).waitFor();
   await context.close();
-  await next.remove();
 });
