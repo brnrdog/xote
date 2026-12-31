@@ -35,21 +35,24 @@ let tickets = [
   ticket("t4", "Thanks!", dora, "All good now.", ~hours=0., ~status=Closed, ~priority=Low),
 ]
 
+/* Once there is an agent it does nothing, and it never replaces what is there. */
 let fill = async (
   ~accounts: AccountsServer.AccountsStore.t,
   ~tickets as store: TicketingServer.TicketStore.t,
 ) => {
   if (await accounts.agents()) == [] {
-    let passwordHash = AccountsServer.Password.hash(password)
+    let passwordHash = KitServer.Password.hash(password)
     for i in 0 to Array.length(people) - 1 {
       let (user, email) = people->Array.getUnsafe(i)
-      await accounts.addAccount({user, email, passwordHash})
+      if (await accounts.user(user.id)) == None {
+        await accounts.addAccount({user, email, passwordHash})
+      }
     }
     for i in 0 to Array.length(tickets) - 1 {
       let ticket = tickets->Array.getUnsafe(i)
-      let _ = await store.update(ticket.id, _ => Ok(ticket))
+      let _ = await store.update(ticket.id, current => Ok(current->Option.getOr(ticket)))
     }
-    Console.log(`Filled an empty database. Sign in with the password "${password}" as:`)
+    Console.log(`Added what there was not of the example data. Sign in with the password "${password}" as:`)
     people->Array.forEach((({role}, email)) =>
       Console.log(`  ${email}  ${Accounts.User.roleName(role)}`)
     )

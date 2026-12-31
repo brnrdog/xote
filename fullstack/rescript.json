@@ -14,7 +14,9 @@
     "support-desk",
     "support-desk-server",
     "guestbook",
-    "guestbook-server"
+    "guestbook-server",
+    "lunch",
+    "lunch-server"
   ],
   "jsx": { "version": 4, "module": "XoteJSX" }
 }

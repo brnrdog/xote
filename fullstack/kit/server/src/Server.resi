@@ -47,21 +47,24 @@ let publicAnswer: (
   (option<'actor>, 'input) => promise<result<'output, Kit.Denied.t>>,
 ) => answer<'actor>
 
-/** The function applies the context's rules and stores what they allow. What is
-    in `Ok` goes nowhere. A visitor's command is denied without calling it. */
+/** The function applies the context's rules and stores what they allow. `Ok()`
+    says that it is stored. It is `unit` so that a refusal inside an `Ok`, or an
+    `await` left out, does not compile. Throw, or reject, for a fault. A visitor's
+    command is denied without calling it. */
 let commands: (
   Kit.Commands.t<'command, 'error>,
-  ('actor, 'command) => promise<result<'stored, 'error>>,
+  ('actor, 'command) => promise<result<unit, 'error>>,
 ) => commands<'actor>
 
 /**
 A plain HTML form that is answered with another page, for what a command cannot
-do, such as setting a cookie. Give `Ok` when something changed: open screens are
+do, such as setting a cookie. **Anybody can send it**: the function is not told
+who, and nobody was asked to sign in. Give `Ok` when something changed: open screens are
 answered again. Give `Error` when nothing did. A form from another site gets a
-403 before the function is called. The second argument reads a field, `""` when
+403 before the function is called. The path starts with "/". The second argument reads a field, `""` when
 it is not there.
 */
-let post: (
+let publicPost: (
   string,
   (Web.Request.t, string => string) => promise<result<Web.Response.t, Web.Response.t>>,
 ) => route

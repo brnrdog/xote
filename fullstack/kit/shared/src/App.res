@@ -23,6 +23,14 @@ let screen = (app, location, ~fault) =>
   | exception error => Screen.denied(Failed(fault(error)))
   }
 
+/** Where to send a visitor at this address. `None` without a `signIn`, or if they
+    are there already: a sign-in screen that needs somebody signed in would lead
+    to itself for ever. */
+let signInFrom = (app, location: Router.location) =>
+  app.signIn
+  ->Option.map(signIn => signIn(location))
+  ->Option.filter(address => address->String.split("?")->Array.get(0) != Some(location.pathname))
+
 let plain = denied => {
   let title = switch denied {
   | Denied.NotFound => "Not found"

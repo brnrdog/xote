@@ -153,9 +153,7 @@ and show = (client, open_, {revision, answers}: Wire.answered) =>
 and deny = (client, open_, denied): App.shown => {
   leave(open_)
   if denied == Denied.NotSignedIn {
-    client.app.signIn->Option.forEach(signIn =>
-      client.browser.assign(signIn(Signal.peek(client.location)))
-    )
+    client.app->App.signInFrom(Signal.peek(client.location))->Option.forEach(client.browser.assign)
   }
   {
     key: open_.key ++ "-denied",

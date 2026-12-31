@@ -29,6 +29,8 @@ let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>
     ],
     ~commands=Server.commands(Api.commands, async (by, command) => {
       let facts: Ticket.facts = {by, at: Date.now(), agents: await agents()}
-      await store.update(command.ticketId, current => Ticket.decide(current, command, facts))
+      let updated =
+        await store.update(command.ticketId, current => Ticket.decide(current, command, facts))
+      updated->Result.map(_ => ())
     }),
   )

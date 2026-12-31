@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d2430; background: #f6f7f9; }
+main { max-width: 40rem; margin: 1rem auto; padding: 0 1rem; }
+h1 { font-size: 1.5rem; margin: 0; }
+h1:focus, .screen:focus { outline: none; }
+header { display: flex; justify-content: space-between; align-items: center; }
+ul { list-style: none; margin: 1rem 0; padding: 0; }
+.place {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
+  background: #fff; border: 1px solid #d9dde3; border-radius: 8px; padding: .75rem 1rem; margin-bottom: .5rem;
+}
+.place.mine { border-color: #1f5fbf; background: #eef4fc; }
+.what { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.what .quiet { display: block; }
+.mark { color: #1f5fbf; font-weight: 600; }
+.quiet { color: #5b6472; font-size: .9rem; margin: 0; }
+.stack { display: grid; gap: .5rem; justify-items: start; margin-top: 1rem; }
+.propose { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.propose input { flex: 1 1 10rem; min-width: 0; }
+.outcome { color: #a4262c; margin: 0; flex-basis: 100%; }
+.outcome:empty { display: none; }
+input { font: inherit; padding: .45rem .6rem; border: 1px solid #8b93a1; border-radius: 6px; }
+button {
+  font: inherit; padding: .4rem .9rem; border: 1px solid #1f5fbf; border-radius: 6px;
+  background: #1f5fbf; color: #fff; cursor: pointer;
+}
+button.plain { background: #fff; color: #1f5fbf; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #1f5fbf; outline-offset: 2px; }

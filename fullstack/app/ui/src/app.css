@@ -65,6 +65,7 @@ button, .button {
   font: inherit; padding: .45rem .9rem; border: 1px solid var(--accent); border-radius: 6px;
   background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; white-space: nowrap;
 }
-button:disabled, button[aria-disabled=true] { opacity: .55; cursor: default; }
+button:disabled { opacity: .55; cursor: default; }
+button[aria-busy=true] { opacity: .55; }
 button.plain { background: #fff; color: var(--accent); }
 .outcome { color: var(--bad); margin: 0; }

@@ -51,6 +51,9 @@ let bytes = {
 
 let url = (request: Request.t) => Url.make(request.url)
 
+let contentType = (request: Request.t) =>
+  request.headers->Headers.get("content-type")->Option.getOr("")
+
 let text = (~status, body) =>
   Response.make(
     body,
@@ -91,6 +94,13 @@ let cookie = (request: Request.t, name) =>
       ? Some(part->String.slice(~start=String.length(name) + 1))
       : None
   })
+
+/** For the log, when `isSameOrigin` says no. */
+let originMismatch = (request: Request.t) => {
+  let origin = request.headers->Headers.get("origin")->Option.getOr("nowhere")
+  let shown = JSON.stringify(String(origin->String.slice(~start=0, ~end=300)))
+  `It came from ${shown}, and was sent to the host "${url(request).host}". If that is a page of this site, a proxy in front of the server does not pass on the \`Host\` header.`
+}
 
 /** The fields of a form that was posted. One that is not there is `""`. */
 let formFields = async request => {

@@ -78,6 +78,8 @@ let select = (page, fn) => {
   signal
 }
 
+type sent = {json: JSON.t, forget: unit => unit, onDone: unit => unit}
+
 let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'command, 'error> => {
   let {connection} = page.internal
   let state = Signal.make(Action.Idle)
@@ -99,35 +101,59 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
       }
     }
 
-  let send = async (json, assumed, onDone) => {
-    let forget = switch assumed {
-    | Some(fn) => assume(page, fn)
-    | None => () => ()
-    }
+  /* The first is on its way, and the others wait for it. */
+  let queue: array<sent> = []
+  /* How it went, since the queue was last empty. */
+  let worst = ref(Action.Done)
+
+  let rec sendFirst = async ({json, forget, onDone}) => {
     /* In the browser this is `Client.connection`. */
     let (sent, show) = await connection.send(~context=commands.context, json)
-    let next = outcome(sent)
+    let result = outcome(sent)
+    if result != Done {
+      worst := result
+    }
+    let settled = switch result {
+    | NotDone(_) => queue->Array.length
+    | _ => 1
+    }
+    let forgets = [forget, ...queue->Array.slice(~start=1, ~end=settled)->Array.map(sent => sent.forget)]
+    queue->Array.splice(~start=0, ~remove=settled, ~insert=[])
+    let next = queue[0]
     Signal.batch(() => {
-      forget()
+      forgets->Array.forEach(forget => forget())
       /* The assumption goes in any case, also when no answers can replace it. */
       if !show() {
         commit([prepare(page)])
       }
-      Signal.set(state, next)
+      if next->Option.isNone {
+        Signal.set(state, worst.contents)
+      }
     })
-    if next == Done && !connection.isLeft() {
+    next->Option.forEach(next => sendFirst(next)->ignore)
+    if result == Done && !connection.isLeft() {
       onDone()
     }
   }
 
   {
     state,
-    run: (command, ~assume=?, ~onDone=() => ()) =>
-      if Signal.peek(state) != Sending {
-        /* First, so that a codec that throws leaves the button as it was. */
-        let json = commands.command.encode(command)
+    run: (command, ~assume as assumed=?, ~onDone=() => ()) => {
+      /* First, so that a codec that throws leaves everything as it was. */
+      let json = commands.command.encode(command)
+      let last = queue->Array.at(-1)
+      if last->Option.mapOr(true, last => last.json != json) {
+        if last->Option.isNone {
+          worst := Done
+        }
         Signal.set(state, Sending)
-        send(json, assume, onDone)->ignore
-      },
+        let forget = assumed->Option.mapOr(() => (), fn => assume(page, fn))
+        let sent = {json, forget, onDone}
+        queue->Array.push(sent)
+        if last->Option.isNone {
+          sendFirst(sent)->ignore
+        }
+      }
+    },
   }
 }

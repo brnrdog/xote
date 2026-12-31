@@ -5,12 +5,12 @@
    It does not see types. So at module level it misses a record with a `mutable`
    field, and whatever a function returns.
    `tests/boundaries_test.mjs` plants a violation of every rule. */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join, relative, resolve } from "node:path";
+import { clientsOf, packagesOf } from "./packages.mjs";
 
-/* Modules with business rules: only data, these standard modules, and each other
-   within a context. */
-const domainModules = ["contexts/ticketing/shared/src/Ticket.res", "contexts/accounts/shared/src/User.res", "examples/minimal/shared/src/Guestbook.res"];
+/* What a module with business rules may use, besides data and the other ones of
+   its package. A package names them under `domain` in its `package.json`. */
 const allowedInDomain = ["Array", "String", "Option", "Result", "Int", "Float", "Dict", "Math"];
 
 /* Runs in the browser only, for as long as the page: its effects may stay. */
@@ -31,38 +31,6 @@ const serverOnlyText = [
   /["'`]demo["'`]/,
   /@(desk|example)\.test/,
 ];
-
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
-
-const filesIn = (directory) =>
-  existsSync(directory)
-    ? readdirSync(directory, { recursive: true })
-        .filter((name) => /\.resi?$/.test(name))
-        .map((name) => join(directory, name))
-    : [];
-
-const packagesOf = (root) =>
-  ["kit", "app", ...["contexts", "examples"].flatMap((group) => readdirSync(join(root, group)).map((name) => `${group}/${name}`))]
-    .filter((group) => existsSync(join(root, group)))
-    .flatMap((group) => readdirSync(join(root, group)).map((name) => `${group}/${name}`))
-    .filter((path) => existsSync(join(root, path, "rescript.json")))
-    .map((path) => {
-      const config = readJson(join(root, path, "rescript.json"));
-      const sources = filesIn(join(root, path, "src"));
-      return {
-        path,
-        name: config.name,
-        namespace: config.namespace,
-        dependencies: [...(config.dependencies ?? []), ...(config["dev-dependencies"] ?? [])],
-        public: config.sources[0].public,
-        modules: [...new Set(sources.map((file) => basename(file).replace(/\.resi?$/, "")))],
-        sources,
-        /* "server" and "testing" packages never reach a browser. */
-        isShared: path.endsWith("/shared") || path === "app/ui",
-        context: path.match(/^contexts\/([^/]+)/)?.[1],
-        example: path.match(/^examples\/([^/]+)/)?.[1],
-      };
-    });
 
 const mayDependOn = (from, to) => {
   /* For tests only. The compiler keeps `src` out of `dev-dependencies`. */
@@ -139,6 +107,11 @@ export const boundaryProblems = (root) => {
       if (problem) report(`${from.path}/rescript.json`, "", 0, `depends on "${name}", but ${problem}.`);
     }
 
+    if (from.isShared && (from.context || from.example) && !from.domain)
+      report(`${from.path}/package.json`, "", 0, `does not say which modules hold its rules. Add "domain": ["Name"], or [] if there are none.`);
+    for (const name of (from.domain ?? []).filter((name) => !from.modules.includes(name)))
+      report(`${from.path}/package.json`, "", 0, `names "${name}" under "domain", and there is no such module.`);
+
     for (const file of from.sources) {
       const where = relative(root, file);
       const code = withoutComments(readFileSync(file, "utf8"));
@@ -160,6 +133,12 @@ export const boundaryProblems = (root) => {
             report(where, text, index, `opens or renames all of ${to.namespace}. Write ${to.namespace}.Module where you use it.`),
           );
         }
+      }
+
+      if (from.example) {
+        const other = code.match(/\bexamples\/([\w-]+)/);
+        if (other && other[1] !== from.example)
+          report(where, code, other.index, `names examples/${other[1]}, which is another app.`);
       }
 
       if (from.isShared) {
@@ -187,11 +166,10 @@ export const boundaryProblems = (root) => {
           report(where, text, index + found.index, `keeps "${found[0].replace(/^=\s*/, "")}" at module level. Every request of the server would share it.`);
       }
 
-      if (domainModules.includes(where)) {
+      if (from.domain?.includes(basename(file).replace(/\.resi?$/, ""))) {
         each(/\b([A-Z]\w*)\.(?=\w)|(%raw|@module|\bexternal\b)/g, (found, index) => {
           const name = found[1] ?? found[2];
-          const isNeighbour = domainModules.includes(join(dirname(where), `${name}.res`));
-          if (!allowedInDomain.includes(name) && !isNeighbour)
+          if (!allowedInDomain.includes(name) && !from.domain.includes(name))
             report(where, text, index, `uses ${name}. A domain module takes everything it needs as arguments.`);
         });
       }
@@ -200,11 +178,11 @@ export const boundaryProblems = (root) => {
 
   /* The kit is for any app, so it does not speak of this one, not in comments either. */
   const appWords = packages.filter(({ path }) => !path.startsWith("kit/")).map(({ namespace }) => namespace);
-  for (const { path } of packages.filter(({ path }) => path.startsWith("kit/"))) {
-    for (const file of filesIn(join(root, path))) {
+  for (const { sources, tests } of packages.filter(({ path }) => path.startsWith("kit/"))) {
+    for (const file of [...sources, ...tests]) {
       const text = readFileSync(file, "utf8");
       const found = text.match(new RegExp(`\\b(${appWords.join("|")}|tickets?)\\b`, "i"));
-      if (found && !file.includes("/lib/")) report(relative(root, file), text, found.index, `speaks of "${found[0]}". The kit does not know the app.`);
+      if (found) report(relative(root, file), text, found.index, `speaks of "${found[0]}". The kit does not know the app.`);
     }
   }
 
@@ -236,11 +214,8 @@ export const bundleProblems = (root, { modules, code }) => {
   ];
 };
 
-/* The packages with a browser's `main`. */
-export const clientsOf = (root) => packagesOf(root).filter(({ path }) => existsSync(join(root, path, "vite.config.mjs")));
-
 export const readBundle = (directory) => ({
-  modules: readJson(join(directory, "modules.json")),
+  modules: JSON.parse(readFileSync(join(directory, "modules.json"), "utf8")),
   code: readFileSync(join(directory, "client.js"), "utf8"),
 });
 
@@ -256,6 +231,9 @@ if (process.argv[1] === import.meta.filename) {
     problems.push(...bundleProblems(root, bundle));
     console.log(`Read the client bundle of ${path}: ${bundle.modules.length} modules.`);
   }
+  const packages = packagesOf(root);
+  console.log(`Checked the sources of ${packages.map(({ path }) => path).join(", ")}.`);
+  console.log(`Modules with rules: ${packages.flatMap(({ domain, namespace }) => (domain ?? []).map((name) => `${namespace}.${name}`)).join(", ")}.`);
   problems.forEach((problem) => console.error(problem));
   if (problems.length > 0) process.exit(1);
   console.log("Boundaries hold, and no bundle has a module of a server.");

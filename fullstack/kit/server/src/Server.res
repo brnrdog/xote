@@ -34,7 +34,7 @@ let commands = (commands: Kit.Commands.t<'command, 'error>, fn) => {
     | None => None
     | Some(command) =>
       let decided = await fn(actor, command)
-      Some(decided->Result.map(_ => ())->Result.mapError(commands.error.encode))
+      Some(decided->Result.mapError(commands.error.encode))
     },
 }
 
@@ -43,9 +43,18 @@ type route = {
   post: Web.Request.t => promise<result<Web.Response.t, Web.Response.t>>,
 }
 
-let post = (path, fn) => {
+/* A request the server cannot make sense of. */
+exception Unreadable(string)
+
+let publicPost = (path, fn) => {
   path,
   post: async request => {
+    let contentType = request->Web.contentType
+    if contentType->String.startsWith("multipart/") {
+      throw(
+        Unreadable(`The form for ${path} was sent as "multipart/form-data". Leave out its enctype.`),
+      )
+    }
     let field = await Web.formFields(request)
     await fn(request, field)
   },
@@ -85,8 +94,6 @@ type config<'user> = {
   log?: (~reference: string, string) => unit,
 }
 
-/* A request the server cannot make sense of. */
-exception Unreadable(string)
 let maxQuestions = 20
 
 @module("node:crypto") external randomUUID: unit => string = "randomUUID"
@@ -112,6 +119,13 @@ let byName = (items, ~name, ~kind) => {
   })
   found
 }
+
+let checkPath = path =>
+  if !(path->String.startsWith("/")) {
+    JsError.throwWithMessage(`The path of a form starts with "/". This one does not: "${path}".`)
+  } else if path == Kit.Wire.command {
+    JsError.throwWithMessage(`The kit itself uses ${path}. Give the form another path.`)
+  }
 
 let headers = contentType =>
   dict{
@@ -150,6 +164,7 @@ let make = ({app, session, contexts} as config) => {
     ->byName(~name=({context}) => context, ~kind="sets of commands")
   let routes =
     contexts->Array.flatMap(({routes}) => routes)->byName(~name=({path}) => path, ~kind="routes")
+  routes->Map.forEachWithKey((_, path) => checkPath(path))
   let assets = Assets.load(config.assets)
   let document = Document.make(
     ~assets,
@@ -165,18 +180,20 @@ let make = ({app, session, contexts} as config) => {
     reference
   }
 
-  let answerOne = async (viewer, question: Kit.Answers.question) => {
+  let answerOne = async (user, question: Kit.Answers.question) => {
     let answer = try {
       switch answers->Map.get(question.query) {
       | None =>
         let query = quoted(String(question.query))
         throw(
           Unreadable(
-            `No answer for the query ${query}. Add a Server.answer for it to the \`answers\` of its Server.context.`,
+            `No answer for the query ${query}. Add a Server.answer for it to the \`answers\` of its Server.context, and that context to the \`contexts\` of the server.`,
           ),
         )
       | Some({answer}) =>
-        switch await answer(viewer, question.input) {
+        switch await answer(user, question.input) {
+        /* Its text is for the log. */
+        | Some(Error(Failed(details))) => Error(Kit.Denied.Failed(fault(Failure(details))))
         | Some(answer) => answer
         | None =>
           throw(
@@ -193,14 +210,15 @@ let make = ({app, session, contexts} as config) => {
   }
 
   /* The revision is read first: the answers may be newer than it, never older. */
-  let answerAll = async (viewer, questions): Kit.Wire.answered => {
+  let answerAll = async (viewer: option<Session.viewer<_>>, questions): Kit.Wire.answered => {
     let revision = Live.revision(live)
-    let answered = await Promise.all(questions->Array.map(question => answerOne(viewer, question)))
+    let user = viewer->Option.map(({user}) => user)
+    let answered = await Promise.all(questions->Array.map(question => answerOne(user, question)))
     {revision, answers: Kit.Answers.fromArray(answered)}
   }
 
-  let viewerHash = viewer =>
-    Hash.sha256(viewer->Option.mapOr("", user => "signed in: " ++ session.key(user)))
+  let viewerHash = (viewer: option<Session.viewer<_>>) =>
+    Hash.sha256(viewer->Option.mapOr("", ({key}) => "signed in: " ++ key))
   let stampOf = viewer => `${assets.build}.${viewerHash(viewer)}`
   let staleness = (stamp, viewer): option<Kit.Wire.stale> =>
     if stamp == stampOf(viewer) {
@@ -230,7 +248,7 @@ let make = ({app, session, contexts} as config) => {
   let showPage = async request => {
     let {pathname, search} = Web.url(request)
     let location: Router.location = {pathname, search, hash: ""}
-    let viewer = await session.viewer(request)
+    let viewer = await session(request)
     let screen = app->Kit.App.screen(location, ~fault)
     let answered = await answerAll(viewer, screen.questions)
     let page: Kit.Wire.page = {stamp: stampOf(viewer), answered}
@@ -238,9 +256,16 @@ let make = ({app, session, contexts} as config) => {
     switch screen.open_(answered.answers, connection) {
     | Ok(opened) => render(location, opened, ~status=200, ~page)
     | Error(denied) =>
-      switch (denied, app.signIn) {
-      | (NotSignedIn, Some(signIn)) => Web.redirect(signIn(location))
+      switch (denied, app->Kit.App.signInFrom(location)) {
+      | (NotSignedIn, Some(address)) => Web.redirect(address)
       | _ =>
+        if denied == NotSignedIn && app.signIn != None {
+          fault(
+            Failure(
+              `The screen at ${location.pathname} is where visitors sign in, and it needs somebody who is signed in. Take what asks for that out of its needs, or answer it with Server.publicAnswer.`,
+            ),
+          )->ignore
+        }
         let opened = app->Kit.App.denied(denied, connection)
         render(location, opened, ~status=statusOf(denied), ~page)
       }
@@ -259,7 +284,7 @@ let make = ({app, session, contexts} as config) => {
          out since the last one. */
       let message = async () => {
         let answers = answered => ("answers", Kit.Codec.print(Kit.Wire.answered, answered), false)
-        switch await session.viewer(request) {
+        switch await session(request) {
         | viewer =>
           switch staleness(stamp, viewer) {
           | Some(stale) => ("stale", Kit.Codec.print(Kit.Wire.stale, stale), true)
@@ -296,7 +321,7 @@ let make = ({app, session, contexts} as config) => {
 
   let runCommand = async (request: Web.Request.t) => {
     if !Web.isSameOrigin(request) {
-      throw(Unreadable("A command came from another site's page."))
+      throw(Unreadable(`A command was not from a page of this site. ${Web.originMismatch(request)}`))
     }
     let {stamp, context, command, questions} = switch Kit.Codec.parse(
       Kit.Wire.request,
@@ -312,7 +337,7 @@ let make = ({app, session, contexts} as config) => {
         ),
       )
     }
-    let viewer = await session.viewer(request)
+    let viewer = await session(request)
     switch (staleness(stamp, viewer), commands->Map.get(context), viewer) {
     | (Some(stale), _, _) => reply(~status=409, Stale(stale))
     | (None, None, _) =>
@@ -325,7 +350,7 @@ let make = ({app, session, contexts} as config) => {
         ),
       )
     | (None, Some(_), None) => reply(~status=statusOf(NotSignedIn), Denied(NotSignedIn))
-    | (None, Some({carryOut}), Some(user)) =>
+    | (None, Some({carryOut}), Some({user})) =>
       let decided = switch await carryOut(user, command) {
       | Some(decided) => decided
       | None =>
@@ -344,7 +369,13 @@ let make = ({app, session, contexts} as config) => {
 
   let runRoute = async (route, request) =>
     if !Web.isSameOrigin(request) {
-      Web.text(~status=403, "This form was not sent from a page of this site.")
+      let reference = fault(
+        Unreadable(`A form was not from a page of this site. ${Web.originMismatch(request)}`),
+      )
+      Web.text(
+        ~status=403,
+        `This form was not sent from a page of this site. Reference: ${reference}`,
+      )
     } else {
       switch await route.post(request) {
       | Ok(response) =>
@@ -385,8 +416,18 @@ let make = ({app, session, contexts} as config) => {
 @val @scope("process") external env: dict<string> = "env"
 
 let start = config => {
-  let host = env->Dict.get("HOST")->Option.getOr("127.0.0.1")
-  let port = env->Dict.get("PORT")->Option.flatMap(text => Int.fromString(text))->Option.getOr(3000)
+  /* One that is empty counts as not there. For Node an empty host is every
+     network the machine is on. */
+  let setting = name => env->Dict.get(name)->Option.filter(text => text != "")
+  let host = setting("HOST")->Option.getOr("127.0.0.1")
+  let port = switch setting("PORT") {
+  | None => 3000
+  | Some(text) =>
+    switch Int.fromString(text) {
+    | Some(port) if Int.toString(port) == text => port
+    | _ => JsError.throwWithMessage(`PORT has to be a number. It is "${text}".`)
+    }
+  }
   make(config)->NodeHttp.serve(~port, ~host, ~onListening=port =>
     Console.log(`Listening on http://${host}:${Int.toString(port)}`)
   )

@@ -354,3 +354,16 @@ test("streams and replies of several people, all at once, never mix", async () =
   await Promise.all(streams.map(({ reading }) => reading));
   assert.ok(checked > 200, `only ${checked} sets of answers`);
 });
+
+test("the example data replaces nothing that is there", async () => {
+  const accounts = AccountsStore.memory();
+  const tickets = TicketStore.memory();
+  await Seed.fill(AccountsStore.memory(), tickets);
+  const own = { ...(await tickets.find("t1")), subject: "Mine" };
+  await tickets.update("t1", () => ({ TAG: "Ok", _0: own }));
+  await accounts.addAccount({ user: { id: "carl", name: "Karl", role: "Customer" }, email: "carl@example.test", passwordHash: "" });
+  await Seed.fill(accounts, tickets);
+  assert.equal((await tickets.find("t1")).subject, "Mine");
+  assert.equal((await accounts.user("carl")).name, "Karl");
+  assert.equal((await accounts.agents()).length, 2);
+});

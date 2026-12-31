@@ -34,7 +34,15 @@ let serve: (
       headers.set(name, Array.isArray(value) ? value.join(", ") : value)
     }
     const url = "http://" + (incoming.headers.host ?? "localhost") + incoming.url
-    const response = await handle(new Request(url, { method: incoming.method, headers, body }))
+    let request
+    try {
+      request = new Request(url, { method: incoming.method, headers, body })
+    } catch {
+      /* A host that is no host, or a method the web standard forbids. */
+      outgoing.writeHead(400).end("This request cannot be read.")
+      return
+    }
+    const response = await handle(request)
     outgoing.writeHead(response.status, Object.fromEntries(response.headers))
     if (!response.body) {
       outgoing.end()

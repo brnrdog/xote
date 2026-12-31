@@ -3,15 +3,15 @@ Who is asking. `make` keeps people signed in with a cookie. An app that knows
 them some other way, such as a header from a proxy, writes the record itself.
 */
 
-type t<'user> = {
-  /** Called for every request and for every message of a stream. */
-  viewer: Web.Request.t => promise<option<'user>>,
-  /** Identity and rights as text. When it changes, open pages reload. */
-  key: 'user => string,
-}
+/** `key` says who it is and what they may do. A page that was made for another
+    key reloads, and what it sends is not carried out. */
+type viewer<'user> = {user: 'user, key: string}
+
+/** Called for every request and for every message of a stream. */
+type t<'user> = Web.Request.t => promise<option<viewer<'user>>>
 
 /** For an app without sign-in: everybody is the same user, `()`. */
-let none: t<unit> = {viewer: async _ => Some(), key: () => ""}
+let none: t<unit> = async _ => Some({user: (), key: ""})
 
 /** Only the hash of a token is stored, so a stolen database signs nobody in. */
 type entry = {tokenHash: string, userId: string, expiresAt: float}
@@ -74,19 +74,23 @@ let cookieName = "session"
 let sevenDays = 7. *. 24. *. 60. *. 60. *. 1000.
 
 /** `user` is looked up for every request, so that a change of rights counts at
-    once. `None` signs the person out. */
-let make = (~store, ~user: string => promise<option<'user>>, ~key): t<'user> => {
-  viewer: async request =>
-    switch request->Web.cookie(cookieName) {
-    | None => None
-    | Some(token) =>
-      switch await store.find(Hash.sha256(token)) {
-      | Some({userId, expiresAt}) if expiresAt > Date.now() => await user(userId)
-      | _ => None
-      }
-    },
-  key,
-}
+    once. `None` signs the person out. `rights` is what the user may do, as text:
+    when it changes, their open pages reload. */
+let make = (~store, ~user: string => promise<option<'user>>, ~rights: 'user => string): t<
+  'user,
+> => async request =>
+  switch request->Web.cookie(cookieName) {
+  | None => None
+  | Some(token) =>
+    switch await store.find(Hash.sha256(token)) {
+    | Some({userId, expiresAt}) if expiresAt > Date.now() =>
+      (await user(userId))->Option.map(user => {
+        user,
+        key: JSON.stringify(Array([String(userId), String(rights(user))])),
+      })
+    | _ => None
+    }
+  }
 
 /* Without `Secure` on the developer's own machine only, where there is no TLS. A
    proxy that hid the real host would fail `Web.isSameOrigin` first. */
@@ -106,7 +110,7 @@ let forget = async (store, request) =>
   | None => ()
   }
 
-/** For a `Server.post` that has checked who it is. Starts a new session, ends the
+/** For a `Server.publicPost` that has checked who it is. Starts a new session, ends the
     one there was, and goes on to `next`, if that is a path of this site. */
 let signIn = async (store, request, ~userId, ~next) => {
   let token = randomUUID() ++ randomUUID()

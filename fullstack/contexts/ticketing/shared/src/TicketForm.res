@@ -104,8 +104,8 @@ module PriorityChoice = {
 
 /* Every button that sends a command. It submits its form, or else calls `onClick`.
    It is off until the page is live: the browser would send the form itself, and
-   there is nobody to receive it. While a command is on its way it only looks and
-   reads as off, since a button that is disabled loses the focus. */
+   there is nobody to receive it. While a command is on its way it looks fainter,
+   and still works: see `Kit.Action`. */
 module Button = {
   @xote.component
   let make = (
@@ -121,7 +121,7 @@ module Button = {
       type_={onClick == None ? "submit" : "button"}
       class
       disabled={() => !Signal.get(isLive)}
-      attrs=[("aria-disabled", MaybeSignal.reactive(isSending))]
+      attrs=[("aria-busy", MaybeSignal.reactive(isSending))]
       onClick={_ => onClick->Option.forEach(act => act())}
     >
       {View.text(label)}

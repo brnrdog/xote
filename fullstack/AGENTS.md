@@ -6,11 +6,11 @@ A support desk on Xote. Read [`README.md`](./README.md) first: it has the model,
 
 ```bash
 npm install
-npm test             # everything, about a minute
-npm run test:domain  # rules, codecs, pages: seconds
-npm run check        # boundaries and bundle, after `npm run build`
+npm test                # everything, about a minute
+npm run test:domain     # rules, codecs, pages: seconds
+npm run check           # boundaries and bundle, after `npm run build`
 npm start
-npm run example      # the smallest app
+npm run example lunch   # or minimal: the smaller apps
 ```
 
 Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built bundle: `npm test` and `npm start` build it, `node --test` does not.
@@ -23,24 +23,25 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 - Its server side: `contexts/<name>/server/src/Service.res`, whose `make` returns a `Server.context`, and `…Store.res`.
 - Which address shows which screen: `app/ui/src/App.res`. Which contexts the server has, and how they meet: `app/server/src/Wiring.res`.
 - What the server does by itself: the table in the README, under "What `Server.start` does for you".
-- Example data: `app/server/src/Seed.res`. It fills an empty database only: delete `data/` to see a change.
+- Example data: `app/server/src/Seed.res`. It never replaces what is there: delete `data/` to see a change.
+- The smaller apps: `examples/<name>`, each with a `test.mjs`.
 - Style: `app/ui/src/app.css`.
 - Tests: `tests/` beside each `src/`. Whole app: `tests/server_test.mjs`, `tests/browser_test.mjs`.
 
 ## Rules
 
-`npm run check` checks 1, 2 and 4, and catches the common forms of breaking 3 and 5. Nothing checks the others.
+`npm run check` checks 1, 2 and 4, and catches the common forms of breaking 3 and 5. Nothing checks the others. All but 8 hold for any app on the kit; 8 is about this one's forms.
 
 1. A context does not refer to another context. What it needs from outside is an argument, passed in `Wiring.res`.
-2. A domain module uses no clock, signal, kit or binding.
+2. A domain module uses no clock, signal, kit or binding. They are listed under `domain` in the `package.json` of their package.
 3. Nothing mutable at module level: every request would share it.
 4. In a component, `Effect.run` goes inside `View.onMount`. Elsewhere it would run on the server, for ever.
 5. In JSX, an `if` or `switch` reads a `page->Page.select(…)`, never `page.data`, which would wipe a half-typed form at the next change. Text and attributes read `page.data`.
-6. Forms go outside conditions. To make one disappear use `hidden`, and not while it holds text or a message.
+6. Forms go outside conditions that can change while the page is open. To make one disappear use `hidden`, and not while it holds text or a message. A condition on who is signed in is fine, since the page reloads when that changes: `NewTicket.res` leaves the form out for agents, and so should anything one role must not see.
 7. The root of a row in `View.For` is an element: `<li> <Row /> </li>`.
 8. A field's `value` is not bound to a signal. Use `TicketForm.Field` for text and `TicketForm.Choice` for one of a few. `TicketForm.Button` is for whatever sends a command.
-9. Reading is `Async`, and the kit does it: declare needs. A command is a plain promise: use `Page.action`. Do not start one from a computed or an effect.
-10. A function in `Server.answer` or `Server.commands` never runs for a visitor. It still has to check what this actor may see. `Server.publicAnswer` is for visitors: say why where you use it.
+9. Reading is `Async`, and the kit does it: declare needs. A command is a plain promise: use `Page.action`, with one action for commands that have to arrive in order. Do not start one from a computed or an effect: it runs again whenever something it reads changes, and would send again.
+10. A function in `Server.answer` or `Server.commands` never runs for a visitor. It still has to check what this actor may see. `Server.publicAnswer` and `Server.publicPost` run for anybody: say why where you use the first.
 11. The server decides. What the browser hides or assumes comes from the same `decide`.
 
 ## Pitfalls
@@ -52,6 +53,7 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 - A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.
 - `@xote.component` and `.resi` do not go together: the PPX fails with `End_of_file`.
 - A browser test fails when Xote warns of anything, such as an element that hydration did not find.
+- To try something by hand with two people, `startServer` and `signIn` in `tests/harness.mjs` do what the browser tests do.
 - Each browser test has a server and data of its own. A refused command makes Chromium itself log a 422.
 - When a server test gets `failed`, `why` beside it is what the server logged.
 - A module that another package uses has to be under `public` in `rescript.json`.

@@ -8,6 +8,3 @@ let roleName = role =>
   | Agent => "agent"
   | Customer => "customer"
   }
-
-/* Changes when a person's rights change, so that their open pages reload. */
-let key = ({id, role}) => `${id} ${roleName(role)}`

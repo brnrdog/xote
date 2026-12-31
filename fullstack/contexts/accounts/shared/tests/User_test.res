@@ -9,7 +9,3 @@ test("a user survives the trip", () =>
     [ada, {...ada, role: Customer}],
   )
 )
-test("the key changes with the person and with the role", () => {
-  equal(User.key(ada) == User.key({...ada, role: Customer}), false)
-  equal(User.key(ada), User.key({...ada, name: "Ada L."}))
-})

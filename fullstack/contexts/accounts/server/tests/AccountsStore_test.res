@@ -33,10 +33,3 @@ let contract = (adapter, make: unit => AccountsStore.t) => {
 
 contract("memory", AccountsStore.memory)
 contract("sqlite", () => AccountsStore.sqlite(KitServer.Sqlite.open_(":memory:")))
-
-test("a password matches its own hash only", () => {
-  let hash = Password.hash("demo")
-  equal(Password.matches("demo", hash), true)
-  equal(Password.matches("Demo", hash), false)
-  equal(Password.hash("demo") == hash, false)
-})

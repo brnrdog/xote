@@ -17,8 +17,9 @@ Two private packages, not published. They know nothing about the app beside them
 
 | Module | For |
 | --- | --- |
-| `Server` | `Server.start(config)` is a whole server, and `Server.make(config)` the same as a `Request => promise<Response>`. `Server.context`, with `answer`, `publicAnswer`, `commands` and `post`, says what a part of the app does |
+| `Server` | `Server.start(config)` is a whole server, and `Server.make(config)` the same as a `Request => promise<Response>`. `Server.context`, with `answer`, `publicAnswer`, `commands` and `publicPost`, says what a part of the app does |
 | `Session` | Who is asking: `make` with a cookie and a store, `none` without sign-in |
+| `Password` | Hashing a password, and comparing one |
 | `Web` | Bindings to `Request`, `Response` and streams, and a few helpers for routes |
 | `NodeHttp` | Serves such a function on `node:http`. The only module that needs it |
 | `Sqlite` | `node:sqlite`, with migrations and transactions |
@@ -28,4 +29,4 @@ Two private packages, not published. They know nothing about the app beside them
 
 `testing` binds `node:test`, for tests only.
 
-It depends on Xote and on Node, and on nothing else. The kit takes three addresses: `/assets/`, `GET /_live` and `POST /_command`. Every other `GET` is a page, and every other `POST` a `Server.post` of a context. `Wire.res` describes what they say.
+It depends on Xote and on Node, and on nothing else. The kit takes three addresses: `/assets/`, `GET /_live` and `POST /_command`. Every other `GET` is a page, and every other `POST` a `Server.publicPost` of a context. `Wire.res` describes what they say.

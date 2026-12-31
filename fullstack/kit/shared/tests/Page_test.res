@@ -72,7 +72,6 @@ testAsync("an assumption shows at once, survives a push and goes with a refusal"
   action.run(1, ~assume=data => {...data, who: Some("Ada")})
   equal(Signal.peek(page.data), {who: Some("Ada"), n: 0})
   equal(Signal.peek(action.state), Sending)
-  action.run(1)
   equal(Array.length(replies), 1)
 
   Page.commit([page->Page.answered({who: None, n: 1})])
@@ -83,6 +82,129 @@ testAsync("an assumption shows at once, survives a push and goes with a refusal"
   await Promise.resolve()
   equal(Signal.peek(page.data), {who: None, n: 1})
   equal(Signal.peek(action.state), Refused("no"))
+})
+
+/* A page with an action, what was sent, and a way to reply to the first command
+   that has no reply yet. Data is every number that was assumed. */
+let line = (~isLeft=() => false) => {
+  let sent = []
+  let replies = []
+  let connection: Connection.t = {
+    ...Connection.onServer(),
+    send: (~context as _, json) => {
+      sent->Array.push(json)
+      Promise.make((resolve, _) => replies->Array.push(resolve))
+    },
+    isLeft,
+  }
+  let page = Page.make([], connection)
+  let action = page->Page.action(commands)
+  let done = []
+  let run = n =>
+    action.run(n, ~assume=data => [...data, n], ~onDone=() => done->Array.push(n))
+  let reply = async (~answers=[], outcome: Connection.outcome) => {
+    let show = () => {
+      Page.commit([page->Page.answered(answers)])
+      true
+    }
+    (replies->Array.shift->Option.getOrThrow)((outcome, show))
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+  let sent = () => sent->Array.map(json => json == Number(1.) ? 1 : 2)
+  (run, reply, sent, done, action.state, page.data)
+}
+
+testAsync("commands given too early wait, show at once, and are sent in order", async () => {
+  let (run, reply, sent, done, state, data) = line()
+  run(1)
+  run(2)
+  run(1)
+  equal(sent(), [1])
+  equal(Signal.peek(data), [1, 2, 1])
+  await reply(Done, ~answers=[10])
+  equal(sent(), [1, 2])
+  equal(done, [1])
+  equal(Signal.peek(state), Sending)
+  equal(Signal.peek(data), [10, 2, 1])
+  await reply(Done, ~answers=[20])
+  await reply(Done, ~answers=[30])
+  equal(sent(), [1, 2, 1])
+  equal(done, [1, 2, 1])
+  equal(Signal.peek(state), Done)
+  equal(Signal.peek(data), [30])
+})
+
+testAsync("the same command twice in a row is sent once, until it has settled", async () => {
+  let (run, reply, sent, done, _, data) = line()
+  run(1)
+  run(1)
+  run(2)
+  run(2)
+  equal(Signal.peek(data), [1, 2])
+  await reply(Done)
+  await reply(Done)
+  equal(sent(), [1, 2])
+  equal(done, [1, 2])
+  run(2)
+  equal(sent(), [1, 2, 2])
+})
+
+testAsync("a refusal in the middle stops nothing, and is still told at the end", async () => {
+  let (run, reply, sent, done, state, _) = line()
+  run(1)
+  run(2)
+  run(1)
+  await reply(Done)
+  await reply(Refused(String("no")))
+  equal(Signal.peek(state), Sending)
+  equal(sent(), [1, 2, 1])
+  await reply(Done)
+  equal(done, [1, 1])
+  equal(Signal.peek(state), Refused("no"))
+  /* The next one starts afresh. */
+  run(1)
+  await reply(Done)
+  equal(Signal.peek(state), Done)
+})
+
+testAsync("without a reply, those that wait are dropped with what they assumed", async () => {
+  let (run, reply, sent, done, state, data) = line()
+  run(1)
+  run(2)
+  run(1)
+  await reply(NotDone(Unreachable))
+  equal(sent(), [1])
+  equal(done, [])
+  equal(Signal.peek(state), NotDone(Unreachable))
+  equal(Signal.peek(data), [])
+  run(2)
+  equal(sent(), [1, 2])
+})
+
+testAsync("who has left the screen still has their commands sent, and is not taken back", async () => {
+  let isLeft = ref(false)
+  let (run, reply, sent, done, _, _) = line(~isLeft=() => isLeft.contents)
+  run(1)
+  run(2)
+  isLeft := true
+  await reply(Done)
+  await reply(Done)
+  equal(sent(), [1, 2])
+  equal(done, [])
+})
+
+testAsync("a command given in answer to the state is sent once", async () => {
+  let (run, reply, sent, _, state, _) = line()
+  run(1)
+  Effect.run(() => {
+    if Signal.get(state) == Done {
+      run(2)
+    }
+    None
+  })
+  await reply(Done)
+  equal(sent(), [1, 2])
 })
 
 testAsync("an assumption that throws is left out, and the action still settles", async () => {

@@ -6,8 +6,7 @@
       "dir": "src",
       "public": [
         "Service",
-        "AccountsStore",
-        "Password"
+        "AccountsStore"
       ]
     },
     {

@@ -11,9 +11,14 @@ import { relative, resolve } from "node:path";
 export const clientBundle = ({ directory, script, style }) => ({
   root: directory,
   logLevel: "warn",
+  /* Where the server serves the files. All are at the top level of `dist`, and
+     none is written into the script: the headers forbid `data:` addresses. */
+  base: "/assets/",
   build: {
     outDir: resolve(directory, "dist"),
     emptyOutDir: true,
+    assetsDir: "",
+    assetsInlineLimit: 0,
     rollupOptions: {
       input: resolve(directory, script),
       output: { entryFileNames: "client.js", codeSplitting: false },

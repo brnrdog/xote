@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, afterEach, before, beforeEach, test } from "node:test";
-import { guestbook, loadPlaywright, signIn, startServer, stopServers, xoteWarnings } from "./harness.mjs";
+import { holdCommands, loadPlaywright, signIn, startServer, stopServers, until, xoteWarnings } from "./harness.mjs";
 
 let browser, server;
 
@@ -17,24 +17,6 @@ afterEach(async () => {
 
 const person = (name, path) => signIn(browser, server.url, name, path);
 const assignee = (page) => page.locator("#assignee");
-const until = async (check, what) => {
-  for (let i = 0; i < 100; i++) {
-    if (await check()) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  assert.fail(`Waited 5 s for: ${what}`);
-};
-/* Holds the sender's command until `release` is called. */
-const holdCommands = async (page) => {
-  let release;
-  const released = new Promise((resolve) => (release = resolve));
-  await page.route("**/_command", async (route) => {
-    await released;
-    await route.continue();
-  });
-  return release;
-};
-
 /* Holds the page's script until `release` is called. */
 const holdScript = async (page) => {
   let release;
@@ -367,11 +349,8 @@ test("an agent gives a ticket to another one, and the heading takes over from a 
   const { page, problems, context } = await person("ada", "/tickets/t1");
   const focused = () => page.evaluate(() => document.activeElement.textContent);
   await page.getByLabel("Assign to", { exact: true }).selectOption("Grace");
-  /* A second command waits its turn: nothing is sent while one is on its way. */
-  const settled = page.waitForResponse("**/_command");
   await page.getByRole("button", { name: "Assign", exact: true }).click();
   assert.equal(await assignee(page).textContent(), "Grace");
-  await (await settled).finished();
   const mine = page.getByRole("button", { name: "Assign to me" });
   await mine.focus();
   await page.keyboard.press("Enter");
@@ -415,16 +394,22 @@ test("the keyboard keeps its place through every command, sent or refused", asyn
   await context.close();
 });
 
-test("a second assignment waits visibly for the first", async () => {
+test("a second assignment shows at once, and is sent after the first", async () => {
   const { page, context } = await person("ada", "/tickets/t1");
   const release = await holdCommands(page);
+  const sent = [];
+  page.on("request", (request) => request.url().endsWith("/_command") && sent.push(JSON.parse(request.postData()).command.action.agentId));
   const assign = page.getByRole("button", { name: "Assign", exact: true });
   await page.getByRole("button", { name: "Assign to me" }).click();
-  assert.equal(await assign.getAttribute("aria-disabled"), "true");
-  release();
-  await until(async () => (await assign.getAttribute("aria-disabled")) === "false", "the first");
+  assert.equal(await assign.getAttribute("aria-busy"), "true");
   await assign.click();
-  await until(async () => (await assignee(page).textContent()) === "Grace", "the second");
+  await assign.click();
+  assert.equal(await assignee(page).textContent(), "Grace");
+  assert.deepEqual(sent, ["ada"]);
+  release();
+  await until(async () => (await assign.getAttribute("aria-busy")) === "false", "both");
+  assert.deepEqual(sent, ["ada", "grace"]);
+  assert.equal(await assignee(page).textContent(), "Grace");
   await context.close();
 });
 
@@ -611,24 +596,4 @@ test("a real deploy: a new bundle behind the same address", async () => {
   await other.waitForFunction(() => window.version === "next");
   await other.locator("h1", { hasText: "Cannot print invoices" }).waitFor();
   await context.close();
-});
-
-test("the smallest app: what one person signs, another one sees", async () => {
-  const { url } = await startServer({ app: guestbook });
-  const pages = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
-  for (const page of pages) {
-    page.on("console", (message) => message.text().includes("[Xote") && xoteWarnings.push(message.text()));
-    await page.goto(url);
-  }
-  const [page, other] = pages;
-  await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("button", { name: "Sign" }).click();
-  await page.getByText("Write something.").waitFor();
-  await page.getByLabel("Text").fill("Hello");
-  await page.getByRole("button", { name: "Sign" }).click();
-  for (const page of pages) await page.getByText("Ada: Hello").waitFor();
-  await until(async () => (await page.getByLabel("Text").inputValue()) === "", "an empty field");
-  await other.reload();
-  assert.deepEqual(await other.locator("li").allTextContents(), ["Ada: Hello"]);
-  for (const page of pages) await page.context().close();
 });

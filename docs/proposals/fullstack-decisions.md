@@ -362,6 +362,96 @@ The user asked for less wiring to set up a server, and approved the shape: `Serv
 
 Review 4b agreed. The fix is in a commit of its own. The warning about `View.null()` is gone from `AGENTS.md`.
 
+## 50. A context's commands give `unit`
+
+Any type in the `Ok` was accepted and thrown away, so a refusal inside an `Ok`, or an `await` left out, was reported to the person as done (5a-1). Both are compile errors now. *Cost:* a `->Result.map(_ => ())` where the store returns the value.
+
+## 51. `publicPost`, and no other kind
+
+The review preferred a `Server.post` that gets the actor beside a `publicPost`. There is only the second. What somebody who is signed in does is a command, and a second way to do it would have no optimistic result, no refusal in place and no codec. The name now says what `publicAnswer` says.
+
+## 52. An action sends its commands in order
+
+The lunch poll needed an overlay and an effect because `run` did nothing while a command was on its way, and said nothing either. Now the commands of one action wait for each other.
+
+- **The same command as the one before it is not sent again**, so a double click stays harmless. That compares the encoded JSON.
+- **A refusal does not stop the others; no reply, or a fault, does.** After a refusal the server is known to be well. Without a reply, a command sent afterwards could overtake the first.
+- **One `state` for all of them**: `Sending` until the last has settled, then the last failure if there was one. A refusal in the middle is therefore told late, and never lost.
+- **Rejected: only the latest counts** (`~whenBusy=#replace`). Right for a vote, wrong for "assign, then close", and one more thing to choose.
+- **Gave up.** Commands that wait are lost when the page is loaded anew. Buttons are not marked `aria-disabled` while sending but `aria-busy`, since they work.
+
+## 53. The kit hashes passwords, and does not sign people in
+
+`KitServer.Password` replaces a copy in each app, and takes the "no such person" case, whose timing gave accounts away if an app forgot it. The form, the two routes and the table of people stay in the app: what identifies a person, and what is said when it fails, differ. *Cost:* each app with passwords writes that again. The newcomer asked for a `Session.withPassword`.
+
+## 54. The kit puts the user's id into the session's key
+
+An app that gave only the role as `~key` let an old tab act as the next person, silently (5a-3). `Session.make` now asks for `~rights` and adds the id itself. `Session.t` became a function that gives the user and the key together.
+
+## 55. Packages are found, and what cannot be is reported
+
+`workspaces` in `package.json` is the one list of patterns. `scripts/packages.mjs` finds the packages by it, and the build, the check and the tests use that. The root `rescript.json` has to name each package, because the compiler reads nothing else; the build says which one is missing. The modules with rules are named in their own package's `package.json`, under `domain`, and a package with screens that names none fails the check.
+
+- **Rejected: finding rules by a naming pattern.** It would give a file's name a meaning.
+- **Rejected: a command that creates an app.** Copying a directory and following messages took six steps, each reported when it was left out: copy, rename the packages, list them, `npm install`, and change the `open` and the path in the server's `Main.res`.
+
+## 56. The lunch poll is the second example
+
+A newcomer wrote it. It fills the gap between the guestbook and the desk, and it is the one that shows sign-in. 909 lines as written, 842 now: 17 of the password copy, 41 of the screen, 14 of the tests. The internal notes of the other newcomer are not taken over: they were a test of the documents, and the desk has enough features.
+
+## 57. The codecs stay long
+
+85 of the poll's 104 lines in `Api.res` are codecs. A codec from a tuple and a mapping function would be much shorter. It would put values on the wire without names, and two fields of one type could be swapped without a compile error or a readable log. A generator or a PPX would be the real answer, and is more than this proof of concept should carry.
+
+## Findings of review 5a
+
+| Finding | Outcome |
+|---|---|
+| 1 a refused or unstored command is "done" | Fixed: entry 50. That a handler which rejects later is a fault has a test. A promise that nobody waits for still ends the process; said under "Limits" |
+| 2 `post` runs for visitors | Fixed: entry 51, and in the README's table |
+| 3 a key without the id | Fixed: entry 54. Test |
+| 4 `HOST=""` and `PORT=abc` | Fixed: empty is the default, and a port that is no number stops the server. Tests |
+| 5 any host name is accepted | Not fixed. Under "Limits" |
+| 6 `Error(Failed(…))` reaches the browser | Fixed: logged, and replaced by a reference. Test |
+| 7 sixteen defaults without a test | Each has one. All 16 mutations, and 17 of what is new, were made in a copy, and each failed a test |
+| 8 a proxy that hides the host | Fixed: both cases are logged with origin and host, and the text names the proxy. Test, and in the README |
+| 9 images that Vite handles | Fixed in `vite.mjs`. A test builds one and has the server serve it |
+| 10 silent mistakes with a route | Fixed: a path without a slash, or the kit's own, stops the start. `multipart/form-data` is a 400 that says why. Tests |
+| 11 a sign-in screen that leads to itself | Fixed on both sides: a 401, and a line in the log. Tests |
+| 12 advice for a missing answer | Fixed: it names `contexts` too |
+| 13 `head` and `lang` "change" the headers | Corrected. That nothing from another site can be loaded is in the same table |
+| 14 what an app soon meets | Webhooks and the like, and the failed promise: under "Limits". A contact form is a `publicPost`. Not stated: the list of file types, and that `actingAs` needs an actor for everybody |
+| 15 stack traces, and the SQLite warning | Fixed: a 400 without a line in the log, and `node:sqlite` is loaded when a database is opened. Test for the first |
+
+## Findings of 5b, internal notes
+
+The feature worked at the first try. 15 files were changed: 9 of the app, 5 of tests, and the README.
+
+| Finding | Outcome |
+|---|---|
+| 1, 2 how to hide a part from some people; nothing notices a forgotten filter | In "How to add…", with the advice to use two types. The kit cannot enforce it |
+| 3 the time of the last change gives it away | In the same paragraph |
+| 4 "Forms go outside conditions" forbids too much | Rule 6 says which conditions |
+| 5, 6 the recipe for a stored field | Unchanged: the browser test in question inserts without column names |
+| 7 `Seed.fill` replaces tickets | Fixed: it never replaces anything. Test |
+| 8 trying with two people by hand | Under "Pitfalls" |
+| 9 a stream's text in Playwright | Nothing to change |
+
+## Findings of 5c, the lunch poll
+
+| Finding | Outcome |
+|---|---|
+| 1 no password helper | Fixed: entry 53. No ready-made sign-in |
+| 2, 3 a second click is lost, and the way round it breaks a rule | Fixed: entry 52. The rule gives its reason |
+| 4 codecs by hand | Entry 57 |
+| 5 a new day | Under "Limits" |
+| 6, 7 each app writes `isLive` and the words for `page.status` | Not done. The guestbook still says nothing when the server is away |
+| 8, 9 hand-kept lists, and silence when something is left out | Fixed: entry 55 |
+| 10 nothing between the guestbook and the desk | Fixed: entry 56 |
+| 11 when a row of `View.For` is rendered again | Not documented. It belongs in Xote's own pages |
+| 12 which rules hold for a new app | Said above the rules |
+| 13 to 16 names | Unchanged, except `publicPost` |
+
 ## Findings of review 3a
 
 | Finding | Outcome |

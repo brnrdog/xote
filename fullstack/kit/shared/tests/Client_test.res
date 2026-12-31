@@ -334,3 +334,9 @@ testAsync("going back before the next screen is there keeps the old one as it wa
   await settle()
   equal((title(tab), openStreams(tab)), ("b", ["/b"]))
 })
+
+test("a visitor is sent to sign in, but not from the sign-in screen itself", () => {
+  let denied = (path): Wire.answered => answered(~number=1, ~path, Error(NotSignedIn))
+  equal(open_(~path="/a", ~shown=denied("/a")).visited, ["/sign-in"])
+  equal(open_(~path="/sign-in", ~shown=denied("/sign-in")).visited, [])
+})

@@ -767,7 +767,7 @@ let config = (~accounts, ~sessions, ~tickets): Server.config<Accounts.User.t> =>
 This is the second version. [The server API, revised](#the-server-api-revised) says
 what it replaced.
 
-Signing in and out are not commands but forms, `Server.post`. One that gives `Ok`
+Signing in and out are not commands but forms, `Server.publicPost`. One that gives `Ok`
 tells every open screen to look again.
 
 Two answers for one query stop the process when it starts. A query without one
@@ -938,7 +938,13 @@ type t<'data, 'command, 'error> = {
 }
 ```
 
-`run` does nothing while `Sending`. `onDone` runs after the answers are applied,
+The commands of one action are sent one at a time, in order. One given while
+another is on its way shows its assumption at once and waits. The same command as
+the one just before it is not sent again, so a double click is harmless. `state`
+is `Sending` until all have settled, and then `Done`, or what the last failure
+was. A refusal stops nothing; without a reply, or after a fault, those that wait
+are dropped. (`run` used to do nothing while `Sending`. A vote that is changed
+quickly was lost that way, without a word: review 5c.) `onDone` runs after the answers are applied,
 unless the person has left the screen or asked for another one, and is where a form clears its draft or `NewTicket` goes to the new ticket. The
 kit's `Outcome` component shows a problem in one wording for the whole app, and
 takes the context's own function for `Refused`. After `Unreachable` it says that

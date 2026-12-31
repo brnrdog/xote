@@ -1,7 +1,10 @@
 type t
 type statement
 
-@module("node:sqlite") @new external openFile: string => t = "DatabaseSync"
+/* Loaded here and not on import: Node warns that it is experimental, and an app
+   without a database should not say so. */
+let openFile: string => t = %raw(`(file) =>
+  new (process.getBuiltinModule("node:sqlite").DatabaseSync)(file)`)
 @send external exec: (t, string) => unit = "exec"
 @send external prepare: (t, string) => statement = "prepare"
 @send @variadic external run: (statement, array<JSON.t>) => unit = "run"
