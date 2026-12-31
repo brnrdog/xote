@@ -1,0 +1,43 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d2430; background: #f6f7f9; }
+main {
+  max-width: 44rem; height: 100vh; height: 100dvh; margin: 0 auto; padding: 1rem;
+  display: flex; flex-direction: column; gap: .5rem;
+}
+main:focus { outline: none; }
+main.join { height: auto; gap: 1rem; }
+main.join form { display: grid; gap: .5rem; justify-items: start; }
+h1 { font-size: 1.4rem; margin: 0; }
+header, header form, nav { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+header { justify-content: space-between; }
+header .quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a { color: #1f5fbf; }
+nav a[aria-current] { color: inherit; font-weight: 600; text-decoration: none; }
+/* Reversed, so a scroll position of 0 is the end. The browser starts there, and
+   stays there when a message comes, without a script. */
+.log {
+  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse;
+  background: #fff; border: 1px solid #d9dde3; border-radius: 8px;
+}
+.log > div { margin-bottom: auto; padding: .75rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+.message { width: fit-content; max-width: 85%; padding: .4rem .75rem; margin-bottom: .5rem; border-radius: 8px; background: #eef0f3; }
+.message.mine { margin-left: auto; background: #dfeafb; }
+.message strong { margin-right: .5rem; }
+.message p { margin: 0; overflow-wrap: anywhere; }
+.older { text-align: center; margin: 0 0 .75rem; }
+.quiet { color: #5b6472; font-size: .875rem; margin: 0; }
+.quiet:empty { display: none; }
+.compose { display: flex; flex-wrap: wrap; gap: .5rem; }
+.compose input { flex: 1 1 10rem; min-width: 0; }
+.outcome { color: #a4262c; margin: 0; flex-basis: 100%; }
+.outcome:empty { display: none; }
+input { font: inherit; padding: .45rem .6rem; border: 1px solid #8b93a1; border-radius: 6px; }
+button {
+  font: inherit; padding: .4rem .9rem; border: 1px solid #1f5fbf; border-radius: 6px;
+  background: #1f5fbf; color: #fff; cursor: pointer;
+}
+button.plain { background: #fff; color: #1f5fbf; padding: .2rem .6rem; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #1f5fbf; outline-offset: 2px; }

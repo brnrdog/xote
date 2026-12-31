@@ -20,12 +20,13 @@ npm test
 
 `npm run test:domain` runs only what needs no server, DOM or database. The browser tests need `playwright` with Chromium.
 
-There are three apps here, from small to large:
+There are four apps here, from small to large:
 
 | | Shows | Start it with |
 | --- | --- | --- |
 | [`examples/minimal`](./examples/minimal), a guestbook | A query, a command and a screen. No sign-in, no storage | `npm run example minimal` |
 | [`examples/lunch`](./examples/lunch), a poll | Names and passwords, SQLite, and votes that show at once. One context. Sign in as Ada, Ben or Cleo, password `demo` | `npm run example lunch` |
+| [`examples/chat`](./examples/chat), rooms with messages | Real time, a long list that grows, and joining with a name alone, which proves nothing about who it is | `npm run example chat` |
 | The support desk | Two contexts, roles, filters, forms with shared validation | `npm start` |
 
 ## Start your own app
@@ -177,7 +178,7 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 
 ## Limits
 
-- **Every successful command answers every open screen again.** That suits an internal tool, not a public site with many writers.
+- **Every successful command answers every open screen again.** That suits an internal tool, not a public site with many writers. Answers are sent whole: in the chat, one message to 200 people is 1.5 MB, in 43 ms on one machine. Sending only what changed is what would fix that.
 - **One process.** Revisions and streams are in memory.
 - A change made outside a command or a form is shown to nobody until the next one. That includes a new day.
 - A lock on the database, or hashing a password, stops the whole process while it lasts.

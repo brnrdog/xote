@@ -16,7 +16,9 @@
     "guestbook",
     "guestbook-server",
     "lunch",
-    "lunch-server"
+    "lunch-server",
+    "chat",
+    "chat-server"
   ],
   "jsx": { "version": 4, "module": "XoteJSX" }
 }

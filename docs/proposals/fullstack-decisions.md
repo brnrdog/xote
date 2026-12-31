@@ -413,6 +413,17 @@ Review 5d reloaded the page with a vote waiting: it had shown, and was gone. The
 
 A withdrawn place therefore stays away as long as another is left. Only when **all** of a day's places were withdrawn does the next start add the two again. To avoid that too, the database would have to remember which days had their examples, in a table that serves nothing else. A day that begins while the server runs starts empty.
 
+## 60. The chat is the third example
+
+Asked for by the user. It shows what the other two do not: many writers at once, a list that grows without end, and a session without a password. Nothing was added to the kit for it.
+
+- **A name is the person.** No table of people: the name is the user's id. Whoever types the same name is the same person, and the page says that anybody can. *Rejected:* refusing a name in use, since nobody could come back after leaving.
+- **"Show older" is a link with a number**, `?show=100`, so what a page needs stays a plain value and can be shared. It ends at 500, because the whole list is sent for every message. *Gave up:* it is a new screen, so a half-typed message is lost. *Rejected:* pages by "before this message", which would leave two questions to join in the view.
+- **`sentAt` is `None` until the server has the message.** This one field shows "sending…" and saves the browser's clock.
+- **The list stays at its end by CSS**, `column-reverse`, and works before the script does. *Not verified:* browsers without scroll anchoring, such as older Safari, where reading older messages may shift when one arrives.
+- **No presence and no typing indicator.** They are not in any storage, so no question has them as its answer. They would need a second way for news to travel.
+- **Awkward.** One message sends everybody the whole list, 1.5 MB for 200 people. A confirmed message replaces the assumed one, so its row is built again, and a screen reader may say it twice. `Action` tells no command by itself that it failed, so giving an unsent text back takes a list and an effect in the component. A link to another screen drops what was typed.
+
 ## Findings of review 5d
 
 It passed with nothing blocking. These are its minor findings.
