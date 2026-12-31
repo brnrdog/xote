@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.13" },
-  "workspaces": ["kit/*", "contexts/*/*", "app/*"],
+  "workspaces": ["kit/*", "contexts/*/*", "app/*", "examples/minimal/*"],
   "scripts": {
-    "build": "rescript && vite build --config app/ui/vite.config.mjs",
+    "build": "rescript && vite build --config app/ui/vite.config.mjs && vite build --config examples/minimal/shared/vite.config.mjs",
     "start": "npm run --silent build && node app/server/src/Main.res.mjs",
+    "example": "npm run --silent build && node examples/minimal/server/src/Main.res.mjs",
     "test": "node scripts/test.mjs",
     "test:domain": "rescript && node --test \"contexts/*/shared/tests/*_test.res.mjs\" \"kit/shared/tests/*_test.res.mjs\"",
     "check": "node scripts/check-boundaries.mjs"

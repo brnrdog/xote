@@ -10,8 +10,4 @@ let roleName = role =>
   }
 
 /* Changes when a person's rights change, so that their open pages reload. */
-let key = user =>
-  switch user {
-  | Some({id, role}) => `${id} ${roleName(role)}`
-  | None => "nobody"
-  }
+let key = ({id, role}) => `${id} ${roleName(role)}`

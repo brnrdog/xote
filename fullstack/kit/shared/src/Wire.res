@@ -16,6 +16,8 @@ type answered = {revision: revision, answers: Answers.t}
 type stale = Build | Viewer
 
 let pageId = "page-data"
+/** The element around what is rendered. */
+let rootId = "root"
 let live = "/_live"
 let command = "/_command"
 

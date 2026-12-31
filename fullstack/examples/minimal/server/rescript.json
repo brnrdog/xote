@@ -1,0 +1,27 @@
+{
+  "name": "guestbook-server",
+  "namespace": "GuestbookServer",
+  "sources": [
+    {
+      "dir": "src",
+      "public": []
+    }
+  ],
+  "warnings": {
+    "error": "+8"
+  },
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote",
+    "xote-fullstack",
+    "xote-fullstack-server",
+    "guestbook"
+  ],
+  "compiler-flags": [
+    "-open Xote"
+  ]
+}

@@ -5,10 +5,11 @@
     {
       "dir": "src",
       "public": [
-        "Web",
         "Server",
-        "NodeHttp",
-        "Sqlite"
+        "Session",
+        "Sqlite",
+        "Web",
+        "NodeHttp"
       ]
     },
     {

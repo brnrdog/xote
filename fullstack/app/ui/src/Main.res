@@ -1,3 +1,3 @@
 /* The browser's `main`. */
 
-Kit.Client.start(App.app, ~rootId="root")
+Kit.Client.start(App.app)

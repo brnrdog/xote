@@ -10,6 +10,7 @@ npm test             # everything, about a minute
 npm run test:domain  # rules, codecs, pages: seconds
 npm run check        # boundaries and bundle, after `npm run build`
 npm start
+npm run example      # the smallest app
 ```
 
 Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built bundle: `npm test` and `npm start` build it, `node --test` does not.
@@ -19,8 +20,9 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 - Rules of a context: `contexts/<name>/shared/src/<Thing>.res`. Data and pure functions only.
 - Its contract: `Api.res` and `…Codec.res` beside it. Its words: `…Text.res`. Its addresses: `…Url.res`.
 - Its screens: beside those. What its forms share: `TicketForm.res`.
-- Its server side: `contexts/<name>/server/src/Service.res` and `…Store.res`.
-- Which address shows which screen: `app/ui/src/App.res`. How contexts meet: `app/server/src/Wiring.res`.
+- Its server side: `contexts/<name>/server/src/Service.res`, whose `make` returns a `Server.context`, and `…Store.res`.
+- Which address shows which screen: `app/ui/src/App.res`. Which contexts the server has, and how they meet: `app/server/src/Wiring.res`.
+- What the server does by itself: the table in the README, under "What `Server.start` does for you".
 - Example data: `app/server/src/Seed.res`. It fills an empty database only: delete `data/` to see a change.
 - Style: `app/ui/src/app.css`.
 - Tests: `tests/` beside each `src/`. Whole app: `tests/server_test.mjs`, `tests/browser_test.mjs`.
@@ -38,7 +40,8 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 7. The root of a row in `View.For` is an element: `<li> <Row /> </li>`.
 8. A field's `value` is not bound to a signal. Use `TicketForm.Field` for text and `TicketForm.Choice` for one of a few. `TicketForm.Button` is for whatever sends a command.
 9. Reading is `Async`, and the kit does it: declare needs. A command is a plain promise: use `Page.action`. Do not start one from a computed or an effect.
-10. The server decides. What the browser hides or assumes comes from the same `decide`.
+10. A function in `Server.answer` or `Server.commands` never runs for a visitor. It still has to check what this actor may see. `Server.publicAnswer` is for visitors: say why where you use it.
+11. The server decides. What the browser hides or assumes comes from the same `decide`.
 
 ## Pitfalls
 
@@ -48,7 +51,7 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 - `~assume` can be applied to data that already has the change. Setting a value twice is fine, adding a message twice is not.
 - A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.
 - `@xote.component` and `.resi` do not go together: the PPX fails with `End_of_file`.
-- A `View.null()` in front of other elements shifts them at hydration: their handlers and refs land on the wrong ones after a page load. Leave the element out of an array instead, as `TicketList.Search` does. The browser tests fail when Xote warns of that, on the pages they load.
+- A browser test fails when Xote warns of anything, such as an element that hydration did not find.
 - Each browser test has a server and data of its own. A refused command makes Chromium itself log a 422.
 - When a server test gets `failed`, `why` beside it is what the server logged.
 - A module that another package uses has to be under `public` in `rescript.json`.

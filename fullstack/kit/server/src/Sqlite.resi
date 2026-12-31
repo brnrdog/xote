@@ -4,7 +4,7 @@ Values go in and come out as JSON values: strings, numbers and null.
 */
 type t
 
-/** Opens or creates the file. `":memory:"` is a database that is not kept. */
+/** Opens the file, or creates it and its directory. `":memory:"` is a database that is not kept. */
 let open_: string => t
 
 /**

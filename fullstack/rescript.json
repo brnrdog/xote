@@ -12,7 +12,9 @@
     "ticketing",
     "ticketing-server",
     "support-desk",
-    "support-desk-server"
+    "support-desk-server",
+    "guestbook",
+    "guestbook-server"
   ],
   "jsx": { "version": 4, "module": "XoteJSX" }
 }

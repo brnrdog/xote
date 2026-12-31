@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, afterEach, before, beforeEach, test } from "node:test";
-import { loadPlaywright, signIn, startServer, stopServers, xoteWarnings } from "./harness.mjs";
+import { guestbook, loadPlaywright, signIn, startServer, stopServers, xoteWarnings } from "./harness.mjs";
 
 let browser, server;
 
@@ -499,7 +499,7 @@ test("before the script runs no button can lose what was typed", async () => {
 });
 
 test("two messages of one person at the same moment are both shown", async () => {
-  const db = new DatabaseSync(join(server.directory, "desk.sqlite"));
+  const db = new DatabaseSync(join(server.directory, "data/desk.sqlite"));
   db.exec("INSERT INTO messages SELECT ticket_id, 1, author_id, author_name, at, 'twin' FROM messages WHERE ticket_id = 't1'");
   db.close();
   const { page, context } = await person("carl", "/tickets/t1");
@@ -611,4 +611,24 @@ test("a real deploy: a new bundle behind the same address", async () => {
   await other.waitForFunction(() => window.version === "next");
   await other.locator("h1", { hasText: "Cannot print invoices" }).waitFor();
   await context.close();
+});
+
+test("the smallest app: what one person signs, another one sees", async () => {
+  const { url } = await startServer({ app: guestbook });
+  const pages = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
+  for (const page of pages) {
+    page.on("console", (message) => message.text().includes("[Xote") && xoteWarnings.push(message.text()));
+    await page.goto(url);
+  }
+  const [page, other] = pages;
+  await page.getByLabel("Name").fill("Ada");
+  await page.getByRole("button", { name: "Sign" }).click();
+  await page.getByText("Write something.").waitFor();
+  await page.getByLabel("Text").fill("Hello");
+  await page.getByRole("button", { name: "Sign" }).click();
+  for (const page of pages) await page.getByText("Ada: Hello").waitFor();
+  await until(async () => (await page.getByLabel("Text").inputValue()) === "", "an empty field");
+  await other.reload();
+  assert.deepEqual(await other.locator("li").allTextContents(), ["Ada: Hello"]);
+  for (const page of pages) await page.context().close();
 });

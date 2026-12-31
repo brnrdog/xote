@@ -1,0 +1,34 @@
+/* The Vite configuration that bundles an app for `Server.config.assets`.
+
+   `script` is the browser's `main` and `style` a stylesheet, if there is one. Both
+   are paths inside `directory`. It writes to `directory`/dist:
+   - `client.js` and `client.css`, the names the server's document loads;
+   - `modules.json`, the source files that went into the bundle, for a check. The
+     server does not serve it. */
+import { readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+
+export const clientBundle = ({ directory, script, style }) => ({
+  root: directory,
+  logLevel: "warn",
+  build: {
+    outDir: resolve(directory, "dist"),
+    emptyOutDir: true,
+    rollupOptions: {
+      input: resolve(directory, script),
+      output: { entryFileNames: "client.js", codeSplitting: false },
+    },
+  },
+  plugins: [
+    {
+      name: "xote-client-bundle",
+      generateBundle(_, bundle) {
+        const emit = (fileName, source) => this.emitFile({ type: "asset", fileName, source });
+        const modules = Object.values(bundle).flatMap((chunk) => Object.keys(chunk.modules ?? {}));
+        /* As seen from the directory the build is started in. */
+        emit("modules.json", JSON.stringify(modules.map((id) => relative(process.cwd(), id)).sort(), null, 2));
+        if (style) emit("client.css", readFileSync(resolve(directory, style)));
+      },
+    },
+  ],
+});

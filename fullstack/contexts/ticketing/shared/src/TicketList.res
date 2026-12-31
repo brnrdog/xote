@@ -60,9 +60,7 @@ module Search = {
   @xote.component
   let make = (~filter: Ticket.filter) => {
     let field = View.Ref.make()
-    /* Only those there are. A `View.null()` in front of the search field would shift
-       it at hydration: the server's page has no node for one, and `field` would stay
-       empty. */
+    /* The other filters, which a search keeps. */
     let kept =
       [
         (TicketUrl.status, filter.status->Option.map(TicketCodec.statusName(_))),

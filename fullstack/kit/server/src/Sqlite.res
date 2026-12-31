@@ -24,7 +24,11 @@ let transaction = (db, fn) => {
   }
 }
 
+@module("node:fs") external mkdirSync: (string, {"recursive": bool}) => unit = "mkdirSync"
+@module("node:path") external dirname: string => string = "dirname"
+
 let open_ = file => {
+  mkdirSync(dirname(file), {"recursive": true})
   let db = openFile(file)
   db->exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000")
   db->exec("CREATE TABLE IF NOT EXISTS migrations (context TEXT PRIMARY KEY, done REAL NOT NULL)")

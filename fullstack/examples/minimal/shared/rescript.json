@@ -1,0 +1,36 @@
+{
+  "name": "guestbook",
+  "namespace": "GuestbookApp",
+  "sources": [
+    {
+      "dir": "src",
+      "public": [
+        "Guestbook",
+        "Api",
+        "App"
+      ]
+    }
+  ],
+  "warnings": {
+    "error": "+8"
+  },
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "xote",
+    "xote-fullstack"
+  ],
+  "compiler-flags": [
+    "-open Xote"
+  ],
+  "jsx": {
+    "version": 4,
+    "module": "XoteJSX"
+  },
+  "ppx-flags": [
+    "xote-ppx/ppx/ppx"
+  ]
+}

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { build } from "vite";
 import config from "../app/ui/vite.config.mjs";
-import { boundaryProblems, bundleProblems, readBundle } from "../scripts/check-boundaries.mjs";
+import { boundaryProblems, bundleProblems, clientsOf, readBundle } from "../scripts/check-boundaries.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const temporary = [];
@@ -20,7 +20,7 @@ after(() => temporary.forEach((path) => rmSync(path, { recursive: true })));
 
 const copy = () => {
   const path = directory();
-  for (const part of ["kit", "contexts", "app"])
+  for (const part of ["kit", "contexts", "app", "examples"])
     cpSync(join(root, part), join(path, part), {
       recursive: true,
       filter: (source) => !/\/(node_modules|lib|dist)$|\.mjs$/.test(source),
@@ -61,6 +61,8 @@ plant("a signal in the domain", `${ticketing}/src/Ticket.res`, append("let f = x
 plant("Node in shared code", `${ticketing}/src/Api.res`, append('@module("node:fs") external read: string => string = "read"'), /uses Node/);
 plant("the bundler's variables", `${ticketing}/src/Api.res`, append("let key = %raw(`import.meta.env.VITE_KEY`)"), /import\.meta/);
 plant("the same as a binding", `${ticketing}/src/Api.res`, append('@val @scope(("import", "meta")) external env: dict<string> = "env"'), /import\.meta/);
+plant("the example's screens on its server", "examples/minimal/shared/rescript.json", depend("guestbook-server"), /cannot depend on server/);
+plant("the example on the app", "examples/minimal/server/rescript.json", depend("ticketing"), /an example uses the kit and its own packages/);
 plant("a package of nobody", `${ticketing}/rescript.json`, depend("secrets"), /knows no such package/);
 plant("a condition on page.data", `${ticketing}/src/TicketList.res`, append("let f = page =>\n  switch Signal.get(page.data).tickets {\n  | _ => 1\n  }"), /condition on page\.data/);
 plant("the same with an arrow", `${ticketing}/src/TicketList.res`, append("let f = page =>\n  switch page.data->Signal.get {\n  | _ => 1\n  }"), /condition on page\.data/);
@@ -102,8 +104,9 @@ test("what a function makes, and a second domain module, are allowed", () => {
   assert.deepEqual(boundaryProblems(path), []);
 });
 
-test("the client bundle has no server module, and none of the server's words", () =>
-  assert.deepEqual(bundleProblems(root, readBundle(join(root, "app/ui/dist"))), []));
+for (const { path } of clientsOf(root))
+  test(`no server module, and none of the server's words, in the bundle of ${path}`, () =>
+    assert.deepEqual(bundleProblems(root, readBundle(join(root, path, "dist"))), []));
 
 for (const text of ["SELECT * FROM accounts WHERE email = ?", "INSERT INTO tickets", "ada@desk.test", "demo"])
   test(`caught in the bundle's text: ${text}`, () =>

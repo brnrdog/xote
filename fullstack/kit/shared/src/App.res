@@ -6,10 +6,12 @@ type t = {
   /** The routes: which screen a location shows. Use `Screen.denied(NotFound)`
       for an address there is no screen for. */
   screen: Router.location => Screen.t,
-  /** What to show instead when a question was denied. Must have no needs. */
-  denied: Denied.t => Screen.t,
-  /** Where to send a visitor who is not signed in and has to be. */
-  signIn: Router.location => string,
+  /** What to show instead when a question was denied. Must have no needs. A plain
+      message if left out. */
+  denied?: Denied.t => Screen.t,
+  /** Where to send a visitor who is not signed in and has to be. Without it they
+      get the `denied` screen. */
+  signIn?: Router.location => string,
 }
 
 /* What follows is for `Client` and the server. */
@@ -21,8 +23,24 @@ let screen = (app, location, ~fault) =>
   | exception error => Screen.denied(Failed(fault(error)))
   }
 
+let plain = denied => {
+  let title = switch denied {
+  | Denied.NotFound => "Not found"
+  | NotSignedIn => "Not signed in"
+  | Failed(reference) => `Something went wrong. Reference: ${reference}`
+  }
+  Screen.make(
+    ~title=_ => title,
+    ~needs=Needs.none,
+    ~view=_ =>
+      <main>
+        <h1> {View.text(title)} </h1>
+      </main>,
+  )
+}
+
 let denied = (app, denied, connection) =>
-  switch app.denied(denied).open_(Answers.fromArray([]), connection) {
+  switch (app.denied->Option.getOr(plain))(denied).open_(Answers.fromArray([]), connection) {
   | Ok(opened) => opened
   | Error(_) => JsError.throwWithMessage("The app's `denied` screen must have no needs.")
   }

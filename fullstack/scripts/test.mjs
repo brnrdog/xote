@@ -19,7 +19,7 @@ step("Compile and bundle", "npm", "run", "--silent", "build");
 step("Boundaries and bundle", process.execPath, "scripts/check-boundaries.mjs");
 tests("Domain, codecs and pages: no server, DOM or database", "contexts/*/shared/tests/*_test.res.mjs", "kit/shared/tests/*_test.res.mjs");
 tests("Stores and services", "contexts/*/server/tests/*_test.res.mjs");
-tests("Server, concurrent requests, and the checks themselves", "kit/server/tests/*_test.res.mjs", "tests/server_test.mjs", "tests/boundaries_test.mjs");
+tests("Server, concurrent requests, and the checks themselves", "kit/server/tests/*_test.res.mjs", "tests/server_test.mjs", "tests/boundaries_test.mjs", "examples/minimal/test.mjs");
 
 if (loadPlaywright()) {
   tests("Browser", "tests/browser_test.mjs");

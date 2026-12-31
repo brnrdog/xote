@@ -3,12 +3,12 @@ The browser's side of the kit: opens screens, keeps them up to date and sends
 commands. The whole of an app's browser entry is
 
 ```rescript
-Kit.Client.start(App.app, ~rootId="root")
+Kit.Client.start(App.app)
 ```
 */
 
-/** Takes over the page the server rendered into the element `rootId`. */
-let start: (App.t, ~rootId: string) => unit
+/** Takes over the page the server rendered. */
+let start: App.t => unit
 
 /* What follows is for tests. `start` is `make` with a real browser, and then
    hydration. */

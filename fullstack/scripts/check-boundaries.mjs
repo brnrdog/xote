@@ -10,7 +10,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 
 /* Modules with business rules: only data, these standard modules, and each other
    within a context. */
-const domainModules = ["contexts/ticketing/shared/src/Ticket.res", "contexts/accounts/shared/src/User.res"];
+const domainModules = ["contexts/ticketing/shared/src/Ticket.res", "contexts/accounts/shared/src/User.res", "examples/minimal/shared/src/Guestbook.res"];
 const allowedInDomain = ["Array", "String", "Option", "Result", "Int", "Float", "Dict", "Math"];
 
 /* Runs in the browser only, for as long as the page: its effects may stay. */
@@ -42,7 +42,7 @@ const filesIn = (directory) =>
     : [];
 
 const packagesOf = (root) =>
-  ["kit", "app", ...readdirSync(join(root, "contexts")).map((name) => `contexts/${name}`)]
+  ["kit", "app", ...["contexts", "examples"].flatMap((group) => readdirSync(join(root, group)).map((name) => `${group}/${name}`))]
     .filter((group) => existsSync(join(root, group)))
     .flatMap((group) => readdirSync(join(root, group)).map((name) => `${group}/${name}`))
     .filter((path) => existsSync(join(root, path, "rescript.json")))
@@ -60,6 +60,7 @@ const packagesOf = (root) =>
         /* "server" and "testing" packages never reach a browser. */
         isShared: path.endsWith("/shared") || path === "app/ui",
         context: path.match(/^contexts\/([^/]+)/)?.[1],
+        example: path.match(/^examples\/([^/]+)/)?.[1],
       };
     });
 
@@ -69,6 +70,8 @@ const mayDependOn = (from, to) => {
   if (from.isShared && !to.isShared) return "code for the browser cannot depend on server or test code";
   if (from.context && to.context && from.context !== to.context)
     return "contexts do not know each other; connect them in app/server/src/Wiring.res or app/ui/src/App.res";
+  if (from.example !== to.example && !to.path.startsWith("kit/") && !from.path.startsWith("kit/"))
+    return "an example uses the kit and its own packages, and nothing uses an example";
   if (from.path.startsWith("kit/") && !to.path.startsWith("kit/")) return "the kit does not know the app";
   if (from.context && to.path.startsWith("app/")) return "a context does not know the app";
   return undefined;
@@ -117,7 +120,7 @@ const moduleValues = (text) => {
   return values;
 };
 const keepsState =
-  /\b(?:Signal|MaybeSignal|Computed|Async|Resource|Map|Set|WeakMap|Dict|Array)\.make\b|\b(?:Map|Set|Dict)\.from\w+|\bBelt\.(?:Mutable|Hash)\w+|\bref\(|\{\s*contents:|(?<!~\w+=)\bdict\{\s*\}|=\s*\[\s*\]|%raw\(`new\b/;
+  /\b(?:Signal|MaybeSignal|Computed|Async|Resource|Map|Set|WeakMap|Dict|Array)\.make\b|\b(?:Map|Set|Dict)\.from\w+|\bBelt\.(?:Mutable|Hash)\w+|\bref\(|\{\s*contents:|(?<!~\w+=)\bdict\{\s*\}|(?<!~\w+)=\s*\[\s*\]|%raw\(`new\b/;
 
 /* `if`, `switch` or `? :` on the whole of `page.data`, however it is read. */
 const conditionOnData =
@@ -233,6 +236,9 @@ export const bundleProblems = (root, { modules, code }) => {
   ];
 };
 
+/* The packages with a browser's `main`. */
+export const clientsOf = (root) => packagesOf(root).filter(({ path }) => existsSync(join(root, path, "vite.config.mjs")));
+
 export const readBundle = (directory) => ({
   modules: readJson(join(directory, "modules.json")),
   code: readFileSync(join(directory, "client.js"), "utf8"),
@@ -240,13 +246,17 @@ export const readBundle = (directory) => ({
 
 if (process.argv[1] === import.meta.filename) {
   const root = resolve(import.meta.dirname, "..");
-  if (!existsSync(join(root, "app/ui/dist/client.js"))) {
-    console.error("There is no client bundle to check. Run `npm run build` first.");
-    process.exit(1);
+  const problems = boundaryProblems(root);
+  for (const { path } of clientsOf(root)) {
+    if (!existsSync(join(root, path, "dist/client.js"))) {
+      console.error(`There is no client bundle in ${path}/dist to check. Run \`npm run build\` first.`);
+      process.exit(1);
+    }
+    const bundle = readBundle(join(root, path, "dist"));
+    problems.push(...bundleProblems(root, bundle));
+    console.log(`Read the client bundle of ${path}: ${bundle.modules.length} modules.`);
   }
-  const bundle = readBundle(join(root, "app/ui/dist"));
-  const problems = [...boundaryProblems(root), ...bundleProblems(root, bundle)];
   problems.forEach((problem) => console.error(problem));
   if (problems.length > 0) process.exit(1);
-  console.log(`Boundaries hold. The client bundle has ${bundle.modules.length} modules, none of them the server's.`);
+  console.log("Boundaries hold, and no bundle has a module of a server.");
 }

@@ -4,6 +4,8 @@ import { test } from "node:test";
 import * as Wiring from "../app/server/src/Wiring.res.mjs";
 import * as Seed from "../app/server/src/Seed.res.mjs";
 import * as AccountsStore from "../contexts/accounts/server/src/AccountsStore.res.mjs";
+import * as Server from "../kit/server/src/Server.res.mjs";
+import * as Session from "../kit/server/src/Session.res.mjs";
 import * as TicketStore from "../contexts/ticketing/server/src/TicketStore.res.mjs";
 import * as Ticket from "../contexts/ticketing/shared/src/Ticket.res.mjs";
 import * as TicketCodec from "../contexts/ticketing/shared/src/TicketCodec.res.mjs";
@@ -25,13 +27,10 @@ const start = async ({ wrap = (store) => store } = {}) => {
   const accountsStore = AccountsStore.memory();
   const ticketStore = TicketStore.memory();
   await Seed.fill(accountsStore, ticketStore);
-  const handle = Wiring.make(
-    wrap(accountsStore),
-    wrap(ticketStore),
-    { build: "build1", serve: () => new Response("") },
-    false,
-    (reference, details) => log.push({ reference, details }),
-  );
+  const handle = Server.make({
+    ...Wiring.config(wrap(accountsStore), wrap(Session.memory()), wrap(ticketStore)),
+    log: (reference, details) => log.push({ reference, details }),
+  });
   const get = (path, cookie = "") => handle(new Request(origin + path, { headers: { cookie } }));
   const post = (path, body, { cookie = "", from = origin } = {}) =>
     handle(new Request(origin + path, { method: "POST", body, headers: { cookie, origin: from } }));
@@ -137,10 +136,10 @@ test("when nobody can tell who is asking, that is logged and answered too", asyn
   let isBroken = false;
   const wrap = (store) => ({
     ...store,
-    ...(store.userOfSession && {
-      userOfSession: async (...args) => {
+    ...(store.find && store.remove && {
+      find: async (...args) => {
         if (isBroken) throw new Error("database is locked");
-        return store.userOfSession(...args);
+        return store.find(...args);
       },
     }),
   });
@@ -169,7 +168,7 @@ test("a command is turned away when it is not from this site, or out of date", a
   assert.equal(foreign.status, 400);
   assert.equal(foreign.result.denied.failed, log.at(-1).reference);
   const own = await stampOf(ada);
-  assert.deepEqual((await command(ada, "t1", close, { stamp: own.replace("build1", "build0") })).result, { stale: "build" });
+  assert.deepEqual((await command(ada, "t1", close, { stamp: own.replace(/^\w+/, "0") })).result, { stale: "build" });
   /* The page was made for Ada, and Grace has signed in since. */
   assert.deepEqual((await command(grace, "t1", close, { stamp: own })).result, { stale: "viewer" });
   assert.deepEqual((await command("", "t1", close, { stamp: own })).result, { stale: "viewer" });
@@ -178,7 +177,7 @@ test("a command is turned away when it is not from this site, or out of date", a
   assert.equal((await command(ada, "t1", close, { context: "billing" })).status, 400);
   /* Names that every JavaScript object has are not names of contexts. */
   assert.equal((await command(ada, "t1", close, { context: "constructor" })).status, 400);
-  assert.match(log.at(-1).details, /No handler for the commands of "constructor".*: ticketing\./);
+  assert.match(log.at(-1).details, /Nothing carries out the commands of "constructor".*: ticketing\./);
   const many = Array.from({ length: 21 }, () => ({ query: "ticketing.people", input: null }));
   assert.equal((await command(ada, "t1", close, { questions: many })).status, 400);
   assert.equal((await ticketStore.find("t1")).status, "Open");
@@ -296,7 +295,7 @@ test("a stored token is the whole hash", async () => {
   let stored;
   const wrap = (store) => ({
     ...store,
-    ...(store.addSession && { addSession: (session, now) => ((stored = session.tokenHash), store.addSession(session, now)) }),
+    ...(store.remove && { add: (session, now) => ((stored = session.tokenHash), store.add(session, now)) }),
   });
   const { signIn } = await start({ wrap });
   await signIn("ada@desk.test");

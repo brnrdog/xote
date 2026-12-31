@@ -15,7 +15,7 @@ module Request = {
 }
 
 module Url = {
-  type t = {pathname: string, search: string, host: string}
+  type t = {pathname: string, search: string, host: string, hostname: string}
   type params
   @new external make: string => t = "URL"
   @get external params: t => params = "searchParams"
@@ -67,9 +67,9 @@ let text = (~status, body) =>
 let redirect = (~headers=dict{}, target) =>
   Response.make("", {status: 303, headers: Dict.assign(dict{"location": target}, headers)})
 
-/** Whether a page of this site sent the request. Check it before any change.
-   A browser sends `Origin` with every POST. Only the host is compared, since the
-   server may be behind a proxy that ends TLS. */
+/** Whether a page of this site sent the request. `Server` checks it before any
+    change. A browser sends `Origin` with every POST. Only the host is compared,
+    since the server may be behind a proxy that ends TLS. */
 let isSameOrigin = (request: Request.t) =>
   switch request.headers->Headers.get("origin") {
   | None => false
@@ -91,3 +91,21 @@ let cookie = (request: Request.t, name) =>
       ? Some(part->String.slice(~start=String.length(name) + 1))
       : None
   })
+
+/** The fields of a form that was posted. One that is not there is `""`. */
+let formFields = async request => {
+  /* A form's body reads like the query of a URL. */
+  let form = Url.make("http://here/?" ++ (await Request.text(request)))
+  name => form->Url.param(name)->Option.getOr("")
+}
+
+/** For an address that came from outside: itself if it is a path of this site,
+    and `/` if not. */
+let ownPath = address =>
+  switch Url.make("http://here" ++ address) {
+  | {host: "here", pathname, search}
+    if address->String.startsWith("/") && !(pathname->String.startsWith("//")) =>
+    pathname ++ search
+  | _ => "/"
+  | exception _ => "/"
+  }

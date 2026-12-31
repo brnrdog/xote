@@ -153,7 +153,9 @@ and show = (client, open_, {revision, answers}: Wire.answered) =>
 and deny = (client, open_, denied): App.shown => {
   leave(open_)
   if denied == Denied.NotSignedIn {
-    client.browser.assign(client.app.signIn(Signal.peek(client.location)))
+    client.app.signIn->Option.forEach(signIn =>
+      client.browser.assign(signIn(Signal.peek(client.location)))
+    )
   }
   {
     key: open_.key ++ "-denied",
@@ -305,19 +307,19 @@ let make = (app, ~browser: Browser.t, ~location, {stamp, answered}: Wire.page) =
 let shown = client => client.shown
 let status = client => client.status
 
-let start = (app, ~rootId) => {
+let start = app => {
   Router.init()
   let page = switch Browser.textOf(Wire.pageId)->Option.flatMap(text => Codec.parse(Wire.page, text)) {
   | Some(page) => page
   | None =>
     JsError.throwWithMessage(
-      `No page data in the element "${Wire.pageId}". The app's document has to include the \`data\` it is given.`,
+      `No page data in the element "${Wire.pageId}". Client.start takes over pages that KitServer.Server made.`,
     )
   }
   let client = make(app, ~browser=Browser.real, ~location=Router.location(), page)
   let focused = ref(Signal.peek(client.shown).key)
   let shown = Computed.make(() => [Signal.get(client.shown)])
-  Hydration.hydrateById(() => App.root(shown), rootId)
+  Hydration.hydrateById(() => App.root(shown), Wire.rootId)
 
   /* It follows the same signal as the root and was made later, so it runs when
      the new screen is in the document. */
@@ -326,7 +328,7 @@ let start = (app, ~rootId) => {
       client.browser.setTitle(Screen.title(opened))
       if key != focused.contents {
         focused := key
-        Browser.focusFirstChild(rootId)
+        Browser.focusFirstChild(Wire.rootId)
       }
     })
     None

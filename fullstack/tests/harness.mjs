@@ -21,15 +21,18 @@ export const loadPlaywright = () => {
 const running = new Set();
 export const stopServers = () => Promise.all([...running].map((server) => server.remove()));
 
-export const startServer = async ({ port = 0, directory = mkdtempSync(join(tmpdir(), "desk-")), changedBundle = false } = {}) => {
-  const assets = join(directory, "dist");
-  if (changedBundle) {
-    cpSync(join(root, "app/ui/dist"), assets, { recursive: true });
-    appendFileSync(join(assets, "client.js"), '\nwindow.version = "next";');
-  }
-  const child = spawn(process.execPath, ["--no-warnings", "app/server/src/Main.res.mjs"], {
-    cwd: root,
-    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATABASE: join(directory, "desk.sqlite"), ...(changedBundle && { ASSETS: assets }) },
+const supportDesk = { main: "app/server/src/Main.res.mjs", bundle: "app/ui/dist" };
+export const guestbook = { main: "examples/minimal/server/src/Main.res.mjs", bundle: "examples/minimal/shared/dist" };
+
+export const startServer = async ({ port = 0, directory = mkdtempSync(join(tmpdir(), "desk-")), changedBundle = false, app = supportDesk } = {}) => {
+  /* The server looks for its files from where it is started: the bundle, and
+     `data`, which is made there. */
+  const bundle = join(directory, app.bundle);
+  cpSync(join(root, app.bundle), bundle, { recursive: true });
+  if (changedBundle) appendFileSync(join(bundle, "client.js"), '\nwindow.version = "next";');
+  const child = spawn(process.execPath, ["--no-warnings", join(root, app.main)], {
+    cwd: directory,
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
   });
   let output = "";
   child.stderr.on("data", (chunk) => (output += chunk));

@@ -1,62 +1,96 @@
 /***
-The kit's server: a function from a request to a response. It renders pages,
-keeps open screens up to date and carries out commands. Anything else an app
-serves, such as its files and its sign-in form, is one of its `routes`.
+An app's server. The whole of a small one is
+
+```rescript
+KitServer.Server.start({
+  app: Notes.App.app,
+  assets: "ui/dist",
+  session: Session.none,
+  contexts: [notes],
+})
+```
+
+`start` listens, and `make` is the same server as a function from a request to a
+response, for tests. It renders pages, answers open screens again after every
+change, carries out commands and serves files.
 */
 
-/** How the server answers one query. */
-type answer<'viewer> = {
-  query: string,
-  /** `None` when the input does not decode. */
-  answer: ('viewer, JSON.t) => promise<option<result<JSON.t, Kit.Denied.t>>>,
-}
+/**
+What one part of an app does on the server. `'actor` is whoever acts, in the
+words of that part. A visitor who is not signed in is not one.
+*/
+type context<'actor>
 
-/** The function decides what this viewer may see. Throw for a fault. */
+/** How the server answers one query. */
+type answer<'actor>
+/** How the server carries out a context's commands. */
+type commands<'actor>
+/** What answers one HTML form. */
+type route
+
+let context: (
+  ~answers: array<answer<'actor>>=?,
+  ~commands: commands<'actor>=?,
+  ~routes: array<route>=?,
+) => context<'actor>
+
+/** The function decides what this actor may see. A visitor gets `NotSignedIn`
+    without it being called. Throw for a fault. */
 let answer: (
   Kit.Query.t<'input, 'output>,
-  ('viewer, 'input) => promise<result<'output, Kit.Denied.t>>,
-) => answer<'viewer>
+  ('actor, 'input) => promise<result<'output, Kit.Denied.t>>,
+) => answer<'actor>
 
-/** How the server carries out a context's commands. One per context. */
-type handler<'viewer> = {
-  context: string,
-  /** `None` when the command does not decode. */
-  handle: ('viewer, JSON.t) => promise<option<result<result<unit, JSON.t>, Kit.Denied.t>>>,
-}
+/** An answer for visitors too: they are `None`. */
+let publicAnswer: (
+  Kit.Query.t<'input, 'output>,
+  (option<'actor>, 'input) => promise<result<'output, Kit.Denied.t>>,
+) => answer<'actor>
 
-/** The outer result says whether this viewer may send commands at all. The inner
-    one is what the context's rules decided. */
-let handler: (
+/** The function applies the context's rules and stores what they allow. What is
+    in `Ok` goes nowhere. A visitor's command is denied without calling it. */
+let commands: (
   Kit.Commands.t<'command, 'error>,
-  ('viewer, 'command) => promise<result<result<unit, 'error>, Kit.Denied.t>>,
-) => handler<'viewer>
+  ('actor, 'command) => promise<result<'stored, 'error>>,
+) => commands<'actor>
 
-/** What the app's HTML document has to hold: `content` inside the element that
-    `Client.start` names, and `data` anywhere before the script. `title` is
-    plain text, to be escaped. */
-type document = {title: string, content: string, data: string}
+/**
+A plain HTML form that is answered with another page, for what a command cannot
+do, such as setting a cookie. Give `Ok` when something changed: open screens are
+answered again. Give `Error` when nothing did. A form from another site gets a
+403 before the function is called. The second argument reads a field, `""` when
+it is not there.
+*/
+let post: (
+  string,
+  (Web.Request.t, string => string) => promise<result<Web.Response.t, Web.Response.t>>,
+) => route
 
-type config<'viewer> = {
+/** Puts a context into an app that has its own idea of a user:
+    `billing->Server.actingAs(user => …)`. */
+let actingAs: (context<'actor>, 'user => 'actor) => context<'user>
+
+type config<'user> = {
   app: Kit.App.t,
-  document: document => string,
-  /** Changes when the browser's code changes: a hash of the bundle. */
-  build: string,
-  /** Who is asking. Called for every request and every message of a stream. */
-  viewer: Web.Request.t => promise<'viewer>,
-  /** Identity and rights as text. When it changes, open pages reload. */
-  viewerKey: 'viewer => string,
-  answers: array<answer<'viewer>>,
-  handlers: array<handler<'viewer>>,
-  /** What the app serves besides pages. `None` leaves a request to the kit. Call
-      `changed` after a change: every open screen is answered again. Commands
-      do that by themselves. */
-  routes: (Web.Request.t, ~changed: unit => unit) => option<promise<Web.Response.t>>,
-  /** A fault. The browser is told the reference and nothing else. */
-  log: (~reference: string, string) => unit,
+  /** The directory with `client.js`, and `client.css` if there is one, looked up
+      from where the process was started. Its scripts, styles, images and fonts
+      are served under `/assets/`. */
+  assets: string,
+  session: Session.t<'user>,
+  contexts: array<context<'user>>,
+  /** The language of the pages. English if left out. */
+  lang?: string,
+  /** HTML to add to the head of every page. It is not escaped. Pages load
+      nothing from other sites and run no inline script: the headers forbid it. */
+  head?: string,
+  /** Told of every fault. The browser gets the reference and nothing else.
+      Writes to stderr if left out. */
+  log?: (~reference: string, string) => unit,
 }
 
-/** Throws when a name is used twice. */
-let make: config<'viewer> => Web.Request.t => promise<Web.Response.t>
+/** Throws when `assets` has no script, or a name is used twice. */
+let make: config<'user> => Web.Request.t => promise<Web.Response.t>
 
-/** SHA-256 in hexadecimal digits. For `build`, among other things. */
-let hash: string => string
+/** Listens on `HOST` and `PORT` of the environment, or `127.0.0.1` and 3000, and
+    prints the address. Port 0 picks a free one. */
+let start: config<'user> => unit
