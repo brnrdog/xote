@@ -18,6 +18,13 @@ let throws = fn =>
   | exception _ => true
   }
 
+test("a text that would be cut is refused", () => {
+  let db = database()
+  let insert = text => db->Sqlite.write("INSERT INTO parents VALUES (?)", [JSON.String(text)])
+  equal(throws(() => insert("before\u0000after")), true)
+  equal(count(db), 0)
+})
+
 test("a transaction keeps nothing of what a failing function wrote", () => {
   let db = database()
   let fails = () =>

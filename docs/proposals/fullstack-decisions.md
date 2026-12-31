@@ -432,7 +432,26 @@ Running everything after the chat was added, one browser test failed once: a com
 
 ## 62. `npm run dev`
 
-Asked for by the user. One script starts the watchers of ReScript and Vite and restarts the server. There is no hot replacement of modules: it would be a second way for code to reach the browser. An open page is not reloaded either. It says that a new version is out, which is what happens after a deploy.
+Asked for by the user. One script starts the watchers of ReScript and Vite and restarts the server. There is no hot replacement of modules: it would be a second way for code to reach the browser. An open page reloads by itself, as the user asked after trying it without. `npm run dev` puts that into the bundle, a few lines in `kit/server/vite.mjs`. The server and other builds know nothing of it, so after a deploy a page still only says that a new version is out, and nobody loses what they are typing.
+
+## 63. Scaling is put off
+
+The user asked how the cost of answering every open screen could be reduced, was given the steps that are in the report under "Before production", and answered not to worry about it now. Nothing of it was built.
+
+## Findings of the final audit, 6a
+
+It passed, with every "Done means" item met and nothing blocking. The lead fixed what follows. No reviewer has checked these last fixes.
+
+| Finding | Outcome |
+|---|---|
+| F1–F13, statements | Corrected in the report, the README, `AGENTS.md` and the design |
+| M1 `npm run dev` goes on without its watcher | Fixed: it stops, and says why |
+| M2, M3 new packages, and builds beside it | Said in the README |
+| M4 the chat refuses a long text silently | Fixed: it says why. Browser test |
+| M5 a lost reply leads to the same message twice | Fixed: a message that is in the list does not come back into the field. Browser test |
+| M6 a NUL cuts a message | Fixed for every app: `Sqlite.write` refuses such a text. Unit test. The person sees a fault with a reference, since nobody types one |
+| M7 codecs without the check on forgotten fields | Fixed in all three examples: they turn warning 9 on. Tried by forgetting one |
+| M8 a half-typed message is dropped on the way to another room | Under "Limits" in the README |
 
 ## Findings of review 5d
 

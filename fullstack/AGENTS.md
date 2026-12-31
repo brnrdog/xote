@@ -11,6 +11,7 @@ npm run test:domain     # rules, codecs, pages: seconds
 npm run check           # boundaries and bundle, after `npm run build`
 npm start
 npm run example lunch   # or minimal, or chat: the smaller apps
+npm run dev lunch       # rebuilds and restarts after each change; no name: the desk
 ```
 
 Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built bundle: `npm test` and `npm start` build it, `node --test` does not.

@@ -4,9 +4,19 @@
    are paths inside `directory`. It writes to `directory`/dist:
    - `client.js` and `client.css`, the names the server's document loads;
    - `modules.json`, the source files that went into the bundle, for a check. The
-     server does not serve it. */
+     server does not serve it.
+
+   With `RELOAD_PAGES` in the environment, as `npm run dev` sets it, the script also
+   reloads its page as soon as the server has another build. */
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
+
+/* The address of the script names its build. The server calls that address
+   immutable only while the build is the current one. */
+const reloadPages = `setInterval(async () => {
+  const response = await fetch(import.meta.url, { method: "HEAD", cache: "no-store" }).catch(() => {});
+  if (response?.ok && !response.headers.get("cache-control").includes("immutable")) location.reload();
+}, 500);`;
 
 export const clientBundle = ({ directory, script, style }) => ({
   root: directory,
@@ -21,7 +31,11 @@ export const clientBundle = ({ directory, script, style }) => ({
     assetsInlineLimit: 0,
     rollupOptions: {
       input: resolve(directory, script),
-      output: { entryFileNames: "client.js", codeSplitting: false },
+      output: {
+        entryFileNames: "client.js",
+        codeSplitting: false,
+        banner: process.env.RELOAD_PAGES ? reloadPages : "",
+      },
     },
   },
   plugins: [

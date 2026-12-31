@@ -11,7 +11,18 @@ let openFile: string => t = %raw(`(file) =>
 @send @variadic external all: (statement, array<JSON.t>) => array<dict<JSON.t>> = "all"
 
 let rows = (db, sql, values) => db->prepare(sql)->all(values)
-let write = (db, sql, values) => db->prepare(sql)->run(values)
+let write = (db, sql, values) => {
+  /* SQLite would keep what is before it, and say nothing. */
+  if values->Array.some(value =>
+    switch value {
+    | JSON.String(text) => text->String.includes("\u0000")
+    | _ => false
+    }
+  ) {
+    JsError.throwWithMessage("A text with a NUL character cannot be stored.")
+  }
+  db->prepare(sql)->run(values)
+}
 
 let transaction = (db, fn) => {
   db->exec("BEGIN IMMEDIATE")

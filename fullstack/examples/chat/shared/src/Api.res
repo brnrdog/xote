@@ -1,5 +1,8 @@
 /* What the browser can ask and tell the server, and how it travels as JSON. */
 
+/* A field that `encode` forgets is a compile error. */
+@@warning("+9")
+
 let room = Kit.Codec.named(Message.roomName, Message.rooms)
 
 let message: Kit.Codec.t<Message.t> = {

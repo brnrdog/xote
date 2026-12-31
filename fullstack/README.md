@@ -29,7 +29,7 @@ There are four apps here, from small to large:
 | [`examples/chat`](./examples/chat), rooms with messages | Real time, a long list that grows, and joining with a name alone, which proves nothing about who it is | `npm run example chat` |
 | The support desk | Two contexts, roles, filters, forms with shared validation | `npm start` |
 
-`npm run dev`, or `npm run dev lunch` for an example, is for working on one: it compiles, bundles and restarts the server after every change. An open page connects again within a few seconds. When its script or style has changed it says so: reload it. What an app keeps in memory, like the guestbook's entries, is lost at each restart.
+`npm run dev`, or `npm run dev lunch` for an example, is for working on one: it compiles, bundles and restarts the server after every change. An open page reloads when its script or style has changed, and what was typed in it is lost. After a deploy it does not: it says that a new version is out, and leaves the reload to the person. Stop it before `npm test` or `npm start`, since only one build can watch or write at a time, and start it again after adding a package. What an app keeps in memory, like the guestbook's entries, is lost at each restart.
 
 ## Start your own app
 
@@ -193,6 +193,6 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 - A failed promise that nobody waits for ends the process.
 - The bundle check proves which *modules* are in the bundle. It does not find a secret that somebody writes into shared code.
 - Before the script runs, only links, searching, and signing in and out work. Every button that sends a command is disabled until then.
-- The focus is lost when somebody else's change removes or rebuilds what has it. Going back restores the scroll position too early. Ctrl-click on a link opens no new tab.
+- The focus is lost when somebody else's change removes or rebuilds what has it. Going back restores the scroll position too early. Ctrl-click on a link opens no new tab. In the chat, going to another room or showing older messages drops a half-typed one.
 
 The design, the alternatives and what each costs are in [`docs/proposals/fullstack.md`](../docs/proposals/fullstack.md).

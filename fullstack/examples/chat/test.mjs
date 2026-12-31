@@ -141,6 +141,28 @@ test("without a server, messages are taken back and their text is not lost", inB
   await endsWith(ada, ["this one is there", "this one and this one half typed"]);
 });
 
+test("a message whose reply was lost is not offered again, and too long a text is refused with a reason", inBrowser, async () => {
+  const ada = await join("Ada");
+  let commands = 0;
+  await ada.route("**/_command", async (route) => {
+    commands++;
+    await route.fetch();
+    await isSettled(ada);
+    await route.abort();
+  });
+  await write(ada, "it got there");
+  await ada.getByText("The server did not reply.").waitFor();
+  assert.equal(await field(ada).inputValue(), "");
+  await endsWith(ada, ["it got there"]);
+
+  /* As when several messages come back into the field at once. */
+  await field(ada).evaluate((field) => (field.value = "x".repeat(501)));
+  await field(ada).press("Enter");
+  await ada.getByText("Keep it under 501 characters.").waitFor();
+  assert.equal(commands, 1);
+  assert.equal((await field(ada).inputValue()).length, 501);
+});
+
 test("the list stays at the end, unless somebody reads older messages", inBrowser, async () => {
   const [ada, ben] = [await join("Ada"), await join("Ben")];
   await post(ben, "general", numbered(1, 70));

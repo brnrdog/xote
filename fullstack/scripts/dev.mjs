@@ -1,7 +1,8 @@
 /* `npm run dev` for the support desk, `npm run dev <name>` for `examples/<name>`:
    compiles, bundles and restarts the server after every change. An open page
-   connects again by itself. When its script or style has changed it says that a
-   new version is out, as after a deploy: reload it. */
+   reloads when its script or style has changed. After a deploy it would only say
+   that a new version is out: the reload is in the bundle this makes, see
+   `kit/server/vite.mjs`. */
 import { spawn } from "node:child_process";
 import { mkdirSync, watch } from "node:fs";
 import { join, resolve } from "node:path";
@@ -24,17 +25,17 @@ const bin = (command) => join(cwd, "node_modules/.bin", command);
 
 const children = new Set();
 const run = (command, ...args) => {
-  const child = spawn(command, args, { cwd, stdio: "inherit" });
+  const child = spawn(command, args, { cwd, stdio: "inherit", env: { ...process.env, RELOAD_PAGES: "1" } });
   children.add(child);
   child.on("exit", () => children.delete(child));
   return child;
 };
-const stop = () => {
+const stop = (status) => {
   children.forEach((child) => child.kill());
-  process.exit();
+  process.exit(status);
 };
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+process.on("SIGINT", () => stop(0));
+process.on("SIGTERM", () => stop(0));
 
 /* The bundler needs what the compiler writes, so the first compile comes first. */
 const compiled = await new Promise((resolve) => run(bin("rescript")).on("exit", resolve));
@@ -66,5 +67,11 @@ for (const { path, example } of packagesOf(cwd))
   if (!example || example === name)
     watch(join(cwd, path, "src"), { recursive: true }, (_, file) => file?.endsWith(".mjs") && changed());
 
-run(bin("rescript"), "watch");
-run(bin("vite"), "build", "--watch", "--config", `${client}/vite.config.mjs`);
+/* Without one of them, changes would be ignored without a word. */
+const watcher = (command, ...args) =>
+  run(bin(command), ...args).on("exit", () => {
+    console.error(`\n\`${command}\` has stopped, for the reason above, so \`npm run dev\` stops too. Start it again.`);
+    stop(1);
+  });
+watcher("rescript", "watch");
+watcher("vite", "build", "--watch", "--config", `${client}/vite.config.mjs`);

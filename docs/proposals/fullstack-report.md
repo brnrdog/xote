@@ -1,6 +1,6 @@
 # Report: fullstack Xote, a proof of concept
 
-This is the handover of an agent run that designed, built and reviewed fullstack support for Xote. It can be read on its own. It was written before the final audit; [Open findings](#open-findings) says what that leaves open.
+This is the handover of an agent run that designed, built and reviewed fullstack support for Xote. It can be read on its own. The final audit passed it with corrections, which are made here; [Open findings](#open-findings) says what is left.
 
 ## The idea
 
@@ -18,14 +18,14 @@ Everything is in [`fullstack/`](../../fullstack/), outside Xote's `src/`.
 
 | Part | What | Lines of source |
 |---|---|---|
-| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,289 and 1,211 |
-| `contexts/ticketing`, `contexts/accounts`, `app` | The support desk: tickets, roles, filters, forms, live updates | 1,406, 192 and 185 |
-| `examples/minimal` | A guestbook, the starting point to copy | 140 |
-| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 560 |
-| `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 536 |
-| `scripts` | Build, boundary check, test runner, `npm run dev` | 479 |
+| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,289 and 1,241 |
+| `contexts/ticketing`, `contexts/accounts`, `app` | The support desk: tickets, roles, filters, forms, live updates | 1,405, 192 and 185 |
+| `examples/minimal` | A guestbook, the starting point to copy | 143 |
+| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 563 |
+| `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 511 |
+| `scripts` | Build, boundary check, test runner, `npm run dev` | 436 |
 
-Lines include comments and interface files, and leave out tests and generated files. A server is `Server.start({app, assets, session, contexts})`.
+Lines include comments and interface files, and leave out tests, styles, generated files and JSON. A server is `Server.start({app, assets, session, contexts})`.
 
 Run it, with Node 22.13 or later, in `fullstack/`:
 
@@ -47,11 +47,11 @@ Sign in as `ada@desk.test` (agent) in one browser and as `carl@example.test` (cu
 
 | Item | State | Evidence |
 |---|---|---|
-| One command installs, one runs, one tests | Met | The three above. From a fresh clone, install took 2 s and `npm test` 40 s, with everything passed; both small apps served a page there |
-| A trace from click to storage and back, in the README | Met | "The trace" in [`fullstack/README.md`](../../fullstack/README.md). Review 5a followed it step by step before the last changes, which left its steps as they were |
+| One command installs, one runs, one tests | Met | The three above. From a fresh clone, install took 2 s and `npm test` 40 s, with everything passed; the desk and the three examples served a page there. The final audit did the same: 1.6 s and 44 s |
+| A trace from click to storage and back, in the README | Met | "The trace" in [`fullstack/README.md`](../../fullstack/README.md). Review 5a followed it step by step before the last changes, which left its steps as they were. The final audit followed all 11 steps again |
 | Domain tests without server, DOM or database | Met | `npm run test:domain` |
 | No server code in the client bundle, proven by a check | Met, for modules | `scripts/check-boundaries.mjs` compares the bundler's own list of modules with what is allowed, and searches the text for words only a server has. `tests/boundaries_test.mjs` plants violations. A secret that somebody types into shared code is **not** found |
-| Concurrent SSR requests share no state, proven by a test | Met | 500 renders at once in `Server_test.res`; 400 page loads of four people, and 12 streams with 80 commands, in `server_test.mjs`. Review 3b planted a shared answer to see what a mix-up looks like, and the tests now catch such a plant |
+| Concurrent SSR requests share no state, proven by a test | Met | 500 renders at once in `Server_test.res`; 400 page loads of four people, and 12 streams with 80 commands, in `server_test.mjs`. Review 3b planted a shared answer to see what a mix-up looks like, and the tests now catch such a plant. The final audit planted another, and six tests failed |
 | README under 10 minutes, and a short `AGENTS.md` | Met, by count | About 2,500 words, a third of them in tables. No person has timed it |
 | Newcomer test | Met, three times | [Below](#the-newcomer-tests) |
 | Honest comparison, and what production needs | Met, as far as we can judge ourselves | [Below](#compared-with-the-usual-approaches) |
@@ -69,7 +69,7 @@ Each newcomer was a new agent with a clone and one task, and no other context. T
 
 **2. Internal notes that customers never see.** It worked, and the app's code compiled and passed at the first try. It is not merged, since it was a test of the documents.
 
-- *Read:* the two guides, Ticketing, the tests, and two files of the kit to be sure about streams.
+- *Read:* the two guides, Ticketing, the tests, and three files of the kit to be sure about streams.
 - *Changed:* 15 files. 9 of the app, 5 of tests, the README.
 - *Went wrong:* the documents said nothing about hiding part of an answer from some people. **Nothing would have noticed a forgotten filter.** A rule about forms seemed to forbid the right solution. The example data could overwrite tickets.
 - *Changed because of it:* a recipe that recommends two types, stored and shown, so that a forgotten filter does not compile. A clearer rule. Example data that never replaces anything.
@@ -100,8 +100,9 @@ The full log is [`fullstack-decisions.md`](./fullstack-decisions.md), and the de
 
 - **`Async` is the default for async work.** The open screen is one `Async` value over the location. Commands are plain promises, because an `Async` value runs again when something it reads changes, and could send a command twice.
 - **Bugs in Xote may be fixed if they block this work.** Two were.
+- **A chat example and a watch mode** were asked for: `examples/chat` and `npm run dev`.
 - **Setting up a server should be simpler.** This gave `Server.start`. The lines the desk writes for its server, storage of accounts and Vite went from 462 to 203 at that point.
-- **Scaling was discussed and put off.** It is under [Before production](#before-production).
+- **Scaling is put off** (decision 63). It is under [Before production](#before-production).
 
 ## Changes to Xote
 
@@ -153,10 +154,11 @@ This comes from general knowledge of these tools, not from building the same app
 
 ## Open findings
 
-**Reviewed, and the final audit still to come.** The last review of the server (5a) had two blocking findings: a command could report "done" for something that was refused or not stored, and a form's function ran for visitors although the README said otherwise. Both are answered in `501b7bc`, together with what newcomers 2 and 3 met. A new reviewer checked that commit (5d) and passed it: both are fixed, and nothing was blocking. Its nine minor findings are answered in the commit that carries this sentence, which nobody else has checked. The final audit has not been run at the time of writing.
+**Nothing blocking is open.** The last review of the server (5a) had two blocking findings: a command could report "done" for something that was refused or not stored, and a form's function ran for visitors although the README said otherwise. Both are answered in `501b7bc`, together with what newcomers 2 and 3 met. A new reviewer checked that commit (5d) and passed it: both are fixed, and nothing was blocking. Its nine minor findings are answered in `5a138de`. The final audit (6a) then checked every item above from a clean clone, this report, and the commits nobody had seen: the chat, the shared action of the ticket screen, and `npm run dev`. It passed, with nothing blocking. **Nobody has reviewed the fixes for its own minor findings**, which are in the last commit; they have tests, and are listed in the decision log.
 
 **Unfinished**
 
+- In the chat, going to another room or showing older messages drops a half-typed one.
 - The guestbook says nothing when the server cannot be reached. Each app words that itself.
 - A change without a command or a form reaches nobody, so the poll shows yesterday until somebody acts.
 - The focus is lost when another person's change removes the focused button. Going back restores the scroll position too early.
@@ -164,18 +166,18 @@ This comes from general knowledge of these tools, not from building the same app
 - A context where some users have no part has no plain way to say so.
 - `fullstack.md` shows shortened code, and its designs A and B were never built.
 
-**Faked.** Nothing in the behaviour. The people and tickets are example data, with the password `demo`, added at every start while there is no agent. The poll adds its people once, and two places when a day has none at the start.
+**Faked.** Nothing in the behaviour. The people and tickets are example data, with the password `demo`, added at every start while there is no agent. The poll adds its people once, and two places when a day has none at the start. The chat writes three messages, as Ada, Ben and Cleo, into an empty database, and anybody can join under any name.
 
 **Not verified**
 
 - Any browser but Chromium, screen readers, and phones.
 - A real TLS proxy, HTTP/2, and proxies that hold back streams.
-- Load on the finished app. The only figures are from a prototype in review 1b, with little data and in one process: 31 ms per command with 200 open streams, and 55 ms with 500.
+- Load on the support desk. The chat was measured with 200 open pages, on one machine (see the table at the top; the final audit got 31 to 58 ms). The other figures are from a prototype in review 1b, with little data and in one process: 31 ms per command with 200 open streams, and 55 ms with 500.
 - Whether people, and not agents, find the model clear.
 
 ## How the run went
 
 - All of it was done by agents. The builders were forks of the lead agent and shared its context. Each reviewer and newcomer was a new agent that had not worked on what it checked, and was not given the builder's reasoning. All ran on the same kind of model, so blind spots may be shared.
-- There were 12 reviews and 3 newcomers. Blocking findings came up in five of the reviews: 1a, 1b, 2a, 3a and 5a. A recheck, 1c, asked for two more corrections to the design. What became of each finding is in the decision log.
-- For each default that review 5a could break unnoticed, and for each new behaviour of the last round, the fault was put in on purpose and a test failed: 33 of 33.
+- There were 13 reviews and 3 newcomers. Blocking findings came up in five of the reviews: 1a, 1b, 2a, 3a and 5a. A recheck, 1c, asked for two more corrections to the design. What became of each finding is in the decision log.
+- For each default that review 5a could break unnoticed, and for each new behaviour of the last round, the builder put the fault in on purpose and reports that a test failed each time, 33 of 33. No record of those runs is kept.
 - The work is on a branch. Nothing was merged or published.

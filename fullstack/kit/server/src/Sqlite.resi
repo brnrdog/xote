@@ -15,6 +15,7 @@ remembers how many steps it has had, not which.
 let migrate: (t, ~context: string, array<string>) => unit
 
 let rows: (t, string, array<JSON.t>) => array<dict<JSON.t>>
+/** Throws for a text with a NUL character, which SQLite would cut there. */
 let write: (t, string, array<JSON.t>) => unit
 
 /** Everything `fn` writes, or nothing if it throws. `fn` cannot wait. */

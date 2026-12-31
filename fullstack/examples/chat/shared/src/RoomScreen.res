@@ -54,6 +54,7 @@ module Compose = {
     let action = page->Kit.Page.action(Api.commands)
     let field = View.Ref.make()
     let unsent = ref([])
+    let isTooLong = Signal.make(false)
 
     let submit = event => {
       preventDefault(event)
@@ -61,9 +62,11 @@ module Compose = {
         focus(field)
         let id = randomUUID()
         switch Message.check(Send({id, room, text: value(field)})) {
-        /* Nothing written. The field takes no text that is too long. */
-        | Error(_) => ()
+        | Error(TextMissing) => ()
+        /* The field takes no such text from the keyboard, but `takeBack` can make one. */
+        | Error(TextTooLong) => Signal.set(isTooLong, true)
         | Ok(Send({text}) as command) =>
+          Signal.set(isTooLong, false)
           setValue(field, "")
           unsent := [...unsent.contents, (id, text)]
           action.run(
@@ -77,9 +80,13 @@ module Compose = {
       })
     }
 
-    /* What was not sent goes back into the field, before what was typed since. */
+    /* What was not sent goes back into the field, before what was typed since. If only
+       the reply was lost, the message is in the list, and would be sent twice. */
     let takeBack = field => {
-      let texts = [...unsent.contents->Array.map(((_, text)) => text), value(field)]
+      let {messages} = Signal.peek(page.data)
+      let isThere = ((id, _)) => messages->Array.some(message => message.id == id)
+      let lost = unsent.contents->Array.filter(message => !isThere(message))
+      let texts = [...lost->Array.map(((_, text)) => text), value(field)]
       unsent := []
       setValue(field, texts->Array.filter(text => text != "")->Array.join(" "))
     }
@@ -104,6 +111,7 @@ module Compose = {
       />
       <button disabled={() => !Signal.get(isLive)}> {"Send"} </button>
       <Kit.Outcome state=action.state refused=words />
+      <p class="outcome" role="alert"> {Signal.get(isTooLong) ? words(TextTooLong) : ""} </p>
     </form>
   }
 }
