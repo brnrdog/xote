@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "start": "npm run --silent build && node app/server/src/Main.res.mjs",
     "example": "node scripts/example.mjs",
+    "dev": "node scripts/dev.mjs",
     "test": "node scripts/test.mjs",
     "test:domain": "node scripts/test.mjs --domain",
     "check": "node scripts/check-boundaries.mjs"

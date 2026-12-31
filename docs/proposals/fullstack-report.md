@@ -22,7 +22,8 @@ Everything is in [`fullstack/`](../../fullstack/), outside Xote's `src/`.
 | `contexts/ticketing`, `contexts/accounts`, `app` | The support desk: tickets, roles, filters, forms, live updates | 1,406, 192 and 185 |
 | `examples/minimal` | A guestbook, the starting point to copy | 140 |
 | `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 560 |
-| `scripts` | Build, boundary check, test runner | 359 |
+| `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 536 |
+| `scripts` | Build, boundary check, test runner, `npm run dev` | 479 |
 
 Lines include comments and interface files, and leave out tests and generated files. A server is `Server.start({app, assets, session, contexts})`.
 

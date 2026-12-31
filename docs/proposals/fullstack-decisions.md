@@ -424,6 +424,16 @@ Asked for by the user. It shows what the other two do not: many writers at once,
 - **No presence and no typing indicator.** They are not in any storage, so no question has them as its answer. They would need a second way for news to travel.
 - **Awkward.** One message sends everybody the whole list, 1.5 MB for 200 people. A confirmed message replaces the assumed one, so its row is built again, and a screen reader may say it twice. `Action` tells no command by itself that it failed, so giving an unsent text back takes a list and an effect in the component. A link to another screen drops what was typed.
 
+## 61. The buttons of a ticket share one action
+
+Running everything after the chat was added, one browser test failed once: a command got a 422. Each control of the ticket screen had an action of its own, and actions do not wait for each other, so "Close ticket" could overtake an "Assign to me" on a slow connection. The assignment was then refused, although the person had clicked in the right order. Assigning, the priority and closing now share one action, as rule 9 of `AGENTS.md` says and as the poll does since review 5d. A test holds the first command back.
+
+*Gave up:* they share one place for messages too. The reply keeps its own action, because its form is emptied by its own success. A reply can therefore still be overtaken by "Close ticket". It is then refused, and its text stays in the form.
+
+## 62. `npm run dev`
+
+Asked for by the user. One script starts the watchers of ReScript and Vite and restarts the server. There is no hot replacement of modules: it would be a second way for code to reach the browser. An open page is not reloaded either. It says that a new version is out, which is what happens after a deploy.
+
 ## Findings of review 5d
 
 It passed with nothing blocking. These are its minor findings.

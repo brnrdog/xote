@@ -29,6 +29,8 @@ There are four apps here, from small to large:
 | [`examples/chat`](./examples/chat), rooms with messages | Real time, a long list that grows, and joining with a name alone, which proves nothing about who it is | `npm run example chat` |
 | The support desk | Two contexts, roles, filters, forms with shared validation | `npm start` |
 
+`npm run dev`, or `npm run dev lunch` for an example, is for working on one: it compiles, bundles and restarts the server after every change. An open page connects again within a few seconds. When its script or style has changed it says so: reload it. What an app keeps in memory, like the guestbook's entries, is lost at each restart.
+
 ## Start your own app
 
 1. Copy the directory `examples/minimal`, or `examples/lunch` if people sign in, to `examples/<name>`.

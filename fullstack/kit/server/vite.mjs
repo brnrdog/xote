@@ -27,6 +27,10 @@ export const clientBundle = ({ directory, script, style }) => ({
   plugins: [
     {
       name: "xote-client-bundle",
+      /* No module imports the stylesheet, so `vite build --watch` has to be told. */
+      buildStart() {
+        if (style) this.addWatchFile(resolve(directory, style));
+      },
       generateBundle(_, bundle) {
         const emit = (fileName, source) => this.emitFile({ type: "asset", fileName, source });
         const modules = Object.values(bundle).flatMap((chunk) => Object.keys(chunk.modules ?? {}));
