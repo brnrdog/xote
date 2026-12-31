@@ -1,6 +1,6 @@
 # The kit: xote-fullstack
 
-Two private packages, not published. They know nothing about the app beside them, and the boundary check fails if one of its names turns up here.
+Two private packages, not published. They know nothing about the apps in `examples/`, and the boundary check fails if the name of one turns up here.
 
 `shared` (`xote-fullstack`, `Kit`) runs on both sides:
 

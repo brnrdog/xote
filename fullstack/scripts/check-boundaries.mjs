@@ -37,11 +37,11 @@ const mayDependOn = (from, to) => {
   if (to.path === "kit/testing") return undefined;
   if (from.isShared && !to.isShared) return "code for the browser cannot depend on server or test code";
   if (from.context && to.context && from.context !== to.context)
-    return "contexts do not know each other; connect them in app/server/src/Wiring.res or app/ui/src/App.res";
+    return "contexts do not know each other; connect them in the server or the App.res of the app";
   if (from.example !== to.example && !to.path.startsWith("kit/") && !from.path.startsWith("kit/"))
     return "an example uses the kit and its own packages, and nothing uses an example";
   if (from.path.startsWith("kit/") && !to.path.startsWith("kit/")) return "the kit does not know the app";
-  if (from.context && to.path.startsWith("app/")) return "a context does not know the app";
+  if (from.context && to.example && !to.context) return "a context does not know the app around it";
   return undefined;
 };
 
@@ -179,7 +179,7 @@ export const boundaryProblems = (root) => {
     }
   }
 
-  /* The kit is for any app, so it does not speak of this one, not in comments either. */
+  /* The kit is for any app, so it does not speak of one, not in comments either. */
   const appWords = packages.filter(({ path }) => !path.startsWith("kit/")).map(({ namespace }) => namespace);
   for (const { sources, tests } of packages.filter(({ path }) => path.startsWith("kit/"))) {
     for (const file of [...sources, ...tests]) {

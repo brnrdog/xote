@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A support desk on Xote. Read [`README.md`](./README.md) first: it has the model, a trace from click to storage, and how to add things.
+A kit for fullstack apps on Xote, in `kit/`, and four apps on it, in `examples/`. The support desk, `examples/desk`, is the largest. Read [`README.md`](./README.md) first: it has the model, a trace from click to storage, and how to add things.
 
 ## Commands
 
@@ -9,29 +9,29 @@ npm install
 npm test                # everything, about a minute
 npm run test:domain     # rules, codecs, pages: seconds
 npm run check           # boundaries and bundle, after `npm run build`
-npm start
-npm run example lunch   # or minimal, or chat: the smaller apps
-npm run dev lunch       # rebuilds and restarts after each change; no name: the desk
+npm run example desk    # or minimal, lunch, chat
+npm run dev desk        # the same, and rebuilds and restarts after each change
 ```
 
-Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built bundle: `npm test` and `npm start` build it, `node --test` does not.
+Edit `.res`, never `.res.mjs`. The browser tests use the built bundle: `npm test` builds it, `node --test` does not.
 
 ## Where things live
+
+In a small app everything is in `examples/<name>/shared` and `examples/<name>/server`, and its tests in `test.mjs`. In the desk, with paths from `examples/desk`:
 
 - Rules of a context: `contexts/<name>/shared/src/<Thing>.res`. Data and pure functions only.
 - Its contract: `Api.res` and `…Codec.res` beside it. Its words: `…Text.res`. Its addresses: `…Url.res`.
 - Its screens: beside those. What its forms share: `TicketForm.res`.
 - Its server side: `contexts/<name>/server/src/Service.res`, whose `make` returns a `Server.context`, and `…Store.res`.
-- Which address shows which screen: `app/ui/src/App.res`. Which contexts the server has, and how they meet: `app/server/src/Wiring.res`.
+- Which address shows which screen: `shared/src/App.res`. Which contexts the server has, and how they meet: `server/src/Wiring.res`.
 - What the server does by itself: the table in the README, under "What `Server.start` does for you".
-- Example data: `app/server/src/Seed.res`. It never replaces what is there: delete `data/` to see a change.
-- The smaller apps: `examples/<name>`, each with a `test.mjs`.
-- Style: `app/ui/src/app.css`.
-- Tests: `tests/` beside each `src/`. Whole app: `tests/server_test.mjs`, `tests/browser_test.mjs`.
+- Example data: `server/src/Seed.res`. It never replaces what is there: delete `data/` to see a change.
+- Style: `shared/src/desk.css`.
+- Tests: `tests/` beside each `src/`. Whole app: `server_test.mjs`, `browser_test.mjs`. What they share with other apps: `tests/harness.mjs` in the root.
 
 ## Rules
 
-`npm run check` checks 1, 2 and 4, and catches the common forms of breaking 3 and 5. Nothing checks the others. All but 8 hold for any app on the kit; 8 is about this one's forms.
+`npm run check` checks 1, 2 and 4, and catches the common forms of breaking 3 and 5. Nothing checks the others. All but 8 hold for any app on the kit; 8 is about the desk's forms.
 
 1. A context does not refer to another context. What it needs from outside is an argument, passed in `Wiring.res`.
 2. A domain module uses no clock, signal, kit or binding. They are listed under `domain` in the `package.json` of their package.
@@ -54,7 +54,7 @@ Edit `.res`, never `.res.mjs`. The browser tests and `npm start` use the built b
 - A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.
 - `@xote.component` and `.resi` do not go together: the PPX fails with `End_of_file`.
 - A browser test fails when Xote warns of anything, such as an element that hydration did not find.
-- To try something by hand with two people, `startServer` and `signIn` in `tests/harness.mjs` do what the browser tests do.
+- To try something by hand with two people, `startServer` in `tests/harness.mjs` and `signIn` in `examples/desk/browser_test.mjs` do what the browser tests do.
 - Each browser test has a server and data of its own. A refused command makes Chromium itself log a 422.
 - When a server test gets `failed`, `why` beside it is what the server logged.
 - A module that another package uses has to be under `public` in `rescript.json`.

@@ -1,14 +1,14 @@
 /* The whole server in this process, with storage in memory and no socket. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as Wiring from "../app/server/src/Wiring.res.mjs";
-import * as Seed from "../app/server/src/Seed.res.mjs";
-import * as AccountsStore from "../contexts/accounts/server/src/AccountsStore.res.mjs";
-import * as Server from "../kit/server/src/Server.res.mjs";
-import * as Session from "../kit/server/src/Session.res.mjs";
-import * as TicketStore from "../contexts/ticketing/server/src/TicketStore.res.mjs";
-import * as Ticket from "../contexts/ticketing/shared/src/Ticket.res.mjs";
-import * as TicketCodec from "../contexts/ticketing/shared/src/TicketCodec.res.mjs";
+import * as Wiring from "./server/src/Wiring.res.mjs";
+import * as Seed from "./server/src/Seed.res.mjs";
+import * as AccountsStore from "./contexts/accounts/server/src/AccountsStore.res.mjs";
+import * as Server from "../../kit/server/src/Server.res.mjs";
+import * as Session from "../../kit/server/src/Session.res.mjs";
+import * as TicketStore from "./contexts/ticketing/server/src/TicketStore.res.mjs";
+import * as Ticket from "./contexts/ticketing/shared/src/Ticket.res.mjs";
+import * as TicketCodec from "./contexts/ticketing/shared/src/TicketCodec.res.mjs";
 
 const origin = "http://desk.test";
 const slowly = (store) =>

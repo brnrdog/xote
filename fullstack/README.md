@@ -1,4 +1,4 @@
-# Support desk: a fullstack proof of concept for Xote
+# Fullstack Xote: a proof of concept
 
 A screen is a question, and the server keeps answering it for as long as the screen is open. That is the whole model. The client has the latest answers and no cache, so it never has to decide what is stale.
 
@@ -9,27 +9,27 @@ npm install
 ```
 
 ```bash
-npm start
+npm run example desk
 ```
 
 ```bash
 npm test
 ```
 
-`npm start` serves <http://127.0.0.1:3000>, or what `HOST` and `PORT` say, and has to run in this directory. Sign in as an agent, `ada@desk.test`, in one browser and as a customer, `carl@example.test`, in another; the password is `demo`. Data is kept in `data/`: delete it to start again.
+The second command starts one of the apps below at <http://127.0.0.1:3000>, or where `HOST` and `PORT` say, and has to run in this directory. `desk` is the support desk, which the rest of this page explains. Sign in to it as an agent, `ada@desk.test`, in one browser and as a customer, `carl@example.test`, in another; the password is `demo`. Data is kept in `data/`: delete it to start again.
 
 `npm run test:domain` runs only what needs no server, DOM or database. The browser tests need `playwright` with Chromium.
 
-There are four apps here, from small to large:
+The apps are in `examples/`, from small to large. `kit/` is what they are built on.
 
 | | Shows | Start it with |
 | --- | --- | --- |
 | [`examples/minimal`](./examples/minimal), a guestbook | A query, a command and a screen. No sign-in, no storage | `npm run example minimal` |
 | [`examples/lunch`](./examples/lunch), a poll | Names and passwords, SQLite, and votes that show at once. One context. Sign in as Ada, Ben or Cleo, password `demo` | `npm run example lunch` |
 | [`examples/chat`](./examples/chat), rooms with messages | Real time, a long list that grows, and joining with a name alone, which proves nothing about who it is | `npm run example chat` |
-| The support desk | Two contexts, roles, filters, forms with shared validation | `npm start` |
+| [`examples/desk`](./examples/desk), a support desk | Two contexts, roles, filters, forms with shared validation | `npm run example desk` |
 
-`npm run dev`, or `npm run dev lunch` for an example, is for working on one: it compiles, bundles and restarts the server after every change. An open page reloads when its script or style has changed, and what was typed in it is lost. After a deploy it does not: it says that a new version is out, and leaves the reload to the person. Stop it before `npm test` or `npm start`, since only one build can watch or write at a time, and start it again after adding a package. What an app keeps in memory, like the guestbook's entries, is lost at each restart.
+`npm run dev desk`, or another name, is for working on one: it compiles, bundles and restarts the server after every change. An open page reloads when its script or style has changed, and what was typed in it is lost. After a deploy it does not: it says that a new version is out, and leaves the reload to the person. Stop it before `npm test` or `npm run example`, since only one build can watch or write at a time, and start it again after adding a package. What an app keeps in memory, like the guestbook's entries, is lost at each restart.
 
 ## Start your own app
 
@@ -85,12 +85,13 @@ All of it is in `kit/server/src`, reached by go-to-definition from `Server.start
 
 | Where | What |
 | --- | --- |
-| `contexts/<name>/shared` | The rules, queries, commands and screens of a *bounded context*: a part of the business with its own words, here Ticketing and Accounts |
-| `contexts/<name>/server` | Its storage, and its answers |
-| `app/ui` | `App.res`: which address shows which screen. `Shell.res`: what surrounds it. `Main.res`: the browser's `main` |
-| `app/server` | `Main.res`: the server's `main`, with real storage. `Wiring.res`: which contexts, and how they meet |
-| `examples/<name>` | The smaller apps, each in `shared` and `server` like a context |
-| `kit/` | The reusable parts, `Kit` and `KitServer`. They know nothing about this app. See [its README](./kit/README.md) |
+| `kit/` | The reusable parts, `Kit` and `KitServer`. They know nothing about any app. See [its README](./kit/README.md) |
+| `examples/<name>/shared` | `App.res`: which address shows which screen. `Main.res`: the browser's `main`. In a small app the rules, queries, commands and screens too |
+| `examples/<name>/server` | `Main.res`: the server's `main`. In a small app the storage and the answers too |
+| `examples/desk/contexts/<name>/shared` | The rules, queries, commands and screens of a *bounded context*: a part of the business with its own words, here Ticketing and Accounts |
+| `examples/desk/contexts/<name>/server` | Its storage, and its answers |
+
+With contexts, two more files put the app together: `Wiring.res` in `desk/server` says which contexts there are and how they meet, and `Shell.res` in `desk/shared` is what surrounds every screen.
 
 Each directory is a package, and the compiler refuses what is not among its dependencies: a context cannot name another context, nor browser code server code. `scripts/check-boundaries.mjs` refuses what the compiler lets through, such as a clock in a rule.
 
@@ -131,7 +132,7 @@ Nothing was written for other people's screens, or for undoing.
 
 ### The trace
 
-Click "Assign to me" on `/tickets/t1`. "→" is go-to-definition, "search" is a text search for the string shown.
+Click "Assign to me" on `/tickets/t1`. Paths that start with `contexts/` or `server/` are in `examples/desk`. "→" is go-to-definition, "search" is a text search for the string shown.
 
 | | What happens | Where | How to get to the next step |
 | --- | --- | --- | --- |
@@ -141,7 +142,7 @@ Click "Assign to me" on `/tickets/t1`. "→" is go-to-definition, "search" is a 
 | 4 | Checks origin, stamp and size, denies visitors, and finds the context by its name | `kit/server/src/Server.res`, `runCommand` | search `"ticketing"` |
 | 5 | That is the `context` of `Api.commands` | `contexts/ticketing/shared/src/Api.res` | references of `commands` |
 | 6 | The function gets the actor and the facts | `contexts/ticketing/server/src/Service.res`, `make` | → `store.update`, `Ticket.decide` |
-| 7 | In one transaction: read the ticket, decide, write it | `TicketStore.res`, `sqlite`. Chosen in `app/server/src/Main.res` | → `Ticket.decide` |
+| 7 | In one transaction: read the ticket, decide, write it | `TicketStore.res`, `sqlite`. Chosen in `server/src/Main.res` | → `Ticket.decide` |
 | 8 | The rule says yes | `Ticket.res`, `decide` | back to step 4 |
 | 9 | `Live.raise` wakes every open stream. The sender's questions are answered again, in the reply | `Server.res`, `runCommand`, `answerAll` | → `Wire.reply` |
 | 10 | Drops the assumption, and writes the answers in one batch | `Page.res`, `action`, then `Client.res`, `show`, and `Page.commit` | → `Page.t` |
@@ -163,7 +164,7 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 
 **A command.** Add a case to `action` in the domain module. The compiler then asks for it in `decide` and `encode`. It does **not** ask for it in `decode`: add it there, and a value to the round-trip test. Then call it from a component with `Page.action`. The server needs nothing.
 
-**A query.** Declare it in the context's `Api.res`, answer it in the context's `Service.res`, and ask it with `Needs.ask`. Without the answer the screen fails and the log names the query. `server_test.mjs` opens every screen: add the address of a new one there.
+**A query.** Declare it in the context's `Api.res`, answer it in the context's `Service.res`, and ask it with `Needs.ask`. Without the answer the screen fails and the log names the query. `examples/desk/server_test.mjs` opens every screen: add the address of a new one there.
 
 **A field of something stored.** Add it to the type and follow the compiler through the rules, both halves of the codec, the stores and the tests. Then what it does not see:
 
@@ -176,7 +177,7 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 
 **A screen.** A module with `let screen = Kit.Screen.make(…)`, named under `public` in the context's `rescript.json`, and a line in `App.res`.
 
-**A context.** Two packages beside the others, named in the root `rescript.json`. The modules with its rules go under `domain` in its `package.json`. Its server module returns a `Server.context`, which goes under `contexts` in `Wiring.res`.
+**A context.** Two packages in `contexts/` of the app, named in the root `rescript.json`. The modules with its rules go under `domain` in its `package.json`. Its server module returns a `Server.context`, which goes under `contexts` in `Wiring.res`.
 
 ## Limits
 
@@ -187,7 +188,7 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 - Nothing limits streams per person, or how often a password is guessed. An open page notices late that its session has expired.
 - **A reload, signing out or closing the tab loses commands that wait** for the one before them, although the page has shown them as done. The one on its way arrives or not, as with any page.
 - Over plain `http`, signing in works on `localhost` only: a browser drops the `Secure` cookie.
-- **While there is no agent, example accounts** with the password `demo` are added at every start. Take `Seed.fill` out of `Main.res` before anybody else can reach the server, and `Demo.fill` out of the poll's.
+- **While there is no agent, example accounts** with the password `demo` are added at every start. Take `Seed.fill` out of the desk's `Main.res` before anybody else can reach the server, and `Demo.fill` out of the poll's.
 - A webhook, a download or a health check needs a function of your own around `Server.make(config)`, given to `NodeHttp.serve`.
 - Any host name is accepted. On a private network and without sign-in, another site could use that (DNS rebinding).
 - A failed promise that nobody waits for ends the process.

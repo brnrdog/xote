@@ -75,6 +75,9 @@ or in review 1b.
 
 ### Layout: packages are the boundary
 
+Since decision 64 the app is in `fullstack/examples/desk`: `app/ui` is `shared` there, `app/server` is
+`server`, and `contexts/` keeps its name. This document uses the paths from before.
+
 ```
 fullstack/
   kit/shared/                  browser and server: contract, needs, screen, page

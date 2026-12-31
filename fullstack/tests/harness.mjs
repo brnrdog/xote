@@ -1,5 +1,5 @@
-/* Starts the real server on a free port with a database of its own, and gives
-   browser tests a page per person. */
+/* Starts the real server of an app on a free port, with a database of its own, and
+   has what browser tests share. */
 import { spawn } from "node:child_process";
 import { appendFileSync, cpSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -21,14 +21,13 @@ export const loadPlaywright = () => {
 const running = new Set();
 export const stopServers = () => Promise.all([...running].map((server) => server.remove()));
 
-const supportDesk = { main: "app/server/src/Main.res.mjs", bundle: "app/ui/dist" };
 /* The app in a directory like `examples/minimal`. */
 export const example = (directory) => ({
   main: join(relative(root, directory), "server/src/Main.res.mjs"),
   bundle: join(relative(root, directory), "shared/dist"),
 });
 
-export const startServer = async ({ port = 0, host = "127.0.0.1", directory = mkdtempSync(join(tmpdir(), "desk-")), changedBundle = false, app = supportDesk } = {}) => {
+export const startServer = async ({ port = 0, host = "127.0.0.1", directory = mkdtempSync(join(tmpdir(), "desk-")), changedBundle = false, app }) => {
   /* The server looks for its files from where it is started: the bundle, and
      `data`, which is made there. */
   const bundle = join(directory, app.bundle);
@@ -100,21 +99,4 @@ export const watch = (page, problems = []) => {
   });
   page.on("pageerror", (error) => problems.push(String(error)));
   return problems;
-};
-
-/* A browser context of its own per person. Errors in its console are kept. */
-export const signIn = async (browser, url, name, path = "/tickets") => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const problems = [];
-  context.on("page", (page) => watch(page, problems));
-  watch(page, problems);
-  const domain = ["ada", "grace"].includes(name) ? "desk.test" : "example.test";
-  await page.goto(`${url}/sign-in?next=${encodeURIComponent(path)}`);
-  await page.getByLabel("Email").fill(`${name}@${domain}`);
-  await page.getByLabel("Password").fill("demo");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(url + path);
-  await page.waitForLoadState("load");
-  return { page, context, problems };
 };

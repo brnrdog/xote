@@ -1,5 +1,4 @@
-/* `npm run dev` for the support desk, `npm run dev <name>` for `examples/<name>`:
-   compiles, bundles and restarts the server after every change. An open page
+/* `npm run dev <name>`, for `examples/<name>`: compiles, bundles and restarts the server after every change. An open page
    reloads when its script or style has changed. After a deploy it would only say
    that a new version is out: the reload is in the bundle this makes, see
    `kit/server/vite.mjs`. */
@@ -12,14 +11,13 @@ const cwd = resolve(import.meta.dirname, "..");
 const name = process.argv[2];
 const examples = examplesOf(cwd);
 const problems = setupProblems(cwd);
-if (name && !examples.includes(name))
-  problems.push(`There is no example "${name}". Say one of: ${examples.join(", ")}; or nothing, for the support desk.`);
+if (!examples.includes(name)) problems.push(`Say which: ${examples.map((name) => `npm run dev ${name}`).join(", ")}`);
 if (problems.length > 0) {
   problems.forEach((problem) => console.error(problem));
   process.exit(1);
 }
 
-const main = name ? `examples/${name}/server/src/Main.res.mjs` : "app/server/src/Main.res.mjs";
+const main = `examples/${name}/server/src/Main.res.mjs`;
 const client = clientsOf(cwd).find(({ example }) => example === name).path;
 const bin = (command) => join(cwd, "node_modules/.bin", command);
 

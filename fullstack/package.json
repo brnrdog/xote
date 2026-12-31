@@ -3,10 +3,9 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.13" },
-  "workspaces": ["kit/*", "contexts/*/*", "app/*", "examples/*/*"],
+  "workspaces": ["kit/*", "examples/*/*", "examples/*/contexts/*/*"],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "start": "npm run --silent build && node app/server/src/Main.res.mjs",
     "example": "node scripts/example.mjs",
     "dev": "node scripts/dev.mjs",
     "test": "node scripts/test.mjs",

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { build } from "vite";
-import config from "../app/ui/vite.config.mjs";
+import config from "../examples/desk/shared/vite.config.mjs";
 import { boundaryProblems, bundleProblems, readBundle } from "../scripts/check-boundaries.mjs";
 import { clientsOf, setupProblems } from "../scripts/packages.mjs";
 
@@ -21,7 +21,7 @@ after(() => temporary.forEach((path) => rmSync(path, { recursive: true })));
 
 const copy = () => {
   const path = directory();
-  for (const part of ["kit", "contexts", "app", "examples", "package.json", "rescript.json"])
+  for (const part of ["kit", "examples", "package.json", "rescript.json"])
     cpSync(join(root, part), join(path, part), {
       recursive: true,
       filter: (source) => !/\/(node_modules|lib|dist)$|\.mjs$/.test(source),
@@ -47,16 +47,18 @@ const depend = (name, kind = "dependencies") => (text) => {
   return JSON.stringify(config);
 };
 
-const ticketing = "contexts/ticketing/shared";
+const desk = "examples/desk";
+const ticketing = `${desk}/contexts/ticketing/shared`;
 plant("shared code on a server package", `${ticketing}/rescript.json`, depend("ticketing-server"), /cannot depend on server/);
 plant("the same for its tests", `${ticketing}/rescript.json`, depend("ticketing-server", "dev-dependencies"), /cannot depend on server/);
 plant("a context on another", `${ticketing}/rescript.json`, depend("accounts"), /contexts do not know each other/);
-plant("a context's server on another's", "contexts/ticketing/server/rescript.json", depend("accounts-server"), /contexts do not/);
+plant("a context's server on another's", `${desk}/contexts/ticketing/server/rescript.json`, depend("accounts-server"), /contexts do not/);
+plant("a context on the app around it", `${ticketing}/rescript.json`, depend("support-desk"), /does not know the app/);
 plant("the kit on a context", "kit/shared/rescript.json", depend("ticketing"), /the kit does not know/);
 plant("the kit speaking of a context", "kit/server/src/Live.res", append("/* As in Ticketing. */"), /speaks of "Ticketing"/);
-plant("a module that is not public", "app/ui/src/App.res", append("let x = Ticketing.TicketText.error"), /App\.res:\d+ .*TicketText.*not in "public"/);
-plant("the same through `open`", "app/server/src/Main.res", append("let x = Live.make"), /KitServer\.Live.*not in "public"/);
-plant("renaming a context", "app/server/src/Wiring.res", append("module T = Ticketing"), /renames all of Ticketing/);
+plant("a module that is not public", `${desk}/shared/src/App.res`, append("let x = Ticketing.TicketText.error"), /App\.res:\d+ .*TicketText.*not in "public"/);
+plant("the same through `open`", `${desk}/server/src/Main.res`, append("let x = Live.make"), /KitServer\.Live.*not in "public"/);
+plant("renaming a context", `${desk}/server/src/Wiring.res`, append("module T = Ticketing"), /renames all of Ticketing/);
 plant("a clock in the domain", `${ticketing}/src/Ticket.res`, append("let now = () => Date.now()"), /uses Date/);
 plant("a signal in the domain", `${ticketing}/src/Ticket.res`, append("let f = x => Signal.get(x)"), /uses Signal/);
 plant("rules that nobody checks", `${ticketing}/package.json`, (text) => text.replace('"domain"', '"rules"'), /does not say which modules hold its rules/);
@@ -66,7 +68,7 @@ plant("Node in shared code", `${ticketing}/src/Api.res`, append('@module("node:f
 plant("the bundler's variables", `${ticketing}/src/Api.res`, append("let key = %raw(`import.meta.env.VITE_KEY`)"), /import\.meta/);
 plant("the same as a binding", `${ticketing}/src/Api.res`, append('@val @scope(("import", "meta")) external env: dict<string> = "env"'), /import\.meta/);
 plant("the example's screens on its server", "examples/minimal/shared/rescript.json", depend("guestbook-server"), /cannot depend on server/);
-plant("the example on the app", "examples/minimal/server/rescript.json", depend("ticketing"), /an example uses the kit and its own packages/);
+plant("an example on another", "examples/minimal/server/rescript.json", depend("ticketing"), /an example uses the kit and its own packages/);
 plant("an example that serves another's files", "examples/minimal/server/src/Main.res", (text) => text.replace("examples/minimal", "examples/lunch"), /names examples\/lunch, which is another app/);
 plant("an example with another's database", "examples/lunch/server/src/Main.res", (text) => text.replace("data/lunch.", "data/desk."), /Name it data\/lunch\.sqlite/);
 plant("a package of nobody", `${ticketing}/rescript.json`, depend("secrets"), /knows no such package/);
@@ -89,7 +91,7 @@ for (const [name, value] of [
   ["a map made in JavaScript", "%raw(`new Map()`)"],
 ])
   plant(`shared by every request: ${name}`, `${ticketing}/src/TicketList.res`, append(`let shared = ${value}`), /at module level/);
-plant("another context's table", "contexts/ticketing/server/src/TicketStore.res", append('let q = "SELECT * FROM accounts"'), /table "accounts"/);
+plant("another context's table", `${desk}/contexts/ticketing/server/src/TicketStore.res`, append('let q = "SELECT * FROM accounts"'), /table "accounts"/);
 
 test("an effect inside View.onMount is allowed", () => {
   const path = copy();

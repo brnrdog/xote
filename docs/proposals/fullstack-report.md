@@ -19,11 +19,11 @@ Everything is in [`fullstack/`](../../fullstack/), outside Xote's `src/`.
 | Part | What | Lines of source |
 |---|---|---|
 | `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,289 and 1,241 |
-| `contexts/ticketing`, `contexts/accounts`, `app` | The support desk: tickets, roles, filters, forms, live updates | 1,405, 192 and 185 |
 | `examples/minimal` | A guestbook, the starting point to copy | 143 |
 | `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 563 |
 | `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 511 |
-| `scripts` | Build, boundary check, test runner, `npm run dev` | 436 |
+| `examples/desk` | The support desk, the test application: tickets, roles, filters, forms, live updates, in two contexts | 1,782 |
+| `scripts` | Build, boundary check, test runner, `npm run dev` | 434 |
 
 Lines include comments and interface files, and leave out tests, styles, generated files and JSON. A server is `Server.start({app, assets, session, contexts})`.
 
@@ -34,7 +34,7 @@ npm install
 ```
 
 ```bash
-npm start
+npm run example desk
 ```
 
 ```bash
@@ -100,7 +100,7 @@ The full log is [`fullstack-decisions.md`](./fullstack-decisions.md), and the de
 
 - **`Async` is the default for async work.** The open screen is one `Async` value over the location. Commands are plain promises, because an `Async` value runs again when something it reads changes, and could send a command twice.
 - **Bugs in Xote may be fixed if they block this work.** Two were.
-- **A chat example and a watch mode** were asked for: `examples/chat` and `npm run dev`.
+- **A chat example and a watch mode** were asked for: `examples/chat` and `npm run dev`. So was moving the support desk, which used to be in `contexts/` and `app/`, to `examples/desk`. The reviews name the old places.
 - **Setting up a server should be simpler.** This gave `Server.start`. The lines the desk writes for its server, storage of accounts and Vite went from 462 to 203 at that point.
 - **Scaling is put off** (decision 63). It is under [Before production](#before-production).
 

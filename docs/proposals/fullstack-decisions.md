@@ -438,6 +438,10 @@ Asked for by the user. One script starts the watchers of ReScript and Vite and r
 
 The user asked how the cost of answering every open screen could be reduced, was given the steps that are in the report under "Before production", and answered not to worry about it now. Nothing of it was built.
 
+## 64. The support desk is an example like the others
+
+Asked for by the user. `app/ui`, `app/server` and `contexts/` are now `shared`, `server` and `contexts/` in `examples/desk`, and its two test files are beside them. `fullstack/` itself has only the kit, the scripts and the tests of the checks. The scripts lost their special case: `npm run example` and `npm run dev` take the name of any app, and there is no `npm start`, which would have been a second way to do the same. Entries before this one, the design and the reviews use the old paths.
+
 ## Findings of the final audit, 6a
 
 It passed, with every "Done means" item met and nothing blocking. The lead fixed what follows. No reviewer has checked these last fixes.

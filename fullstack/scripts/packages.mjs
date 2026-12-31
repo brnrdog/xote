@@ -48,9 +48,9 @@ export const packagesOf = (root) =>
         /* The modules with business rules, in the package's own `package.json`. */
         domain: readJson(join(root, path, "package.json")).domain,
         /* "server" and "testing" packages never reach a browser. */
-        isShared: path.endsWith("/shared") || path === "app/ui",
+        isShared: path.endsWith("/shared"),
         isClient: existsSync(join(root, path, "vite.config.mjs")),
-        context: path.match(/^contexts\/([^/]+)/)?.[1],
+        context: path.match(/^examples\/[^/]+\/contexts\/([^/]+)/)?.[1],
         example: path.match(/^examples\/([^/]+)/)?.[1],
       };
     });

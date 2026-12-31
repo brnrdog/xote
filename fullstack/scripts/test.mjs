@@ -1,7 +1,7 @@
 /* `npm test`: everything, cheapest first. Stops at the first step that fails.
    `npm run test:domain` stops after the first tests. */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { loadPlaywright } from "../tests/harness.mjs";
 import { examplesOf, packagesOf } from "./packages.mjs";
@@ -30,19 +30,23 @@ if (process.argv.includes("--domain")) {
   process.exit();
 }
 
-const examples = examplesOf(cwd).map((name) => `examples/${name}/test.mjs`);
-const [tested, untested] = [true, false].map((is) => examples.filter((file) => existsSync(join(cwd, file)) === is));
+/* `test.mjs`, or several with names such as `server_test.mjs`. */
+const testsOfExample = (name) =>
+  readdirSync(join(cwd, "examples", name))
+    .filter((file) => /^(\w+_)?test\.mjs$/.test(file))
+    .map((file) => `examples/${name}/${file}`);
+const examples = examplesOf(cwd);
+const untested = examples.filter((name) => testsOfExample(name).length === 0);
 
 step("Compile and bundle", process.execPath, "scripts/build.mjs");
 step("Boundaries and bundles", process.execPath, "scripts/check-boundaries.mjs");
 domain();
 tests("Stores and servers", testsOf(packages.filter(({ isShared }) => !isShared)));
-tests("The whole server, and the checks themselves", ["tests/server_test.mjs", "tests/boundaries_test.mjs", "tests/bundle_test.mjs"]);
-tests("Examples", tested);
-if (loadPlaywright()) tests("Browser", ["tests/browser_test.mjs"]);
+tests("The checks themselves", ["tests/boundaries_test.mjs", "tests/bundle_test.mjs"]);
+tests("The examples, whole and in the browser", examples.flatMap(testsOfExample));
 
 const without = packages.filter(({ tests, example }) => tests.length === 0 && !example).map(({ path }) => path);
-console.log(`\nNo tests of their own: ${[...without, ...untested.map((file) => `${file} is missing`)].join(", ")}.`);
+console.log(`\nNo tests of their own: ${[...without, ...untested.map((name) => `examples/${name} has no test.mjs`)].join(", ")}.`);
 if (loadPlaywright()) console.log("All passed.");
 else {
   console.log("!! SKIPPED: whatever needs a browser. `playwright` cannot be loaded; install it and its Chromium, then run again.");

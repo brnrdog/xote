@@ -1,20 +1,40 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, afterEach, before, beforeEach, test } from "node:test";
-import { holdCommands, loadPlaywright, signIn, startServer, stopServers, until, xoteWarnings } from "./harness.mjs";
+import { after, afterEach, before, beforeEach, test as nodeTest } from "node:test";
+import { example, holdCommands, loadPlaywright, startServer, stopServers, until, watch, xoteWarnings } from "../../tests/harness.mjs";
+
+const app = example(import.meta.dirname);
+const chromium = loadPlaywright()?.chromium;
+const test = (name, fn) => nodeTest(name, { skip: chromium ? false : "`playwright` cannot be loaded" }, fn);
 
 let browser, server;
 
-before(async () => (browser = await loadPlaywright().chromium.launch()));
+before(async () => (browser = await chromium?.launch()));
 after(() => browser?.close());
 /* Each test has a server of its own, with only the seeded data. */
-beforeEach(async () => (server = await startServer()));
+beforeEach(async () => (server = await startServer({ app })));
 afterEach(async () => {
   await stopServers();
   assert.deepEqual(xoteWarnings.splice(0), []);
 });
 
+/* A browser context of its own per person. Errors in its console are kept. */
+const signIn = async (browser, url, name, path = "/tickets") => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const problems = [];
+  context.on("page", (page) => watch(page, problems));
+  watch(page, problems);
+  const domain = ["ada", "grace"].includes(name) ? "desk.test" : "example.test";
+  await page.goto(`${url}/sign-in?next=${encodeURIComponent(path)}`);
+  await page.getByLabel("Email").fill(`${name}@${domain}`);
+  await page.getByLabel("Password").fill("demo");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(url + path);
+  await page.waitForLoadState("load");
+  return { page, context, problems };
+};
 const person = (name, path) => signIn(browser, server.url, name, path);
 const assignee = (page) => page.locator("#assignee");
 /* Holds the page's script until `release` is called. */
@@ -254,7 +274,7 @@ test("a restarted server is found again, and a click without one is explained", 
   await page.getByRole("button", { name: "Assign to me" }).click();
   await page.getByText("Your change may have been made").waitFor();
   assert.equal(await assignee(page).textContent(), "Nobody");
-  await startServer({ port: server.port, directory: server.directory });
+  await startServer({ app, port: server.port, directory: server.directory });
   await until(async () => (await page.getByRole("status").textContent()) === "", "the stream");
   await page.getByRole("button", { name: "Assign to me" }).click();
   await until(async () => (await page.getByRole("button", { name: "Assign to me" }).count()) === 0, "it");
@@ -606,7 +626,7 @@ test("a real deploy: a new bundle behind the same address", async () => {
   await other.goto(`${server.url}/tickets`);
   await page.getByLabel("Reply", { exact: true }).fill("draft");
   await server.stop();
-  await startServer({ port: server.port, directory: server.directory, changedBundle: true });
+  await startServer({ app, port: server.port, directory: server.directory, changedBundle: true });
   for (const open of [page, other]) await open.getByText("A new version is out.").waitFor();
   assert.equal(await page.getByLabel("Reply", { exact: true }).inputValue(), "draft");
   /* A command from the old version is not carried out, and says so. */

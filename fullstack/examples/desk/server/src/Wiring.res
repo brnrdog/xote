@@ -18,7 +18,7 @@ let config = (~accounts, ~sessions, ~tickets): Server.config<Accounts.User.t> =>
   )
   {
     app: Desk.App.app,
-    assets: "app/ui/dist",
+    assets: "examples/desk/shared/dist",
     session: accounts.session,
     contexts: [accounts.context, ticketing->Server.actingAs(actorOf)],
   }
