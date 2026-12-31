@@ -101,7 +101,7 @@ Each directory is a package, and the compiler refuses what is not among its depe
 | --- | --- |
 | **Domain module** | `Ticket.res`. Types and pure functions. `Ticket.decide(current, command, facts)` holds every rule about changing a ticket and returns the new ticket or an error |
 | **Facts** | What a rule needs to know besides the thing itself: who, when, and who the agents are. Passed in, never looked up |
-| **Codec** | How a value travels as JSON: `encode` and `decode` |
+| **Codec** | How a value travels as JSON. `Codec.object` and `Codec.variant` describe a record or a variant once, for both directions |
 | **Query** | A name and two codecs: what it takes and what it answers. In the context's `Api.res` |
 | **Commands** | One value per context: a name, and the codecs of its command and error variants |
 | **Needs** | A screen's questions as a plain value: `Needs.both(Needs.ask(Api.ticket, id), Needs.ask(Api.people, ()))`. All are answered at once |
@@ -162,11 +162,11 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 
 ## How to add…
 
-**A command.** Add a case to `action` in the domain module. The compiler then asks for it in `decide` and `encode`. It does **not** ask for it in `decode`: add it there, and a value to the round-trip test. Then call it from a component with `Page.action`. The server needs nothing.
+**A command.** Add a case to `action` in the domain module. The compiler then asks for it in `decide`, and for its name in the codec. It does **not** ask for it in the codec's list of cases: add it there, and a value to the round-trip test. If you forget, sending it fails with its name. Then call it from a component with `Page.action`. The server needs nothing.
 
 **A query.** Declare it in the context's `Api.res`, answer it in the context's `Service.res`, and ask it with `Needs.ask`. Without the answer the screen fails and the log names the query. `examples/desk/server_test.mjs` opens every screen: add the address of a new one there.
 
-**A field of something stored.** Add it to the type and follow the compiler through the rules, both halves of the codec, the stores and the tests. Then what it does not see:
+**A field of something stored.** Add it to the type and follow the compiler through the rules, the codec, the stores and the tests. Then what it does not see:
 
 - **Storage.** A step at the **end** of `migrations`, with a default for the rows that exist; never edit an old step. The column in both halves of the `INSERT`, and under `DO UPDATE SET` if it can change. In the store's test, a value that is not the default, and another in `changed`.
 - **A variant without contents.** Its codec is `Codec.named` with a list of the cases. Give each to the round-trip test, which finds one missing from the list.

@@ -21,35 +21,15 @@ let rootId = "root"
 let live = "/_live"
 let command = "/_command"
 
-let revision: Codec.t<revision> = Codec.make(
-  ~encode=({process, number}) => JSON.Object(
-    dict{"process": JSON.String(process), "number": Codec.int.encode(number)},
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"process": JSON.String(process), "number": JSON.Number(number)}) =>
-      Some({process, number: Float.toInt(number)})
-    | _ => None
-    },
-)
+let revision = Codec.object((s): revision => {
+  process: s.field("process", Codec.string),
+  number: s.field("number", Codec.int),
+})
 
-let answered: Codec.t<answered> = Codec.make(
-  ~encode=set => JSON.Object(
-    dict{
-      "revision": revision.encode(set.revision),
-      "answers": Answers.codec.encode(set.answers),
-    },
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"revision": revisionJson, "answers": answersJson}) =>
-      switch (revision.decode(revisionJson), Answers.codec.decode(answersJson)) {
-      | (Some(revision), Some(answers)) => Some({revision, answers})
-      | _ => None
-      }
-    | _ => None
-    },
-)
+let answered = Codec.object((s): answered => {
+  revision: s.field("revision", revision),
+  answers: s.field("answers", Answers.codec),
+})
 
 let stale = Codec.named(stale =>
   switch stale {
@@ -60,17 +40,10 @@ let stale = Codec.named(stale =>
 
 type page = {stamp: string, answered: answered}
 
-let page: Codec.t<page> = Codec.make(
-  ~encode=page => JSON.Object(
-    dict{"stamp": JSON.String(page.stamp), "answered": answered.encode(page.answered)},
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"stamp": JSON.String(stamp), "answered": json}) =>
-      answered.decode(json)->Option.map((answered): page => {stamp, answered})
-    | _ => None
-    },
-)
+let page = Codec.object((s): page => {
+  stamp: s.field("stamp", Codec.string),
+  answered: s.field("answered", answered),
+})
 
 let questions = Codec.array(Answers.question)
 
@@ -82,27 +55,12 @@ type request = {
   questions: array<Answers.question>,
 }
 
-let request: Codec.t<request> = Codec.make(
-  ~encode=request => JSON.Object(
-    dict{
-      "stamp": JSON.String(request.stamp),
-      "context": JSON.String(request.context),
-      "command": request.command,
-      "questions": questions.encode(request.questions),
-    },
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{
-        "stamp": JSON.String(stamp),
-        "context": JSON.String(context),
-        "command": command,
-        "questions": questionsJson,
-      }) =>
-      questions.decode(questionsJson)->Option.map(questions => {stamp, context, command, questions})
-    | _ => None
-    },
-)
+let request = Codec.object(s => {
+  stamp: s.field("stamp", Codec.string),
+  context: s.field("context", Codec.string),
+  command: s.field("command", Codec.json),
+  questions: s.field("questions", questions),
+})
 
 type result =
   | Done
@@ -110,41 +68,23 @@ type result =
   | Denied(Denied.t)
   | Stale(stale)
 
-let result: Codec.t<result> = Codec.make(
-  ~encode=result =>
-    switch result {
-    | Done => JSON.String("done")
-    | Refused(error) => JSON.Object(dict{"refused": error})
-    | Denied(denied) => JSON.Object(dict{"denied": Denied.codec.encode(denied)})
-    | Stale(what) => JSON.Object(dict{"stale": stale.encode(what)})
-    },
-  ~decode=json =>
-    switch json {
-    | JSON.String("done") => Some(Done)
-    | JSON.Object(dict{"refused": error}) => Some(Refused(error))
-    | JSON.Object(dict{"denied": denied}) =>
-      Denied.codec.decode(denied)->Option.map(denied => Denied(denied))
-    | JSON.Object(dict{"stale": what}) => stale.decode(what)->Option.map(what => Stale(what))
-    | _ => None
-    },
-)
+let result = Codec.variant(result =>
+  switch result {
+  | Done => "done"
+  | Refused(_) => "refused"
+  | Denied(_) => "denied"
+  | Stale(_) => "stale"
+  }
+, [
+  _ => Done,
+  s => Refused(s.field("error", Codec.json)),
+  s => Denied(s.field("why", Denied.codec)),
+  s => Stale(s.field("what", stale)),
+])
 
 type reply = {result: result, answered: option<answered>}
 
-let reply: Codec.t<reply> = {
-  let answered = Codec.option(answered)
-  Codec.make(
-    ~encode=reply => JSON.Object(
-      dict{"result": result.encode(reply.result), "answered": answered.encode(reply.answered)},
-    ),
-    ~decode=json =>
-      switch json {
-      | JSON.Object(dict{"result": resultJson, "answered": answeredJson}) =>
-        switch (result.decode(resultJson), answered.decode(answeredJson)) {
-        | (Some(result), Some(answered)) => Some({result, answered})
-        | _ => None
-        }
-      | _ => None
-      },
-  )
-}
+let reply = Codec.object(s => {
+  result: s.field("result", result),
+  answered: s.field("answered", Codec.option(answered)),
+})

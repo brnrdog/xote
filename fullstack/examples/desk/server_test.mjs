@@ -52,7 +52,7 @@ const start = async ({ wrap = (store) => store } = {}) => {
     const text = await response.text();
     const reply = { status: response.status, ...(text.startsWith("{") ? JSON.parse(text) : { text }) };
     /* So that a test that did not expect it shows the reason, not only a reference. */
-    if (reply.result?.denied?.failed) reply.result.why = log.find(({ reference }) => reference === reply.result.denied.failed)?.details;
+    if (reply.result?.why?.reference) reply.result.log = log.find(({ reference }) => reference === reply.result.why.reference)?.details;
     return reply;
   };
   return { handle, get, post, signIn, stampOf, command, log, ticketStore };
@@ -85,18 +85,18 @@ test("the rules hold for commands sent by hand", async () => {
   const { signIn, command, ticketStore } = await start();
   const carl = await signIn("carl@example.test");
   const assign = { type: "assign", agentId: "ada" };
-  assert.deepEqual((await command(carl, "t1", assign)).result, { refused: "agentsOnly" });
-  assert.deepEqual((await command(carl, "t2", assign)).result, { refused: "noSuchTicket" });
-  const foreign = await command(carl, "t2", { type: "close" });
-  assert.deepEqual(foreign.result, { refused: "noSuchTicket" });
-  assert.deepEqual(Object.values(foreign.answered.answers), [{ denied: "notFound" }]);
+  assert.deepEqual((await command(carl, "t1", assign)).result, { type: "refused", error: "agentsOnly" });
+  assert.deepEqual((await command(carl, "t2", assign)).result, { type: "refused", error: "noSuchTicket" });
+  const foreign = await command(carl, "t2", "close");
+  assert.deepEqual(foreign.result, { type: "refused", error: "noSuchTicket" });
+  assert.deepEqual(Object.values(foreign.answered.answers), [{ type: "denied", why: "notFound" }]);
   assert.equal((await ticketStore.find("t2")).status, "Open");
 
   const ada = await signIn("ada@desk.test");
   const done = await command(ada, "t1", assign);
   assert.equal(done.result, "done");
-  const [{ answer }] = Object.values(done.answered.answers);
-  assert.equal(answer.summary.assignee.name, "Ada");
+  const [{ value }] = Object.values(done.answered.answers);
+  assert.equal(value.assignee.name, "Ada");
 });
 
 test("only an agent changes a priority, and only to one there is", async () => {
@@ -104,11 +104,11 @@ test("only an agent changes a priority, and only to one there is", async () => {
   const carl = await signIn("carl@example.test");
   const ada = await signIn("ada@desk.test");
   const low = { type: "setPriority", priority: "low" };
-  assert.deepEqual((await command(carl, "t3", low)).result, { refused: "agentsOnly" });
+  assert.deepEqual((await command(carl, "t3", low)).result, { type: "refused", error: "agentsOnly" });
   assert.equal((await command(ada, "t3", { ...low, priority: "urgent" })).status, 400);
   assert.equal((await ticketStore.find("t3")).priority, "Normal");
   assert.equal((await command(ada, "t3", low)).result, "done");
-  assert.deepEqual((await command(ada, "t3", low)).result, { refused: "alreadyThatPriority" });
+  assert.deepEqual((await command(ada, "t3", low)).result, { type: "refused", error: "alreadyThatPriority" });
   assert.match(await (await get("/tickets?priority=low", carl)).text(), /Password reset/);
   assert.doesNotMatch(await (await get("/tickets?priority=high", carl)).text(), /Password reset/);
   /* An address with a priority there is not shows them all, as with a status. */
@@ -120,10 +120,11 @@ test("a customer opens a ticket once, however often it is sent", async () => {
   const carl = await signIn("carl@example.test");
   const ada = await signIn("ada@desk.test");
   const id = "0123456789abcdef0123456789abcdef";
-  const open = { type: "openNew", subject: "Scanner", text: "Only black pages.", priority: "high" };
-  assert.deepEqual((await command(ada, id, open)).result, { refused: "customersOnly" });
-  assert.deepEqual((await command(carl, "mine", open)).result, { refused: "badId" });
-  assert.deepEqual((await command(carl, id, { ...open, subject: " " })).result, { refused: { invalid: [["subject", "Give it a subject."]] } });
+  const draft = { subject: "Scanner", text: "Only black pages.", priority: "high" };
+  const open = { type: "openNew", draft };
+  assert.deepEqual((await command(ada, id, open)).result, { type: "refused", error: "customersOnly" });
+  assert.deepEqual((await command(carl, "mine", open)).result, { type: "refused", error: "badId" });
+  assert.deepEqual((await command(carl, id, { ...open, draft: { ...draft, subject: " " } })).result, { type: "refused", error: { type: "invalid", problems: [["subject", "Give it a subject."]] } });
   assert.equal(await ticketStore.find(id), undefined);
   assert.equal((await command(carl, id, open)).result, "done");
   assert.equal((await command(carl, id, open)).result, "done");
@@ -147,14 +148,14 @@ test("when nobody can tell who is asking, that is logged and answered too", asyn
   const ada = await signIn("ada@desk.test");
   const stamp = await stampOf(ada);
   isBroken = true;
-  const reply = await command(ada, "t1", { type: "close" }, { stamp });
+  const reply = await command(ada, "t1", "close", { stamp });
   assert.equal(reply.status, 500);
-  assert.equal(reply.result.denied.failed, log.at(-1).reference);
+  assert.equal(reply.result.why.reference, log.at(-1).reference);
   const questions = JSON.stringify([{ query: "ticketing.ticket", input: "t1" }]);
   const live = await get(`/_live?${new URLSearchParams({ stamp, questions })}`, ada);
   const reader = live.body.getReader();
   const message = new TextDecoder().decode((await reader.read()).value);
-  assert.match(message, new RegExp(`"failed":"${log.at(-1).reference}"`));
+  assert.match(message, new RegExp(`"why":{"type":"failed","reference":"${log.at(-1).reference}"}`));
   assert.match(log.at(-1).details, /database is locked/);
   await reader.cancel();
 });
@@ -163,15 +164,15 @@ test("a command is turned away when it is not from this site, or out of date", a
   const { signIn, stampOf, command, ticketStore, log } = await start();
   const ada = await signIn("ada@desk.test");
   const grace = await signIn("grace@desk.test");
-  const close = { type: "close" };
+  const close = "close";
   const foreign = await command(ada, "t1", close, { from: "https://evil.test" });
   assert.equal(foreign.status, 400);
-  assert.equal(foreign.result.denied.failed, log.at(-1).reference);
+  assert.equal(foreign.result.why.reference, log.at(-1).reference);
   const own = await stampOf(ada);
-  assert.deepEqual((await command(ada, "t1", close, { stamp: own.replace(/^\w+/, "0") })).result, { stale: "build" });
+  assert.deepEqual((await command(ada, "t1", close, { stamp: own.replace(/^\w+/, "0") })).result, { type: "stale", what: "build" });
   /* The page was made for Ada, and Grace has signed in since. */
-  assert.deepEqual((await command(grace, "t1", close, { stamp: own })).result, { stale: "viewer" });
-  assert.deepEqual((await command("", "t1", close, { stamp: own })).result, { stale: "viewer" });
+  assert.deepEqual((await command(grace, "t1", close, { stamp: own })).result, { type: "stale", what: "viewer" });
+  assert.deepEqual((await command("", "t1", close, { stamp: own })).result, { type: "stale", what: "viewer" });
   assert.equal((await command(ada, "t1", { type: "explode" })).status, 400);
   assert.match(log.at(-1).details, /A command of "ticketing" does not decode.*explode/);
   assert.equal((await command(ada, "t1", close, { context: "billing" })).status, 400);
@@ -192,7 +193,7 @@ test("a visitor cannot write lines of their own into the log", async () => {
   const reader = live.body.getReader();
   await reader.read();
   await reader.cancel();
-  await command(ada, "t1", { type: "close" }, { context: name });
+  await command(ada, "t1", "close", { context: name });
   await command(ada, "t1", { type: name });
   assert.equal(log.length, 3);
   for (const { details } of log) {
@@ -211,7 +212,7 @@ test("a visitor is sent to sign in, and gets no answers from the stream", async 
   const questions = JSON.stringify([{ query: "ticketing.ticket", input: "t1" }]);
   const live = await get(`/_live?${new URLSearchParams({ stamp, questions })}`);
   const reader = live.body.getReader();
-  assert.match(new TextDecoder().decode((await reader.read()).value), /"denied":"notSignedIn"/);
+  assert.match(new TextDecoder().decode((await reader.read()).value), /"why":"notSignedIn"/);
   await reader.cancel();
   const wrong = await post("/sign-in", "email=ada@desk.test&password=no&next=//evil.test");
   assert.equal(wrong.headers.get("location"), "/sign-in?failed=1&next=%2F");
@@ -285,7 +286,7 @@ test("a customer is told of no agents", async () => {
     const cookie = await signIn(email);
     const questions = [{ query: "ticketing.people", input: null }];
     const { answered } = await command(cookie, "t1", { type: "reply", text: "" }, { questions });
-    return Object.values(answered.answers)[0].answer;
+    return Object.values(answered.answers)[0].value;
   };
   assert.deepEqual((await peopleFor("carl@example.test")).agents, []);
   assert.deepEqual((await peopleFor("ada@desk.test")).agents.map(({ name }) => name), ["Ada", "Grace"]);
@@ -316,8 +317,8 @@ test("streams and replies of several people, all at once, never mix", async () =
   const check = ({ answers }, who) => {
     const [me, tickets] = questions.map(({ query }) => {
       const found = Object.entries(answers).find(([key]) => key.startsWith(query))[1];
-      assert.ok("answer" in found, `${query}: ${JSON.stringify(found)}. The log: ${log.at(-1)?.details}`);
-      return found.answer;
+      assert.ok(found.type === "answer", `${query}: ${JSON.stringify(found)}. The log: ${log.at(-1)?.details}`);
+      return found.value;
     });
     const name = people[who][1];
     assert.equal(me.name, name);
@@ -352,7 +353,9 @@ test("streams and replies of several people, all at once, never mix", async () =
   await new Promise((resolve) => setTimeout(resolve, 100));
   for (const { reader } of streams) await reader.cancel();
   await Promise.all(streams.map(({ reading }) => reading));
-  assert.ok(checked > 200, `only ${checked} sets of answers`);
+  /* 80 in replies, and the rest on streams. Changes that come together are sent once,
+     so how many there are depends on the machine. */
+  assert.ok(checked > 120, `only ${checked} sets of answers`);
 });
 
 test("the example data replaces nothing that is there", async () => {

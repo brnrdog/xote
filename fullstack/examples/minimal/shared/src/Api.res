@@ -1,23 +1,14 @@
 /* What the browser can ask and tell the server, and how it travels as JSON. */
 
-/* A field that `encode` forgets is a compile error. */
-@@warning("+9")
-
 open Guestbook
+open Kit.Codec
 
-let entry: Kit.Codec.t<entry> = {
-  encode: ({name, text}) => JSON.Object(dict{"name": JSON.String(name), "text": JSON.String(text)}),
-  decode: json =>
-    switch json {
-    | JSON.Object(dict{"name": JSON.String(name), "text": JSON.String(text)}) => Some({name, text})
-    | _ => None
-    },
-}
+let entry = object(s => {name: s.field("name", string), text: s.field("text", string)})
 
 let entries: Kit.Query.t<unit, array<entry>> = {
   name: "guestbook.entries",
-  input: Kit.Codec.unit,
-  output: Kit.Codec.array(entry),
+  input: unit,
+  output: array(entry),
 }
 
 let nameOfError = error =>
@@ -30,5 +21,5 @@ let nameOfError = error =>
 let commands: Kit.Commands.t<entry, error> = {
   context: "guestbook",
   command: entry,
-  error: Kit.Codec.named(nameOfError, [NameMissing, TextMissing]),
+  error: named(nameOfError, [NameMissing, TextMissing]),
 }

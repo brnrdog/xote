@@ -1,24 +1,13 @@
-/* How tickets and commands travel. What `encode` leaves out never reaches a
-   browser, so that is said field by field: each takes its whole record apart, and
-   the compiler refuses a pattern that omits a field. Write `field: _` for one that
-   stays on the server.
+/* How tickets and commands travel. What a codec here does not give a `s.field`
+   never reaches a browser.
 
-   `decode` must know every case `encode` does. The compiler does not check that,
-   `TicketCodec_test` does with one value of each. */
-@@warning("+9")
+   The compiler asks for every field, and for the name of every case. It does not see
+   a case that is missing from a list: `TicketCodec_test` does, with one value of each. */
 
-module Codec = Kit.Codec
 open Ticket
+open! Kit.Codec
 
-let person: Codec.t<person> = Codec.make(
-  ~encode=({id, name}) => JSON.Object(dict{"id": JSON.String(id), "name": JSON.String(name)}),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"id": JSON.String(id), "name": JSON.String(name)}) => Some({id, name})
-    | _ => None
-    },
-)
-let assignee = Codec.option(person)
+let person = object((s): person => {id: s.field("id", string), name: s.field("name", string)})
 
 let statusName = (status: status) =>
   switch status {
@@ -26,7 +15,7 @@ let statusName = (status: status) =>
   | Closed => "closed"
   }
 
-let status = Codec.named(statusName, [Open, Closed])
+let status = named(statusName, [Open, Closed])
 
 let priorityName = priority =>
   switch priority {
@@ -35,83 +24,34 @@ let priorityName = priority =>
   | High => "high"
   }
 
-let priority = Codec.named(priorityName, priorities)
+let priority = named(priorityName, priorities)
 
-let message: Codec.t<message> = Codec.make(
-  ~encode=({author, at, text}: message) => JSON.Object(
-    dict{
-      "author": person.encode(author),
-      "at": JSON.Number(at),
-      "text": JSON.String(text),
-    },
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"author": author, "at": JSON.Number(at), "text": JSON.String(text)}) =>
-      person.decode(author)->Option.map((author): message => {author, at, text})
-    | _ => None
-    },
-)
-let messages = Codec.array(message)
+let message = object((s): message => {
+  author: s.field("author", person),
+  at: s.field("at", float),
+  text: s.field("text", string),
+})
 
-let summary: Codec.t<summary> = Codec.make(
-  ~encode=(
-    {id, subject, customer, assignee: to_, status: state, priority: level, updatedAt}: summary,
-  ) => JSON.Object(
-    dict{
-      "id": JSON.String(id),
-      "subject": JSON.String(subject),
-      "customer": person.encode(customer),
-      "assignee": assignee.encode(to_),
-      "status": status.encode(state),
-      "priority": priority.encode(level),
-      "updatedAt": JSON.Number(updatedAt),
-    },
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{
-        "id": JSON.String(id),
-        "subject": JSON.String(subject),
-        "customer": customerJson,
-        "assignee": assigneeJson,
-        "status": statusJson,
-        "priority": priorityJson,
-        "updatedAt": JSON.Number(updatedAt),
-      }) =>
-      switch (
-        person.decode(customerJson),
-        assignee.decode(assigneeJson),
-        status.decode(statusJson),
-        priority.decode(priorityJson),
-      ) {
-      | (Some(customer), Some(assignee), Some(status), Some(priority)) =>
-        Some({id, subject, customer, assignee, status, priority, updatedAt})
-      | _ => None
-      }
-    | _ => None
-    },
-)
+let summary = object((s): summary => {
+  id: s.field("id", string),
+  subject: s.field("subject", string),
+  customer: s.field("customer", person),
+  assignee: s.field("assignee", option(person)),
+  status: s.field("status", status),
+  priority: s.field("priority", priority),
+  updatedAt: s.field("updatedAt", float),
+})
 
-/* A summary and its messages. */
-let ticket: Codec.t<t> = Codec.make(
-  ~encode=({id, subject, customer, assignee, status, priority, updatedAt, messages: all}) => JSON.Object(
-    dict{
-      "summary": summary.encode({id, subject, customer, assignee, status, priority, updatedAt}),
-      "messages": messages.encode(all),
-    },
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"summary": summaryJson, "messages": messagesJson}) =>
-      switch (summary.decode(summaryJson), messages.decode(messagesJson)) {
-      | (Some({id, subject, customer, assignee, status, priority, updatedAt}), Some(messages)) =>
-        Some({id, subject, customer, assignee, status, priority, updatedAt, messages})
-      | _ => None
-      }
-    | _ => None
-    },
-)
+let ticket = object((s): Ticket.t => {
+  id: s.field("id", string),
+  subject: s.field("subject", string),
+  customer: s.field("customer", person),
+  assignee: s.field("assignee", option(person)),
+  status: s.field("status", status),
+  priority: s.field("priority", priority),
+  updatedAt: s.field("updatedAt", float),
+  messages: s.field("messages", array(message)),
+})
 
 let assignmentName = assignment =>
   switch assignment {
@@ -119,127 +59,55 @@ let assignmentName = assignment =>
   | Unassigned => "unassigned"
   }
 
-let assignment = Codec.named(assignmentName, [Me, Unassigned])
+let assignment = named(assignmentName, [Me, Unassigned])
 
-let filter: Codec.t<filter> = {
-  let status = Codec.option(status)
-  let priority = Codec.option(priority)
-  let assignment = Codec.option(assignment)
-  Codec.make(
-    ~encode=({status: state, priority: level, assignment: to_, text}: filter) => JSON.Object(
-      dict{
-        "status": status.encode(state),
-        "priority": priority.encode(level),
-        "assignment": assignment.encode(to_),
-        "text": JSON.String(text),
-      },
-    ),
-    ~decode=json =>
-      switch json {
-      | JSON.Object(dict{
-          "status": statusJson,
-          "priority": priorityJson,
-          "assignment": assignmentJson,
-          "text": JSON.String(text),
-        }) =>
-        switch (
-          status.decode(statusJson),
-          priority.decode(priorityJson),
-          assignment.decode(assignmentJson),
-        ) {
-        | (Some(status), Some(priority), Some(assignment)) =>
-          Some({status, priority, assignment, text})
-        | _ => None
-        }
-      | _ => None
-      },
-  )
-}
+let filter = object((s): filter => {
+  status: s.field("status", option(status)),
+  priority: s.field("priority", option(priority)),
+  assignment: s.field("assignment", option(assignment)),
+  text: s.field("text", string),
+})
 
-let actor: Codec.t<actor> = Codec.make(
-  ~encode=actor =>
-    switch actor {
-    | Agent(who) => JSON.Object(dict{"agent": person.encode(who)})
-    | Customer(who) => JSON.Object(dict{"customer": person.encode(who)})
-    },
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"agent": who}) =>
-      person.decode(who)->Option.map((who): actor => Agent(who))
-    | JSON.Object(dict{"customer": who}) =>
-      person.decode(who)->Option.map((who): actor => Customer(who))
-    | _ => None
-    },
-)
+let actor = variant(actor =>
+  switch actor {
+  | Agent(_) => "agent"
+  | Customer(_) => "customer"
+  }
+, [s => Agent(s.field("person", person)), s => Customer(s.field("person", person))])
 
-let people: Codec.t<people> = {
-  let agents = Codec.array(person)
-  Codec.make(
-    ~encode=({me, agents: all}: people) => JSON.Object(
-      dict{"me": actor.encode(me), "agents": agents.encode(all)},
-    ),
-    ~decode=json =>
-      switch json {
-      | JSON.Object(dict{"me": meJson, "agents": agentsJson}) =>
-        switch (actor.decode(meJson), agents.decode(agentsJson)) {
-        | (Some(me), Some(agents)) => Some({me, agents})
-        | _ => None
-        }
-      | _ => None
-      },
-  )
-}
+let people = object((s): people => {
+  me: s.field("me", actor),
+  agents: s.field("agents", array(person)),
+})
 
-let action: Codec.t<action> = Codec.make(
-  ~encode=action =>
+let draft = object((s): draft => {
+  subject: s.field("subject", string),
+  text: s.field("text", string),
+  priority: s.field("priority", priority),
+})
+
+let action = variant(
+  action =>
     switch action {
-    | OpenNew({subject, text, priority: level}) =>
-      JSON.Object(
-        dict{
-          "type": JSON.String("openNew"),
-          "subject": JSON.String(subject),
-          "text": JSON.String(text),
-          "priority": priority.encode(level),
-        },
-      )
-    | Assign({agentId}) =>
-      JSON.Object(dict{"type": JSON.String("assign"), "agentId": JSON.String(agentId)})
-    | SetPriority({priority: level}) =>
-      JSON.Object(dict{"type": JSON.String("setPriority"), "priority": priority.encode(level)})
-    | Reply({text}) => JSON.Object(dict{"type": JSON.String("reply"), "text": JSON.String(text)})
-    | Close => JSON.Object(dict{"type": JSON.String("close")})
+    | OpenNew(_) => "openNew"
+    | Assign(_) => "assign"
+    | SetPriority(_) => "setPriority"
+    | Reply(_) => "reply"
+    | Close => "close"
     },
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{
-        "type": JSON.String("openNew"),
-        "subject": JSON.String(subject),
-        "text": JSON.String(text),
-        "priority": priorityJson,
-      }) =>
-      priority.decode(priorityJson)->Option.map(priority => OpenNew({subject, text, priority}))
-    | JSON.Object(dict{"type": JSON.String("assign"), "agentId": JSON.String(agentId)}) =>
-      Some(Assign({agentId: agentId}))
-    | JSON.Object(dict{"type": JSON.String("setPriority"), "priority": priorityJson}) =>
-      priority.decode(priorityJson)->Option.map(priority => SetPriority({priority: priority}))
-    | JSON.Object(dict{"type": JSON.String("reply"), "text": JSON.String(text)}) =>
-      Some(Reply({text: text}))
-    | JSON.Object(dict{"type": JSON.String("close")}) => Some(Close)
-    | _ => None
-    },
+  [
+    s => OpenNew(s.field("draft", draft)),
+    s => Assign({agentId: s.field("agentId", string)}),
+    s => SetPriority({priority: s.field("priority", priority)}),
+    s => Reply({text: s.field("text", string)}),
+    _ => Close,
+  ],
 )
 
-let command: Codec.t<command> = Codec.make(
-  ~encode=({ticketId, action: what}) => JSON.Object(
-    dict{"ticketId": JSON.String(ticketId), "action": action.encode(what)},
-  ),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"ticketId": JSON.String(ticketId), "action": actionJson}) =>
-      action.decode(actionJson)->Option.map((action): command => {ticketId, action})
-    | _ => None
-    },
-)
+let command = object((s): command => {
+  ticketId: s.field("ticketId", string),
+  action: s.field("action", action),
+})
 
 let fieldName = field =>
   switch field {
@@ -248,38 +116,30 @@ let fieldName = field =>
   | ReplyText => "replyText"
   }
 
-let field = Codec.named(fieldName, [Subject, Text, ReplyText])
+let field = named(fieldName, [Subject, Text, ReplyText])
 
-let error: Codec.t<error> = {
-  let problems = Codec.array(Codec.tuple2(field, Codec.string))
-  Codec.make(
-    ~encode=error =>
-      switch error {
-      | Invalid(messages) => JSON.Object(dict{"invalid": problems.encode(messages)})
-      | NoSuchTicket => JSON.String("noSuchTicket")
-      | TicketClosed => JSON.String("ticketClosed")
-      | AgentsOnly => JSON.String("agentsOnly")
-      | UnknownAgent => JSON.String("unknownAgent")
-      | AlreadyAssigned => JSON.String("alreadyAssigned")
-      | AlreadyThatPriority => JSON.String("alreadyThatPriority")
-      | CustomersOnly => JSON.String("customersOnly")
-      | BadId => JSON.String("badId")
-      | AlreadyExists => JSON.String("alreadyExists")
-      },
-    ~decode=json =>
-      switch json {
-      | JSON.Object(dict{"invalid": messages}) =>
-        problems.decode(messages)->Option.map((messages): error => Invalid(messages))
-      | JSON.String("noSuchTicket") => Some(NoSuchTicket)
-      | JSON.String("ticketClosed") => Some(TicketClosed)
-      | JSON.String("agentsOnly") => Some(AgentsOnly)
-      | JSON.String("unknownAgent") => Some(UnknownAgent)
-      | JSON.String("alreadyAssigned") => Some(AlreadyAssigned)
-      | JSON.String("alreadyThatPriority") => Some(AlreadyThatPriority)
-      | JSON.String("customersOnly") => Some(CustomersOnly)
-      | JSON.String("badId") => Some(BadId)
-      | JSON.String("alreadyExists") => Some(AlreadyExists)
-      | _ => None
-      },
-  )
-}
+let error = variant(error =>
+  switch error {
+  | Invalid(_) => "invalid"
+  | NoSuchTicket => "noSuchTicket"
+  | TicketClosed => "ticketClosed"
+  | AgentsOnly => "agentsOnly"
+  | UnknownAgent => "unknownAgent"
+  | AlreadyAssigned => "alreadyAssigned"
+  | AlreadyThatPriority => "alreadyThatPriority"
+  | CustomersOnly => "customersOnly"
+  | BadId => "badId"
+  | AlreadyExists => "alreadyExists"
+  }
+, [
+  s => Invalid(s.field("problems", array(tuple2(field, string)))),
+  _ => NoSuchTicket,
+  _ => TicketClosed,
+  _ => AgentsOnly,
+  _ => UnknownAgent,
+  _ => AlreadyAssigned,
+  _ => AlreadyThatPriority,
+  _ => CustomersOnly,
+  _ => BadId,
+  _ => AlreadyExists,
+])

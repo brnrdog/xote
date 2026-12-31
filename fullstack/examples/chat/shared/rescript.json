@@ -5,7 +5,7 @@
     { "dir": "src", "public": ["Message", "Api", "App"] },
     { "dir": "tests", "type": "dev" }
   ],
-  "warnings": { "error": "+8+9" },
+  "warnings": { "error": "+8" },
   "package-specs": { "module": "esmodule", "in-source": true },
   "suffix": ".res.mjs",
   "dependencies": ["xote", "xote-fullstack"],

@@ -36,7 +36,7 @@
     "module": "XoteJSX"
   },
   "warnings": {
-    "error": "+8+9"
+    "error": "+8"
   },
   "ppx-flags": [
     "xote-ppx/ppx/ppx"

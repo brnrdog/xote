@@ -18,11 +18,11 @@ Everything is in [`fullstack/`](../../fullstack/), outside Xote's `src/`.
 
 | Part | What | Lines of source |
 |---|---|---|
-| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,289 and 1,241 |
-| `examples/minimal` | A guestbook, the starting point to copy | 143 |
-| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 563 |
-| `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 511 |
-| `examples/desk` | The support desk, the test application: tickets, roles, filters, forms, live updates, in two contexts | 1,782 |
+| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,350 and 1,241 |
+| `examples/minimal` | A guestbook, the starting point to copy | 134 |
+| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 511 |
+| `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 463 |
+| `examples/desk` | The support desk, the test application: tickets, roles, filters, forms, live updates, in two contexts | 1,633 |
 | `scripts` | Build, boundary check, test runner, `npm run dev` | 434 |
 
 Lines include comments and interface files, and leave out tests, styles, generated files and JSON. A server is `Server.start({app, assets, session, contexts})`.
@@ -89,7 +89,7 @@ The full log is [`fullstack-decisions.md`](./fullstack-decisions.md), and the de
 |---|---|---|
 | Answer every open screen again after each command | Name stale topics after a command, and refetch those (design A) | The cost grows with open screens times commands. A was refused because a wrong topic shows old data without an error |
 | State is stored, and not the events that led to it | A shared log that both sides fold (design B) | There is no history of who did what. B is poor at lists and at hiding parts |
-| Codecs are written by hand on both sides | Send plain data without checking it, 232 lines less by review 3c's count | It is the most tedious part, and every newcomer said so. They are the contract, and what `encode` leaves out is not sent |
+| Each value that travels has a codec, described once in the kit's own way (decision 65) | A schema library, Sury, which needs `eval` and would nearly double the script. Or sending plain data without checking it | tRPC needs none of it, and the kit has casts for it that the compiler does not check. In return, what a codec leaves out is not sent |
 | Two npm packages per context | Directories in one package, with a script as the only guard | Many small configuration files. In return the compiler itself refuses most forbidden references |
 | A check that reads source text | An analysis with types | It finds mistakes, not intent, and misses some mutable values. Its patterns depend on the formatting |
 | The kit does the HTML, sessions, headers and origin checks | Each app wires them, as in the first version | More happens that an app does not mention, against the first principle. A table in the README lists all of it. The kit's server grew by more than the desk saved |
@@ -101,6 +101,7 @@ The full log is [`fullstack-decisions.md`](./fullstack-decisions.md), and the de
 - **`Async` is the default for async work.** The open screen is one `Async` value over the location. Commands are plain promises, because an `Async` value runs again when something it reads changes, and could send a command twice.
 - **Bugs in Xote may be fixed if they block this work.** Two were.
 - **A chat example and a watch mode** were asked for: `examples/chat` and `npm run dev`. So was moving the support desk, which used to be in `contexts/` and `app/`, to `examples/desk`. The reviews name the old places.
+- **Shorter codecs**, after asking about Sury. The apps lost some 260 lines, and the kit gained 61.
 - **Setting up a server should be simpler.** This gave `Server.start`. The lines the desk writes for its server, storage of accounts and Vite went from 462 to 203 at that point.
 - **Scaling is put off** (decision 63). It is under [Before production](#before-production).
 
@@ -135,7 +136,7 @@ This comes from general knowledge of these tools, not from building the same app
 **Worse here**
 
 - More work for the server per change than anything that tracks what changed. Convex and Phoenix LiveView do, and are proven in production.
-- Far more code to declare an operation than with tRPC, where types are inferred.
+- More code to declare an operation than with tRPC, where types are inferred: a codec names every field again.
 - Little works before the script has loaded: links, searching, and signing in and out. Remix-style forms work without one.
 - No streaming of parts of a page, no code splitting, no work offline, and going back asks the server again. The desk's script is 29 kB gzipped, Xote included, and holds every screen.
 - One process, one author, no users, and no ecosystem.
@@ -149,7 +150,7 @@ This comes from general knowledge of these tools, not from building the same app
 5. **Paging.** The ticket list has none.
 6. **Hashing and storage that do not block** the process.
 7. **Operation:** metrics, a health check, an orderly shutdown, backups, and a trial behind a real TLS proxy.
-8. **The bugs in Xote above**, and shorter codecs by way of a generator or a PPX.
+8. **The bugs in Xote above.**
 9. **A security review by people.**
 
 ## Open findings

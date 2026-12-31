@@ -12,7 +12,7 @@
     }
   ],
   "warnings": {
-    "error": "+8+9"
+    "error": "+8"
   },
   "package-specs": {
     "module": "esmodule",

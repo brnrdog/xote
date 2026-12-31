@@ -22,7 +22,7 @@ test("what a visitor writes is on the page, and an empty text is refused", async
     const body = JSON.stringify({ stamp, context: "guestbook", command, questions: [] });
     return (await fetch(`${url}/_command`, { method: "POST", headers: { origin: url }, body })).json();
   };
-  assert.deepEqual((await sign({ name: "Ada", text: " " })).result, { refused: "textMissing" });
+  assert.deepEqual((await sign({ name: "Ada", text: " " })).result, { type: "refused", error: "textMissing" });
   assert.equal((await sign({ name: "Ada", text: "Hello <all>" })).result, "done");
   assert.match(await page(), /<li>.*Ada: Hello &lt;all&gt;.*<\/li>/);
 });

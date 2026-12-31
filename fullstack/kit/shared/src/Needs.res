@@ -23,7 +23,7 @@ let ask = (query: Query.t<'input, 'output>, input) => {
         | Some(value) => Ok(value)
         | None =>
           fault(
-            `The answer to "${query.name}" does not decode. Compare encode and decode in its output codec. It was: ${JSON.stringify(
+            `The answer to "${query.name}" does not decode with its output codec. Look for a codec from Codec.make whose halves differ. It was: ${JSON.stringify(
                 json,
               )}`,
           )

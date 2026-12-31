@@ -10,28 +10,16 @@ let find = (answers, question) => answers->Dict.get(key(question))
 let fromArray = (answered: array<(question, result<JSON.t, Denied.t>)>): t =>
   answered->Array.map(((question, answer)) => (key(question), answer))->Dict.fromArray
 
-let question: Codec.t<question> = Codec.make(
-  ~encode=({query, input}) => JSON.Object(dict{"query": JSON.String(query), "input": input}),
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"query": JSON.String(query), "input": input}) => Some({query, input})
-    | _ => None
-    },
-)
+let question = Codec.object((s): question => {
+  query: s.field("query", Codec.string),
+  input: s.field("input", Codec.json),
+})
 
-let answer: Codec.t<result<JSON.t, Denied.t>> = Codec.make(
-  ~encode=answer =>
-    switch answer {
-    | Ok(value) => JSON.Object(dict{"answer": value})
-    | Error(denied) => JSON.Object(dict{"denied": Denied.codec.encode(denied)})
-    },
-  ~decode=json =>
-    switch json {
-    | JSON.Object(dict{"answer": value}) => Some(Ok(value))
-    | JSON.Object(dict{"denied": denied}) =>
-      Denied.codec.decode(denied)->Option.map(denied => Error(denied))
-    | _ => None
-    },
-)
+let answer = Codec.variant(answer =>
+  switch answer {
+  | Ok(_) => "answer"
+  | Error(_) => "denied"
+  }
+, [s => Ok(s.field("value", Codec.json)), s => Error(s.field("why", Denied.codec))])
 
 let codec = Codec.dict(answer)

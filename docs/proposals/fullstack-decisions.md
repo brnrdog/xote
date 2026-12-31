@@ -399,7 +399,7 @@ An app that gave only the role as `~key` let an old tab act as the next person, 
 
 A newcomer wrote it. It fills the gap between the guestbook and the desk, and it is the one that shows sign-in. 909 lines as written, 842 now: 17 of the password copy, 41 of the screen, 14 of the tests. The internal notes of the other newcomer are not taken over: they were a test of the documents, and the desk has enough features.
 
-## 57. The codecs stay long
+## 57. The codecs stay long (replaced by 65)
 
 85 of the poll's 104 lines in `Api.res` are codecs. A codec from a tuple and a mapping function would be much shorter. It would put values on the wire without names, and two fields of one type could be swapped without a compile error or a readable log. A generator or a PPX would be the real answer, and is more than this proof of concept should carry.
 
@@ -441,6 +441,25 @@ The user asked how the cost of answering every open screen could be reduced, was
 ## 64. The support desk is an example like the others
 
 Asked for by the user. `app/ui`, `app/server` and `contexts/` are now `shared`, `server` and `contexts/` in `examples/desk`, and its two test files are beside them. `fullstack/` itself has only the kit, the scripts and the tests of the checks. The scripts lost their special case: `npm run example` and `npm run dev` take the name of any app, and there is no `npm start`, which would have been a second way to do the same. Entries before this one, the design and the reviews use the old paths.
+
+## 65. A codec describes a shape once
+
+Replaces entry 57. The user asked about [Sury](https://github.com/DZakh/sury), a schema library for ReScript. It was tried on the poll, in a scratch copy:
+
+| `Api.res` of the poll | Lines | Script, gzipped |
+|---|---|---|
+| By hand, `encode` and `decode` | 107 | 22.7 kB |
+| Sury 11.1 | 40 | 42.2 kB |
+| `Codec.object` and `Codec.variant` | 55 | 23.1 kB |
+
+**Sury does not run in these pages.** It makes its functions with `new Function`, which the kit's Content-Security-Policy forbids, and its README says that there is no mode without. In Chromium no answer decoded; with the policy off it worked. Allowing `unsafe-eval` for shorter codecs would be a bad trade, and the script would nearly double.
+
+So the kit took the idea, in about 130 lines without generated code. A description such as `s => {id: s.field("id", string)}` runs once with slots for values, which shows where each value goes. A forgotten field does not compile, so the `+9` warning is gone. The two directions cannot differ.
+
+- **A variant keeps a `switch` for its names**, seven lines that Sury does not need. It is how the compiler asks for a new case.
+- *Gave up:* the compiler does not see a case that is missing from the list, as it did not see one missing from `decode`. Before, only decoding failed; now sending does, with the name of the case. *Also:* `Shape.res` has casts that the compiler does not check. They are in one file, with tests.
+- *What travels is different:* a case with fields is `{"type": name, …}`, and one without is its name. A page from before a deploy is refused by its stamp before its command is read.
+- A test of the desk asked for more than 200 sets of answers, and got 180 to 213 with the old code and the new. It asks for 120.
 
 ## Findings of the final audit, 6a
 

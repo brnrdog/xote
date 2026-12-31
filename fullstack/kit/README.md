@@ -11,7 +11,7 @@ Two private packages, not published. They know nothing about the apps in `exampl
 | `Page`, `Action`, `Outcome` | Inside a view: data, sending, and saying why it did not work |
 | `Denied`, `Location`, `Connection` | Types an app meets on the way |
 | `Client` | The browser's `main` calls `Client.start(app)` |
-| `Wire`, `Answers`, `Reuse`, `Browser` | Inside |
+| `Wire`, `Answers`, `Reuse`, `Shape`, `Browser` | Inside |
 
 `server` (`xote-fullstack-server`, `KitServer`) runs on Node:
 

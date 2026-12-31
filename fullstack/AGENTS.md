@@ -48,7 +48,8 @@ In a small app everything is in `examples/<name>/shared` and `examples/<name>/se
 ## Pitfalls
 
 - In JSX, `{let x = Signal.get(page.data).x; …}` is read once and never updates. Write the read where the value is shown, or use a `Computed`.
-- The compiler checks that `encode` names every field, in a file with `@@warning("+9")` in a package with that error in its `rescript.json`. It does not check that `decode` knows every case. The round-trip test does, if you add a value.
+- The compiler checks that a codec has every field, and a name for every case. It does not check that every case is in the list of `Codec.variant` or `Codec.named`. The round-trip test does, if you add a value.
+- In a codec, `s.field` stands for the value itself: it cannot be changed there, or put inside another record. The codec throws when the module is loaded, and names the field.
 - Nor does it check SQL. The contract test in `TicketStore_test.res` runs on both stores.
 - `~assume` can be applied to data that already has the change. Setting a value twice is fine, adding a message twice is not.
 - A component's body runs once. `Signal.peek(page.data)` there is right only for what cannot change, such as the ticket's id or who is signed in.

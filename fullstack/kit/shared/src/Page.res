@@ -20,7 +20,7 @@ let make = (answered, connection: Connection.t) => {
 }
 
 /* The two halves of a write. Selects go first, so that a condition closes before
-   the text inside it sees data it cannot handle. */
+ the text inside it sees data it cannot handle. */
 type write = {writeSelects: unit => unit, writeData: unit => unit}
 
 let prepare = page => {
@@ -48,7 +48,7 @@ let commit = (writes: array<write>) =>
   })
 
 /* A view or a decoder that throws is a bug of the app. It must not keep an
-   action from settling. */
+ action from settling. */
 let logged = (act, ~orElse) =>
   switch act() {
   | result => result
@@ -67,9 +67,8 @@ let assume = (page, assume) => {
   page.internal.assumptions = [...page.internal.assumptions, assumption]
   logged(() => commit([prepare(page)]), ~orElse=())
   () =>
-    page.internal.assumptions = page.internal.assumptions->Array.filter(other =>
-      other !== assumption
-    )
+    page.internal.assumptions =
+      page.internal.assumptions->Array.filter(other => other !== assumption)
 }
 
 let select = (page, fn) => {
@@ -78,7 +77,7 @@ let select = (page, fn) => {
     switch fn(data) {
     | value => Signal.set(signal, value)
     /* The block this belongs to may be about to close, with data it was not
-       written for. */
+     written for. */
     | exception _ => ()
     }
   page.internal.selects = [...page.internal.selects, write]
@@ -105,7 +104,7 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
       | Some(error) => Refused(error)
       | None =>
         Console.error(
-          `An error of "${commands.context}" does not decode. Compare encode and decode in its error codec. It was: ${JSON.stringify(
+          `An error of "${commands.context}" does not decode with its error codec. Look for a codec from Codec.make whose halves differ. It was: ${JSON.stringify(
               json,
             )}`,
         )
@@ -129,11 +128,15 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
     | NotDone(_) => queue->Array.length
     | _ => 1
     }
-    let forgets = [forget, ...queue->Array.slice(~start=1, ~end=settled)->Array.map(sent => sent.forget)]
+    let forgets = [
+      forget,
+      ...queue->Array.slice(~start=1, ~end=settled)->Array.map(sent => sent.forget),
+    ]
     queue->Array.splice(~start=0, ~remove=settled, ~insert=[])
     let next = queue[0]
     let settle = () => {
       forgets->Array.forEach(forget => forget())
+
       /* The assumption goes in any case, also when no answers can replace it. */
       if !logged(show, ~orElse=false) {
         commit([prepare(page)])
