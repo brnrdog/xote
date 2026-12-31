@@ -181,8 +181,7 @@ holding a random token, and the session is looked up on every request and every
 push. Every
 `POST` must also carry this site's `Origin`. A failure that nobody expected is
 logged with a reference, and the client gets the reference and nothing else. That
-holds for the app's own routes too, because `Server.make` takes them and runs
-them inside the same `try`.
+holds for the app's own form posts too, because the server runs them.
 
 Signing in and out changes who is asking, so both are ordinary HTML form posts
 to explicit routes and end in a full page load. Nothing one user loaded stays
@@ -593,51 +592,34 @@ does. Each codec therefore has a round-trip test over one value per case.
 nothing here:
 
 ```rescript
-let make = (~store: TicketStore.t, ~agents: unit => promise<array<Ticket.person>>, ~actor) => {
-  let signedIn = (viewer, next) =>
-    switch actor(viewer) {
-    | Some(by) => next(by)
-    | None => Promise.resolve(Error(Denied.NotSignedIn))
-    }
-
-  let answers = [
-    Server.answer(Api.ticket, (viewer, id) =>
-      signedIn(viewer, async by =>
+let make = (
+  ~store: TicketStore.t,
+  ~agents: unit => promise<array<Ticket.person>>,
+): Server.context<Ticket.actor> =>
+  Server.context(
+    ~answers=[
+      Server.answer(Api.ticket, async (by, id) =>
         switch await store.find(id) {
         | Some(ticket) if Ticket.canSee(ticket, by) => Ok(ticket)
-        | _ => Error(Denied.NotFound)
+        | _ => Error(NotFound)
         }
-      )
-    ),
-    Server.answer(Api.tickets, (viewer, filter) =>
-      signedIn(viewer, async by => Ok(await store.list(~visibleTo=by, filter)))
-    ),
-    Server.answer(Api.people, (viewer, ()) =>
-      signedIn(viewer, async by =>
+      ),
+      Server.answer(Api.tickets, async (by, filter) => Ok(await store.list(~visibleTo=by, filter))),
+      Server.answer(Api.people, async (by, ()) =>
         switch by {
-        | Agent(_) => Ok({Ticket.me: by, agents: await agents()})
+        | Ticket.Agent(_) => Ok({Ticket.me: by, agents: await agents()})
         | Customer(_) => Ok({Ticket.me: by, agents: []})
         }
-      )
-    ),
-  ]
-
-  let handler = Server.handler(Api.commands, (viewer, command: Ticket.command) =>
-    signedIn(viewer, async by => {
+      ),
+    ],
+    ~commands=Server.commands(Api.commands, async (by, command) => {
       let facts: Ticket.facts = {by, at: Date.now(), agents: await agents()}
-      let saved = await store.update(command.ticketId, current =>
-        Ticket.decide(current, command, facts)
-      )
-      Ok(saved->Result.map(_ => ()))
-    })
+      await store.update(command.ticketId, current => Ticket.decide(current, command, facts))
+    }),
   )
-
-  {answers, handler}
-}
 ```
 
-A handler's outer result says whether the viewer may ask at all, and the inner
-one is the domain's own answer.
+`by` is always somebody: the server denies a visitor before it calls either.
 
 **Storage**, the SQLite adapter's `update`:
 
@@ -760,44 +742,33 @@ answers, and neither sees the other's data. Nothing is added to a screen that
 The browser's whole `main`, `app/ui/Main.res`:
 
 ```rescript
-Client.start(App.app, ~rootId="root")
+Client.start(App.app)
 ```
 
-The server has its wiring in one function, `app/server/Wiring.res`. `Main.res`
-calls it with SQLite, the built files and the environment; the tests call it with
-storage in memory and no socket. Shortened:
+The server's parts meet in one function, `app/server/Wiring.res`. `Main.res` calls
+it with SQLite; the tests call it with storage in memory and no socket:
 
 ```rescript
-let make = (~accountsStore, ~ticketStore, ~assets, ~secureCookies, ~log) => {
-  let accounts = AccountsServer.Service.make(~store=accountsStore, ~secureCookies)
+let config = (~accounts, ~sessions, ~tickets): Server.config<Accounts.User.t> => {
+  let accounts = AccountsServer.Service.make(~store=accounts, ~sessions)
   let ticketing = TicketingServer.Service.make(
-    ~store=ticketStore,
+    ~store=tickets,
     ~agents=async () => (await accounts.agents())->Array.map(personOf),
-    ~actor=viewer => viewer->Option.map(actorOf), /* Accounts' user to Ticketing's actor */
   )
-  Server.make({
+  {
     app: Desk.App.app,
-    document: document => Document.make(~build=assets.build, document),
-    build: assets.build, /* a hash of the script and the style sheet */
-    viewer: accounts.viewer, /* Request => promise<option<Accounts.User.t>> */
-    viewerKey: Accounts.User.key, /* identity and role */
-    answers: [...accounts.answers, ...ticketing.answers],
-    handlers: [ticketing.handler],
-    routes: (request, ~changed) =>
-      switch (request.method, Web.url(request).pathname) {
-      | ("POST", "/sign-in") => Some(accounts.signIn(request, ~changed))
-      | ("POST", "/sign-out") => Some(accounts.signOut(request, ~changed))
-      | ("GET" | "HEAD", path) if path->String.startsWith("/assets/") =>
-        Some(Promise.resolve(assets.serve(path)))
-      | _ => None
-      },
-    log,
-  })
+    assets: "app/ui/dist",
+    session: accounts.session,
+    contexts: [accounts.context, ticketing->Server.actingAs(actorOf)], /* a user to an actor */
+  }
 }
 ```
 
-Signing in and out are not commands, so these routes get `changed`, with which
-they tell every open screen to look again.
+This is the second version. [The server API, revised](#the-server-api-revised) says
+what it replaced.
+
+Signing in and out are not commands but forms, `Server.post`. One that gives `Ok`
+tells every open screen to look again.
 
 Two answers for one query stop the process when it starts. A query without one
 fails when it is asked, and the log says `No answer for the query
@@ -810,8 +781,8 @@ fails when it is asked, and the log says `No answer for the query
 | 1. Click runs `action.run({ticketId, action: Assign(…)})` | `TicketDetail.Assign` |
 | 2. The assumption is added; `page.data` shows the assignee | `kit/shared/Page` |
 | 3. `POST /_command`, with the command encoded by `TicketCodec.command` | `Client.connection` in `kit/shared` |
-| 4. The server finds no route of the app for it, and checks origin and stamp | `kit/server/Server`, made in `app/server/Wiring` |
-| 5. The handler named `ticketing` decodes the command and reads the facts | `TicketingServer.Service.make` |
+| 4. The server checks origin and stamp, and that somebody is signed in | `kit/server/Server`, made in `app/server/Wiring` |
+| 5. The commands of `ticketing` decode it, and the context reads the facts | `TicketingServer.Service.make` |
 | 6. `store.update` runs `Ticket.decide` in a transaction and writes the row | `TicketStore.sqlite`, `Ticket.decide` |
 | 7. The revision goes up; the sender's questions are answered; other streams are told | `kit/server/Server`, `kit/server/Live` |
 | 8. The browser drops the assumption and applies the answers in one batch | `kit/shared/Page` |
@@ -978,7 +949,7 @@ failed answer arrives as any other failed answer.
 
 **Order.** A set of answers carries a revision: a random id of the process and a
 number, read before the answers are and raised after each successful command and
-each call of `changed()`.
+each form that changed something.
 The browser ignores a lower number from the same process and accepts any number
 from another one. A response to a command whose screen has since been left is
 dropped, except for its result.
@@ -1000,8 +971,8 @@ the answer is `stale`, with which of the two it was, and nothing else is sent or
 | The build: a deploy | The shell says so and has a "Reload" link, drafts are kept, and the next navigation is a full page load, also when it is the one that finds out |
 
 There is no attempt at compatibility between versions. Sign-in, sign-out and
-other changes in Accounts are not commands, so their routes call `changed()`,
-which starts a round for every stream. A tab that is being left for another page
+other changes in Accounts are not commands but forms, and one that gives `Ok`
+starts a round for every stream. A tab that is being left for another page
 closes its own streams first, or the news of its sign-out would overtake it.
 
 **A failed answer does not take the screen away.** On a page load it gives the
@@ -1055,10 +1026,11 @@ existing screen meets six: the action variant, its codec, `decide`, `page`,
   at 500, with a fast store. It suits an internal tool and not a public site with
   many writers. The way out is to let an answer say which contexts it reads from,
   which is Design A's risk in a coarser form.
-- **A change made outside a command is shown to nobody** unless its code calls
-  `changed()`. That is the one way left to show stale data without noticing.
+- **A change made outside a command or a form**, such as by a timer or another
+  program, is shown to nobody until the next one. That is the one way left to
+  show stale data without noticing, and the kit has no call for it.
 - **One process.** The revision and the list of streams are in memory. A second
-  process needs a publish mechanism, connected to `changed()`, and revisions
+  process needs a publish mechanism, connected to `Live.raise`, and revisions
   that compare across processes.
 - **Two rules come from Xote and not from the model**: effects in rendering code
   go inside `View.onMount`, which the check enforces, and the root of a keyed row
@@ -1223,12 +1195,45 @@ now says what the code does.
 
 There is a ninth package, `kit/testing`: a twelve-line binding to `node:test`.
 
+## The server API, revised
+
+The person who asked for this work found that an app had to wire too much to get
+a server. They were right: the support desk wrote its own HTML document, file
+serving, cookies and `Secure` flag, a "signed in?" check in each context, an
+origin check in each form, and a call to `changed()` that nobody would miss until
+a screen stayed old. None of it was about support desks. An app now says three
+things: which app, who is asking, and which contexts.
+
+| Lines of code | Before | After |
+|---|---|---|
+| `app/server`, without the example data | 142 | 35 |
+| The two `Service.res` | 164 | 72 |
+| `AccountsStore.res` | 120 | 89 |
+| The Vite configuration | 36 | 7 |
+| **What an app writes** | **462** | **203** |
+| `kit/server` | 675 | 1,108 |
+
+The kit grew by more than this one app lost. That is worth it only if there is a
+second app, and `examples/minimal` is one: its whole server is 22 lines.
+
+**What was traded.** "Nothing hidden" comes before simplicity, and more now
+happens that an app's code does not mention. Three things keep that acceptable.
+Every default is an ordinary function call below `Server.start`, so
+go-to-definition reaches it; the README lists all of them in one table; and
+nothing is found by a file's name or by importing it. What a default cannot
+decide stays written out: who may see what, which storage, and how one context's
+user becomes another's.
+
+**What became safer.** The checks an app could forget are now what happens when it
+says nothing. `Server.publicAnswer` has to be written to let a visitor in.
+
 ## Changes to Xote
 
 The reviews found three faults that any server-rendered app can meet. The
 requester allows a fix where a fault blocks this work, and review 1c tried each
-one. **Only X1 is made.** The other two have a natural way round them, so they
-are listed under [Observed, not proposed](#observed-not-proposed).
+one. **X1 is made.** X2 and X3 have a natural way round them, so they are
+listed under [Observed, not proposed](#observed-not-proposed). The first newcomer
+test found a fourth, **X4, which is made too**: review 4b agreed.
 
 ### X1. A block that was empty on the server never appears after hydration
 
@@ -1260,6 +1265,17 @@ are listed under [Observed, not proposed](#observed-not-proposed).
 - **Who else it affects.** Every hydrated app with a condition that starts empty.
   One more `<div style="display: contents">` is inserted per such block, as the
   render path does already.
+
+### X4. Static text that is empty, or next to another, shifts hydration
+
+- **Problem.** The browser makes no node for an empty text such as `View.null()`,
+  and one node for two texts in a row. Hydration stepped over one node per text,
+  so refs, handlers and signals after them landed on the wrong element.
+- **Evidence.** The search field on a freshly loaded ticket list did nothing.
+  [Review 4b](./fullstack-reviews/4b-xote-null-hydration.md) reproduced twelve variants, some
+  without any warning.
+- **Change.** `src/Hydration.res` steps over a node only when it is a text node,
+  in one `case`. The test in `tests/Hydration_test.res` covers the variants.
 
 ### Observed, not proposed
 

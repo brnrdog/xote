@@ -337,6 +337,31 @@ A new agent with a clone and one sentence of task added a priority to tickets ac
 - **Left alone: the length of the codecs.** A field on `summary` and `filter` took some 25 lines there. The ways to shorten that all lose the check that `encode` names every field, or need a record operation that ReScript 12 does not have.
 - **Gave up.** The list of agents to choose from is that of when the screen was opened.
 
+## 47. A server is an app, a session and contexts
+
+The user asked for less wiring to set up a server, and approved the shape: `Server.start({app, assets, session, contexts})`. [The revision](./fullstack.md#the-server-api-revised) has the counts and what was traded.
+
+- **Rejected: keep the parts separate and offer helpers for each.** Every app would still have to know all of them, and forgetting one would stay silent.
+- **Rejected: find contexts by directory or register them on import.** Shorter by one line, and it breaks the first principle.
+- **`Server.make` stays**: the same server as a function, for tests and for anybody with another way to listen.
+- **`Wiring.res` stays**, in 25 lines and not in `Main.res`. The tests need the same contexts with other storage, and `main` listens as soon as it is loaded.
+
+## 48. Where the revision differs from what was proposed
+
+- **A form says whether something changed**: `Ok(response)` or `Error(response)`. The proposal woke all streams after every form. Then anybody could make the server answer every open screen again by sending wrong passwords.
+- **A failed command of a visitor is a 401** and never reaches the context.
+- **The session store holds entries, and the app finds the user.** It is asked for every request, so a change of rights counts at once. The kit has both stores, in memory and SQLite, so an app writes none.
+- **The cookie is `Secure` unless the address is `localhost`, `127.0.0.1` or `[::1]`.** `SECURE_COOKIES=1` had to be remembered, and forgetting it was silent. *Cost:* signing in over plain `http` from another machine does not work.
+- **`DATABASE` and `ASSETS` are gone.** Paths are relative to where the server is started, and the browser tests start it in a directory of their own. *Cost:* started from the wrong place, it makes an empty database there before it says that the browser's files are missing.
+- **The module is still `Service`.** `AccountsServer.make` cannot be written: a package's namespace holds only modules.
+- **`denied` and `signIn` of `Kit.App` are optional**, and `Client.start` has no `rootId`. An app without sign-in would have had to invent the first two, and the kit writes the element of the third. This takes back part of the outcome of finding 9 in review 3c.
+- **An app without sign-in has the user `()`** (`Session.none`), and not a second kind of server.
+- **Existing databases** lose their sessions: a migration drops Accounts' table, and everybody signs in again.
+
+## 49. X4 is made
+
+Review 4b agreed. The fix is in a commit of its own. The warning about `View.null()` is gone from `AGENTS.md`.
+
 ## Findings of review 3a
 
 | Finding | Outcome |
