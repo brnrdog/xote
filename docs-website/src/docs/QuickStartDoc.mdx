@@ -16,13 +16,6 @@ Pick the **Vite** template when asked. You'll get a `rescript.json`, an `index.h
 npm install xote
 ```
 
-With pnpm, also allow Xote's install script so it can set up the JSX transform (see [Troubleshooting](#troubleshooting)):
-
-```bash
-pnpm add xote
-pnpm approve-builds
-```
-
 ## Turn on the JSX transform
 
 Add these fields to your `rescript.json`:
@@ -99,13 +92,9 @@ Open the address Vite prints and click the button. The count goes up, and that n
 
 ## Troubleshooting
 
-**The build fails at `@xote.component` or `ppx-flags`.** The JSX transform binary wasn't set up. Package managers that skip install scripts (pnpm does by default) need `pnpm approve-builds`, or run the setup once by hand:
+**`try_package_path: upward traversal did not find 'xote/ppx/ppx'`.** Either Xote isn't installed, or it is version 7.3 or older and your package manager skipped its install script (npm 12 and pnpm do). Newer versions have no install script, so updating Xote fixes it.
 
-```bash
-node node_modules/xote/ppx/postinstall.js
-```
-
-**No prebuilt binary for your platform.** Binaries ship for Linux (x64, arm64), macOS (x64, arm64) and Windows (x64). On anything else the install script builds the transform from source, which needs the OCaml compiler (`ocamlopt`). You can rerun that build with `sh node_modules/xote/ppx/build.sh`.
+**No prebuilt binary for your platform.** Binaries ship for Linux (x64, arm64), macOS (x64, arm64) and Windows (x64). On anything else, install the OCaml compiler (`ocamlopt`) and build the transform with `sh node_modules/xote/ppx/build.sh`, again after each install.
 
 **Rather not use the transform?** Leave out `ppx-flags` and write `@jsx.component` instead of `@xote.component`. Reactive values then need explicit wrappers; [Rendering](/docs/learn/rendering#without-the-jsx-transform) shows both styles.
 

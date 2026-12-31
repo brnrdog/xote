@@ -986,7 +986,7 @@ let usage =
 
 let () =
   let n = Array.length Sys.argv in
-  (* `--help` doubles as the postinstall/CI smoke test: it proves the binary
+  (* `--help` doubles as the CI smoke test: it proves the binary
      loads and executes on the host (right libc, right arch) without an AST. *)
   if n = 2 && (Sys.argv.(1) = "--help" || Sys.argv.(1) = "-h") then begin
     print_endline usage;

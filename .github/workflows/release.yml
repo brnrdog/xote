@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   # Build the per-platform @xote.component ppx binaries that ship in the npm
-  # tarball (ppx/bin/, selected at install time by ppx/postinstall.js).
+  # tarball (ppx/bin/, selected by the ppx/ppx launcher).
   ppx-binaries:
     uses: ./.github/workflows/ppx-binaries.yml
 
@@ -61,10 +61,13 @@ jobs:
             test -s "ppx/bin/ppx-$target.exe" || { echo "missing ppx binary for $target"; exit 1; }
           done
           chmod +x ppx/bin/*.exe
+          # cmd.exe resolves xote/ppx/ppx to ppx.exe, so on Windows there is no
+          # launcher: the binary itself ships at that path
+          mv ppx/bin/ppx-win32-x64.exe ppx/ppx.exe
           ls -l ppx/bin
           # execute the one binary this runner can run (the per-platform
           # smoke test lives in ppx-binaries.yml, on each native runner)
-          ./ppx/bin/ppx-linux-x64.exe --help
+          ./ppx/ppx --help
 
       # Binaries present on disk is not enough: ignore rules can silently
       # strip them from the tarball (nested .gitignore files are honored by
@@ -73,9 +76,9 @@ jobs:
       - name: Verify ppx binaries are packed
         run: |
           pack="$(npm pack --dry-run 2>&1)"
-          for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64; do
-            echo "$pack" | grep -q "ppx/bin/ppx-$target.exe" \
-              || { echo "ppx binary for $target missing from npm tarball"; exit 1; }
+          for file in ppx/ppx ppx/ppx.exe ppx/bin/ppx-{linux,darwin}-{x64,arm64}.exe; do
+            echo "$pack" | grep -q " $file\$" \
+              || { echo "$file missing from npm tarball"; exit 1; }
           done
 
       - name: Release

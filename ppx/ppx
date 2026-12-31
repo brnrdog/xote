@@ -1,0 +1,33 @@
+#!/bin/sh
+# What "ppx-flags": ["xote/ppx/ppx"] runs: hands over to the native binary for
+# this machine. Choosing it here, and not in an install script, is deliberate:
+# npm 12 and pnpm do not run the install scripts of dependencies.
+#
+# ReScript runs this once per source file, so keep it cheap: one `uname`, then
+# `exec`. On Windows cmd.exe resolves the same path to ppx.exe, next to this
+# file, but ReScript still needs this one to exist.
+self=$0
+[ -L "$self" ] && self=$(readlink -f "$self")
+bin=${self%/*}/bin
+
+# Written by build.sh. A build made on this machine wins over the shipped ones.
+[ -f "$bin/ppx-local.exe" ] && exec "$bin/ppx-local.exe" "$@"
+
+host=$(uname -sm)
+case $host in
+  "Linux x86_64") target=linux-x64 ;;
+  "Linux aarch64" | "Linux arm64") target=linux-arm64 ;;
+  "Darwin x86_64") target=darwin-x64 ;;
+  "Darwin arm64") target=darwin-arm64 ;;
+  MINGW* | MSYS* | CYGWIN*) exec "${self%/*}/ppx.exe" "$@" ;;
+  *) target= ;;
+esac
+[ -n "$target" ] && [ -f "$bin/ppx-$target.exe" ] && exec "$bin/ppx-$target.exe" "$@"
+
+# Printed once per source file, so it stays short.
+cat >&2 <<MSG
+xote: no @xote.component ppx binary for this platform ($host).
+  fix: install an OCaml compiler (ocamlopt), then: sh node_modules/xote/ppx/build.sh
+  see: node_modules/xote/ppx/README.md#distribution
+MSG
+exit 1

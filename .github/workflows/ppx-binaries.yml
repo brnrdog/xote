@@ -3,7 +3,7 @@ name: PPX binaries
 # Builds the @xote.component ppx as a native binary for every supported
 # platform. Runs where it can actually catch something, not on every push:
 #   - called from release.yml (the binaries are downloaded into ppx/bin/ and
-#     shipped in the npm tarball; ppx/postinstall.js selects one at install);
+#     shipped in the npm tarball; the ppx/ppx launcher selects one);
 #   - on PRs/pushes that touch the ppx source or this workflow;
 #   - weekly, as a canary for environment drift (runner retirements,
 #     setup-ocaml changes) so a broken target surfaces before release day.
@@ -16,11 +16,13 @@ on:
   pull_request:
     paths:
       - "ppx/**"
+      - "scripts/ppx-install-test.mjs"
       - ".github/workflows/ppx-binaries.yml"
   push:
     branches: [main]
     paths:
       - "ppx/**"
+      - "scripts/ppx-install-test.mjs"
       - ".github/workflows/ppx-binaries.yml"
   schedule:
     - cron: "0 6 * * 1"
@@ -35,8 +37,10 @@ jobs:
         include:
           - os: ubuntu-latest
             target: linux-x64
+            flags: -ccopt -static
           - os: ubuntu-24.04-arm
             target: linux-arm64
+            flags: -ccopt -static
           - os: macos-15-intel
             target: darwin-x64
           - os: macos-latest
@@ -66,9 +70,10 @@ jobs:
       # and when build.sh started compiling ast.ml alongside ppx.ml the copy here
       # did not, so all five platforms failed with "Unbound module Ast" while the
       # local build was green. One definition, no drift.
+      # The Linux ones are linked statically, so they also run on musl (Alpine).
       - name: Compile ppx binary
         shell: bash
-        run: opam exec -- sh ppx/build.sh "bin/ppx-${{ matrix.target }}.exe"
+        run: opam exec -- sh ppx/build.sh "bin/ppx-${{ matrix.target }}.exe" ${{ matrix.flags }}
 
       # The binary must actually *run* on its host platform — `--help` proves
       # the executable loads (right arch, libc, DLLs), which the release
@@ -77,6 +82,15 @@ jobs:
       - name: Smoke-test binary
         shell: bash
         run: ./ppx/bin/ppx-${{ matrix.target }}.exe --help
+
+      # The path a user takes: pack, install without scripts, build a component.
+      # Windows has no launcher, so its binary ships as ppx/ppx.exe.
+      - name: Use the binary from an installed package
+        shell: bash
+        run: |
+          if [ "${{ matrix.target }}" = win32-x64 ]; then cp ppx/bin/ppx-win32-x64.exe ppx/ppx.exe; fi
+          npm ci --ignore-scripts
+          npm run test:ppx-install
 
       - name: Upload binary
         uses: actions/upload-artifact@v4

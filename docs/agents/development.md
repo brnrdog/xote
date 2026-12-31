@@ -19,6 +19,7 @@ Commands, key files, pitfalls, code style, tests, benchmarks, devtools and the d
 
 ## PPX (`@xote.component`)
 - `npm run ppx:build` - Compile the native PPX binary from `ppx/ppx.ml` (needs `ocamlopt`)
+- `npm run test:ppx-install` - Pack the package, install it with scripts disabled and build an `@xote.component` with it. Run `ppx:build` first
 - `npm run ppx:test` - Build the PPX and run the end-to-end example verification (`ppx/example/`, jsdom)
 
 ## Devtools (`xote-lens`)
@@ -104,7 +105,7 @@ The build process generates:
 | `tests/consumer/` | Fixture package that compiles against the published surface |
 | `ppx/ppx.ml` | The `@xote.component` fine-grained PPX (vendored OCaml 4.06 AST + rewriter) |
 | `ppx/example/` | Standalone PPX consumer project; `verify.mjs` is its jsdom regression suite (`npm run ppx:test`). `src/Store.res` is deliberately a *second* file, so its helpers model the cross-module reads detection cannot follow |
-| `ppx/postinstall.js` | Selects/installs the prebuilt PPX binary at npm install time |
+| `ppx/ppx` | Launcher that `ppx-flags` points to. Runs `bin/ppx-local.exe` if `ppx:build` made one, else the prebuilt binary for the platform. There is no install script, on purpose: see `ppx/README.md#distribution` |
 | `rescript.json` | ReScript compiler configuration (`namespace: true`) |
 | `vite.config.js` | Library build configuration |
 
