@@ -1,6 +1,7 @@
 /* One ticket: its messages, and what the viewer can do with it. */
 
 type data = {ticket: Ticket.t, people: Ticket.people}
+type action = Kit.Action.t<data, Ticket.command, Ticket.error>
 
 let decide = (data, action, ~at) =>
   Ticket.decide(
@@ -30,10 +31,9 @@ let keepFocus = heading =>
 
 module Assign = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>, ~heading: View.Ref.t) => {
+  let make = (~page: Kit.Page.t<data>, ~action: action, ~heading: View.Ref.t) => {
     let {ticket, people} = Signal.peek(page.data)
     let me = Ticket.personOf(people.me)
-    let action = page->Kit.Page.action(Api.commands)
     let canAssign = (data, agent: Ticket.person) =>
       decide(data, Assign({agentId: agent.id}), ~at=0.)->Result.isOk
     let isForMe = page->Kit.Page.select(canAssign(_, me))
@@ -66,16 +66,14 @@ module Assign = {
         />
         <TicketForm.Button label="Assign" class="plain" state=action.state />
       </form>
-      <Kit.Outcome state=action.state refused=TicketText.error />
     </div>
   }
 }
 
 module ChangePriority = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>) => {
+  let make = (~page: Kit.Page.t<data>, ~action: action) => {
     let {ticket} = Signal.peek(page.data)
-    let action = page->Kit.Page.action(Api.commands)
     let isAllowed =
       page->Kit.Page.select(data =>
         Ticket.priorities->Array.some(priority =>
@@ -98,16 +96,14 @@ module ChangePriority = {
         />
         <TicketForm.Button label="Change" class="plain" state=action.state />
       </form>
-      <Kit.Outcome state=action.state refused=TicketText.error />
     </div>
   }
 }
 
 module CloseTicket = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>, ~heading: View.Ref.t) => {
+  let make = (~page: Kit.Page.t<data>, ~action: action, ~heading: View.Ref.t) => {
     let {ticket} = Signal.peek(page.data)
-    let action = page->Kit.Page.action(Api.commands)
     let isAllowed = page->Kit.Page.select(data => decide(data, Close, ~at=0.)->Result.isOk)
     let close = () =>
       action.run({ticketId: ticket.id, action: Close}, ~onDone=() => keepFocus(heading))
@@ -117,7 +113,6 @@ module CloseTicket = {
       } else {
         View.null()
       }}
-      <Kit.Outcome state=action.state refused=TicketText.error />
     </div>
   }
 }
@@ -177,6 +172,9 @@ module Content = {
   @xote.component
   let make = (~page: Kit.Page.t<data>) => {
     let heading = View.Ref.make()
+    /* One for all the buttons, so that commands are sent in the order of the clicks:
+       a ticket closed before it is assigned cannot be assigned. */
+    let action = page->Kit.Page.action(Api.commands)
     /* Messages are only added, so the position of one is its name for good. */
     let positions =
       page->Kit.Page.select(data => data.ticket.messages->Array.mapWithIndex((_, i) => i))
@@ -193,10 +191,11 @@ module Content = {
         <dd id="assignee"> {TicketText.assignee(Signal.get(page.data).ticket.assignee)} </dd>
       </dl>
       <div class="actions">
-        <Assign page heading />
-        <ChangePriority page />
-        <CloseTicket page heading />
+        <Assign page action heading />
+        <ChangePriority page action />
+        <CloseTicket page action heading />
       </div>
+      <Kit.Outcome state=action.state refused=TicketText.error />
       <ol class="messages">
         <View.For
           each={MaybeSignal.reactive(positions)}

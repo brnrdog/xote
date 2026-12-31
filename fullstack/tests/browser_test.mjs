@@ -365,6 +365,30 @@ test("an agent gives a ticket to another one, and the heading takes over from a 
   await context.close();
 });
 
+test("commands of different buttons arrive in the order of the clicks", async () => {
+  const { page, problems, context } = await person("ada", "/tickets/t1");
+  const statuses = [];
+  page.on("response", (response) => response.url().endsWith("/_command") && statuses.push(response.status()));
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+  let sent = 0;
+  await page.route("**/_command", async (route) => {
+    if (sent++ === 0) await released;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Assign to me" }).click();
+  await page.getByRole("button", { name: "Close ticket" }).click();
+  /* Time for a command that does not wait its turn to go out. */
+  await page.waitForTimeout(200);
+  release();
+  await until(async () => statuses.length === 2, "both commands");
+  await until(async () => (await page.locator("dd").first().textContent()) === "Closed", "closing");
+  assert.deepEqual(statuses, [200, 200]);
+  assert.equal(await assignee(page).textContent(), "Ada");
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
 test("the keyboard keeps its place through every command, sent or refused", async () => {
   const { page, problems, context } = await person("ada", "/tickets/t1");
   const focused = () => page.evaluate(() => document.activeElement.textContent);
