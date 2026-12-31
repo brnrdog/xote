@@ -378,7 +378,7 @@ The lunch poll needed an overlay and an effect because `run` did nothing while a
 - **A refusal does not stop the others; no reply, or a fault, does.** After a refusal the server is known to be well. Without a reply, a command sent afterwards could overtake the first.
 - **One `state` for all of them**: `Sending` until the last has settled, then the last failure if there was one. A refusal in the middle is therefore told late, and never lost.
 - **Rejected: only the latest counts** (`~whenBusy=#replace`). Right for a vote, wrong for "assign, then close", and one more thing to choose.
-- **Gave up.** Commands that wait are lost when the page is loaded anew. Buttons are not marked `aria-disabled` while sending but `aria-busy`, since they work.
+- **Gave up.** Commands that wait are lost when the page is loaded anew or left, though they showed as done (entry 58). Buttons are not marked `aria-disabled` while sending but `aria-busy`, since they work.
 
 ## 53. The kit hashes passwords, and does not sign people in
 
@@ -393,7 +393,7 @@ An app that gave only the role as `~key` let an old tab act as the next person, 
 `workspaces` in `package.json` is the one list of patterns. `scripts/packages.mjs` finds the packages by it, and the build, the check and the tests use that. The root `rescript.json` has to name each package, because the compiler reads nothing else; the build says which one is missing. The modules with rules are named in their own package's `package.json`, under `domain`, and a package with screens that names none fails the check.
 
 - **Rejected: finding rules by a naming pattern.** It would give a file's name a meaning.
-- **Rejected: a command that creates an app.** Copying a directory and following messages took six steps, each reported when it was left out: copy, rename the packages, list them, `npm install`, and change the `open` and the path in the server's `Main.res`.
+- **Rejected: a command that creates an app.** Copying a directory and following messages took six steps, each reported when it was left out: copy, rename the packages, list them, `npm install`, and change the `open` and the path in the server's `Main.res`. Review 5d found a seventh thing that nothing reported, the name of the database file; now the check does.
 
 ## 56. The lunch poll is the second example
 
@@ -402,6 +402,32 @@ A newcomer wrote it. It fills the gap between the guestbook and the desk, and it
 ## 57. The codecs stay long
 
 85 of the poll's 104 lines in `Api.res` are codecs. A codec from a tuple and a mapping function would be much shorter. It would put values on the wire without names, and two fields of one type could be swapped without a compile error or a readable log. A generator or a PPX would be the real answer, and is more than this proof of concept should carry.
+
+## 58. Losing commands that wait is said, not prevented
+
+Review 5d reloaded the page with a vote waiting: it had shown, and was gone. The kit could ask before leaving (`beforeunload`). It does not, because the page also reloads by itself when somebody else has signed in, and a person who answered "stay" would keep the screen of the one before. Telling the two apart is more code than the case deserves. It is under "Limits" and in `Action.res`.
+
+## 59. The poll's example data
+
+`Demo.res` holds all of it, and one call in `Main.res` uses it. The names and the password are printed at every start, as the desk does. At a start on which the day has no places, two are proposed, by way of the ordinary command.
+
+A withdrawn place therefore stays away as long as another is left. Only when **all** of a day's places were withdrawn does the next start add the two again. To avoid that too, the database would have to remember which days had their examples, in a table that serves nothing else. A day that begins while the server runs starts empty.
+
+## Findings of review 5d
+
+It passed with nothing blocking. These are its minor findings.
+
+| Finding | Outcome |
+|---|---|
+| 1 commands that wait are lost with the page | Said, not prevented: entry 58 |
+| 2 a copy of the poll uses its database | Fixed: `npm run check` wants `data/<name>.sqlite`, and step 2 names it. A violation is planted |
+| 3 voting and withdrawing overtake each other | Fixed: one action. Browser test |
+| 4 the guestbook deletes what was typed while sending | Fixed: it empties the field only if it still holds what was sent. Browser test |
+| 5 midnight | The comment in `Main.res` says what an open page shows |
+| 6 a decoder or view that throws locks its action | Fixed, with a unit test. An error that cannot be decoded is `NotDone`. When showing the answers throws, the command keeps its own outcome, since `NotDone(Denied(Failed(…)))`, as the review proposed, would tell the person that a change which was made was not. The fault is in the console |
+| 7 what is dropped, in the README | Corrected |
+| 8 a repeated command that is no mistake | Said in `Action.res` |
+| 9 buttons with the same name | Fixed: "Vote for Noodle bar" |
 
 ## Findings of review 5a
 

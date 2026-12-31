@@ -28,21 +28,8 @@ let find = (db, sql, value) =>
 let byId = (db, id) => db->find("SELECT * FROM people WHERE id = ?", id)
 let byName = (db, name) => db->find("SELECT * FROM people WHERE name = ?", name)
 
-/* People to try the app with. Does nothing once there is anybody. */
-let seed = db =>
-  if db->Sqlite.rows("SELECT id FROM people LIMIT 1", []) == [] {
-    [("ada", "Ada"), ("ben", "Ben"), ("cleo", "Cleo")]->Array.forEach(((id, name)) =>
-      db->Sqlite.write(
-        "INSERT INTO people (id, name, password_hash) VALUES (?, ?, ?)",
-        [String(id), String(name), String(Password.hash("demo"))],
-      )
-    )
-    Console.log(`Added Ada, Ben and Cleo. Everybody's password is "demo".`)
-  }
-
 let make = db => {
   db->Sqlite.migrate(~context="people", migrations)
-  seed(db)
   let sessions = Session.sqlite(db)
 
   let signIn = async (request, field) => {

@@ -1,6 +1,6 @@
 # Report: fullstack Xote, a proof of concept
 
-This is the handover of an agent run that designed, built and reviewed fullstack support for Xote. It can be read on its own. It was written before the last review and the final audit; [Open findings](#open-findings) says what that leaves open.
+This is the handover of an agent run that designed, built and reviewed fullstack support for Xote. It can be read on its own. It was written before the final audit; [Open findings](#open-findings) says what that leaves open.
 
 ## The idea
 
@@ -18,11 +18,11 @@ Everything is in [`fullstack/`](../../fullstack/), outside Xote's `src/`.
 
 | Part | What | Lines of source |
 |---|---|---|
-| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,274 and 1,211 |
+| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,289 and 1,211 |
 | `contexts/ticketing`, `contexts/accounts`, `app` | The support desk: tickets, roles, filters, forms, live updates | 1,406, 192 and 185 |
-| `examples/minimal` | A guestbook, the starting point to copy | 136 |
-| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 530 |
-| `scripts` | Build, boundary check, test runner | 356 |
+| `examples/minimal` | A guestbook, the starting point to copy | 140 |
+| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 560 |
+| `scripts` | Build, boundary check, test runner | 359 |
 
 Lines include comments and interface files, and leave out tests and generated files. A server is `Server.start({app, assets, session, contexts})`.
 
@@ -51,7 +51,7 @@ Sign in as `ada@desk.test` (agent) in one browser and as `carl@example.test` (cu
 | Domain tests without server, DOM or database | Met | `npm run test:domain` |
 | No server code in the client bundle, proven by a check | Met, for modules | `scripts/check-boundaries.mjs` compares the bundler's own list of modules with what is allowed, and searches the text for words only a server has. `tests/boundaries_test.mjs` plants violations. A secret that somebody types into shared code is **not** found |
 | Concurrent SSR requests share no state, proven by a test | Met | 500 renders at once in `Server_test.res`; 400 page loads of four people, and 12 streams with 80 commands, in `server_test.mjs`. Review 3b planted a shared answer to see what a mix-up looks like, and the tests now catch such a plant |
-| README under 10 minutes, and a short `AGENTS.md` | Met, by count | About 2,100 words, a third of them in tables. No person has timed it |
+| README under 10 minutes, and a short `AGENTS.md` | Met, by count | About 2,500 words, a third of them in tables. No person has timed it |
 | Newcomer test | Met, three times | [Below](#the-newcomer-tests) |
 | Honest comparison, and what production needs | Met, as far as we can judge ourselves | [Below](#compared-with-the-usual-approaches) |
 
@@ -78,7 +78,7 @@ Each newcomer was a new agent with a clone and one task, and no other context. T
 - *Read:* about 45 files, for an app of 14 source and configuration files.
 - *Wrote:* 909 lines, of which it called some 300 ceremony. It edited five existing files to add one app.
 - *Went wrong:* a second click while the first was being sent was lost, silently. It had to copy the password code. Two scripts had lists of files by hand, and leaving an app out of them gave no message.
-- *Changed because of it:* the commands of an action are sent in order; the kit hashes passwords; the build, the check and the tests find packages by themselves. The poll is 842 lines now. **Starting an app is still six steps**, but each one that is left out is named, which was tried by copying the guestbook.
+- *Changed because of it:* the commands of an action are sent in order; the kit hashes passwords; the build, the check and the tests find packages by themselves. The poll was 842 lines after that. **Starting an app is still six steps**, but each one that is left out is named, which was tried by copying the guestbook.
 
 ## Decisions most worth questioning
 
@@ -152,18 +152,18 @@ This comes from general knowledge of these tools, not from building the same app
 
 ## Open findings
 
-**Not reviewed yet.** The last review of the server (5a) had two blocking findings: a command could report "done" for something that was refused or not stored, and a form's function ran for visitors although the README said otherwise. Both are answered in `501b7bc`, together with what newcomers 2 and 3 met. No new reviewer has checked that commit, and the final audit has not been run, at the time of writing.
+**Reviewed, and the final audit still to come.** The last review of the server (5a) had two blocking findings: a command could report "done" for something that was refused or not stored, and a form's function ran for visitors although the README said otherwise. Both are answered in `501b7bc`, together with what newcomers 2 and 3 met. A new reviewer checked that commit (5d) and passed it: both are fixed, and nothing was blocking. Its nine minor findings are answered in the commit that carries this sentence, which nobody else has checked. The final audit has not been run at the time of writing.
 
 **Unfinished**
 
 - The guestbook says nothing when the server cannot be reached. Each app words that itself.
 - A change without a command or a form reaches nobody, so the poll shows yesterday until somebody acts.
 - The focus is lost when another person's change removes the focused button. Going back restores the scroll position too early.
-- An open page notices late that its session has expired. Commands that wait are lost on a page load.
+- An open page notices late that its session has expired. Commands that wait are lost on a page load, on signing out and with the tab, although the page had shown them as done.
 - A context where some users have no part has no plain way to say so.
 - `fullstack.md` shows shortened code, and its designs A and B were never built.
 
-**Faked.** Nothing in the behaviour. The people and tickets are example data, with the password `demo`, added at every start while there is no agent.
+**Faked.** Nothing in the behaviour. The people and tickets are example data, with the password `demo`, added at every start while there is no agent. The poll adds its people once, and two places when a day has none at the start.
 
 **Not verified**
 
@@ -175,6 +175,6 @@ This comes from general knowledge of these tools, not from building the same app
 ## How the run went
 
 - All of it was done by agents. The builders were forks of the lead agent and shared its context. Each reviewer and newcomer was a new agent that had not worked on what it checked, and was not given the builder's reasoning. All ran on the same kind of model, so blind spots may be shared.
-- There were 11 reviews and 3 newcomers. Blocking findings came up in five of the reviews: 1a, 1b, 2a, 3a and 5a. A recheck, 1c, asked for two more corrections to the design. What became of each finding is in the decision log.
+- There were 12 reviews and 3 newcomers. Blocking findings came up in five of the reviews: 1a, 1b, 2a, 3a and 5a. A recheck, 1c, asked for two more corrections to the design. What became of each finding is in the decision log.
 - For each default that review 5a could break unnoticed, and for each new behaviour of the last round, the fault was put in on purpose and a test failed: 33 of 33.
 - The work is on a branch. Nothing was merged or published.

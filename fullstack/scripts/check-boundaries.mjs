@@ -139,6 +139,9 @@ export const boundaryProblems = (root) => {
         const other = code.match(/\bexamples\/([\w-]+)/);
         if (other && other[1] !== from.example)
           report(where, code, other.index, `names examples/${other[1]}, which is another app.`);
+        const data = code.match(/\bdata\/([\w-]+)\.sqlite/);
+        if (data && data[1] !== from.example)
+          report(where, code, data.index, `keeps its data in ${data[0]}. Name it data/${from.example}.sqlite, or two apps share one database.`);
       }
 
       if (from.isShared) {

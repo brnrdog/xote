@@ -47,6 +47,16 @@ let commit = (writes: array<write>) =>
     writes->Array.forEach(write => write.writeData())
   })
 
+/* A view or a decoder that throws is a bug of the app. It must not keep an
+   action from settling. */
+let logged = (act, ~orElse) =>
+  switch act() {
+  | result => result
+  | exception error =>
+    Console.error2("Showing the page's data threw.", error)
+    orElse
+  }
+
 let answered = (page, data) => {
   page.internal.answered = data
   prepare(page)
@@ -55,7 +65,7 @@ let answered = (page, data) => {
 let assume = (page, assume) => {
   let assumption = {assume: assume}
   page.internal.assumptions = [...page.internal.assumptions, assumption]
-  commit([prepare(page)])
+  logged(() => commit([prepare(page)]), ~orElse=())
   () =>
     page.internal.assumptions = page.internal.assumptions->Array.filter(other =>
       other !== assumption
@@ -89,7 +99,9 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
     | Done => Done
     | NotDone(problem) => NotDone(problem)
     | Refused(json) =>
-      switch commands.error.decode(json) {
+      switch try commands.error.decode(json) catch {
+      | _ => None
+      } {
       | Some(error) => Refused(error)
       | None =>
         Console.error(
@@ -120,16 +132,17 @@ let action = (page, commands: Commands.t<'command, 'error>): Action.t<'data, 'co
     let forgets = [forget, ...queue->Array.slice(~start=1, ~end=settled)->Array.map(sent => sent.forget)]
     queue->Array.splice(~start=0, ~remove=settled, ~insert=[])
     let next = queue[0]
-    Signal.batch(() => {
+    let settle = () => {
       forgets->Array.forEach(forget => forget())
       /* The assumption goes in any case, also when no answers can replace it. */
-      if !show() {
+      if !logged(show, ~orElse=false) {
         commit([prepare(page)])
       }
       if next->Option.isNone {
         Signal.set(state, worst.contents)
       }
-    })
+    }
+    logged(() => Signal.batch(settle), ~orElse=())
     next->Option.forEach(next => sendFirst(next)->ignore)
     if result == Done && !connection.isLeft() {
       onDone()

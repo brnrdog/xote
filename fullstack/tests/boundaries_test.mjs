@@ -68,6 +68,7 @@ plant("the same as a binding", `${ticketing}/src/Api.res`, append('@val @scope((
 plant("the example's screens on its server", "examples/minimal/shared/rescript.json", depend("guestbook-server"), /cannot depend on server/);
 plant("the example on the app", "examples/minimal/server/rescript.json", depend("ticketing"), /an example uses the kit and its own packages/);
 plant("an example that serves another's files", "examples/minimal/server/src/Main.res", (text) => text.replace("examples/minimal", "examples/lunch"), /names examples\/lunch, which is another app/);
+plant("an example with another's database", "examples/lunch/server/src/Main.res", (text) => text.replace("data/lunch.", "data/desk."), /Name it data\/lunch\.sqlite/);
 plant("a package of nobody", `${ticketing}/rescript.json`, depend("secrets"), /knows no such package/);
 plant("a condition on page.data", `${ticketing}/src/TicketList.res`, append("let f = page =>\n  switch Signal.get(page.data).tickets {\n  | _ => 1\n  }"), /condition on page\.data/);
 plant("the same with an arrow", `${ticketing}/src/TicketList.res`, append("let f = page =>\n  switch page.data->Signal.get {\n  | _ => 1\n  }"), /condition on page\.data/);

@@ -1,14 +1,15 @@
 open Testing.Test
 module Poll = Lunch.Poll
 
-let ada: Poll.person = {id: "ada", name: "Ada"}
-let ben: Poll.person = {id: "ben", name: "Ben"}
+let ada = Demo.ada
+let ben = Demo.ben
 let day = "2026-12-31"
 
 let open_ = () => {
   let db = KitServer.Sqlite.open_(":memory:")
   let _ = People.make(db)
   PollStore.migrate(db)
+  Demo.people(db)
   db
 }
 let does = (db, me, command) => db->PollStore.carryOut(~me, ~day, command)
@@ -61,4 +62,16 @@ test("the next day starts empty, and yesterday's places are closed", () => {
   equal((db->PollStore.read(~me=ada, ~day)).places, [])
   equal(db->PollStore.carryOut(~me=ada, ~day, Vote({placeId: pizza})), Error(PlaceGone))
   equal(db->PollStore.carryOut(~me=ada, ~day, Propose({name: "Pizza"})), Ok())
+})
+
+test("the demo's places come once a day, and a withdrawn one stays away", () => {
+  let db = open_()
+  let names = day => (db->PollStore.read(~me=ada, ~day)).places->Array.map(place => place.name)
+  Demo.places(db, ~day)
+  equal(names(day), ["Noodle bar", "Taco truck"])
+  equal(db->does(ada, Withdraw({placeId: db->id("Noodle bar")})), Ok())
+  Demo.places(db, ~day)
+  equal(names(day), ["Taco truck"])
+  Demo.places(db, ~day="2027-01-01")
+  equal(names("2027-01-01"), ["Noodle bar", "Taco truck"])
 })

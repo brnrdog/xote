@@ -21,8 +21,12 @@ module Content = {
     let read = field => View.Ref.peek(field)->Option.mapOr("", value)
     let submit = event => {
       preventDefault(event)
-      action.run({name: read(name), text: read(text)}, ~onDone=() =>
-        View.Ref.peek(text)->Option.forEach(setValue(_, ""))
+      let sent = read(text)
+      action.run({name: read(name), text: sent}, ~onDone=() =>
+        /* What was typed in the meantime stays. */
+        if read(text) == sent {
+          View.Ref.peek(text)->Option.forEach(setValue(_, ""))
+        }
       )
     }
     /* Off until the script runs: nobody receives the form if the browser sends it. */

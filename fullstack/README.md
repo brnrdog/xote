@@ -25,13 +25,13 @@ There are three apps here, from small to large:
 | | Shows | Start it with |
 | --- | --- | --- |
 | [`examples/minimal`](./examples/minimal), a guestbook | A query, a command and a screen. No sign-in, no storage | `npm run example minimal` |
-| [`examples/lunch`](./examples/lunch), a poll | Names and passwords, SQLite, and votes that show at once. One context | `npm run example lunch` |
+| [`examples/lunch`](./examples/lunch), a poll | Names and passwords, SQLite, and votes that show at once. One context. Sign in as Ada, Ben or Cleo, password `demo` | `npm run example lunch` |
 | The support desk | Two contexts, roles, filters, forms with shared validation | `npm start` |
 
 ## Start your own app
 
 1. Copy the directory `examples/minimal`, or `examples/lunch` if people sign in, to `examples/<name>`.
-2. Give it names of its own: `name` in its two `package.json`, and `name`, `namespace` and the other package's name in its two `rescript.json`. Its server has an `open` and the path in `assets` to change with them.
+2. Give it names of its own: `name` in its two `package.json`, and `name`, `namespace` and the other package's name in its two `rescript.json`. Its `Main.res` has an `open`, the path in `assets` and, in the poll, the file in `data/` to change with them.
 3. Add both names to `dependencies` in the root [`rescript.json`](./rescript.json).
 4. `npm install`, then `npm run example <name>`.
 
@@ -154,7 +154,7 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 - **Focus.** A new screen gets the focus, on its outermost element.
 - **Streams.** Each visible tab has one, `GET /_live`. A hidden tab closes its own. A broken stream is opened again; until then `page.status` is `Offline`.
 - **Reloads.** Each page carries a stamp: the version of the app, and who is signed in. When the person changes, it reloads. After a deploy it says so and waits: typed text stays, commands are refused, and the next link loads the new version.
-- **Sending.** What `run` is given while a command is on its way shows at once and is sent after it. The same command twice in a row is sent once. A refusal does not stop those that wait. If no reply comes they are dropped, and the person is told that the change may have been made.
+- **Sending.** What `run` is given while a command is on its way shows at once and is sent after it. The same command twice in a row is sent once. A refusal does not stop those that wait. When the server does not reply, fails or has a new version, they are dropped and the person is told. When the page goes they are dropped too, and nobody is told.
 
 ## How to add…
 
@@ -182,8 +182,9 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 - A change made outside a command or a form is shown to nobody until the next one. That includes a new day.
 - A lock on the database, or hashing a password, stops the whole process while it lasts.
 - Nothing limits streams per person, or how often a password is guessed. An open page notices late that its session has expired.
+- **A reload, signing out or closing the tab loses commands that wait** for the one before them, although the page has shown them as done. The one on its way arrives or not, as with any page.
 - Over plain `http`, signing in works on `localhost` only: a browser drops the `Secure` cookie.
-- **While there is no agent, example accounts** with the password `demo` are added at every start. Take `Seed.fill` out of `Main.res` before anybody else can reach the server.
+- **While there is no agent, example accounts** with the password `demo` are added at every start. Take `Seed.fill` out of `Main.res` before anybody else can reach the server, and `Demo.fill` out of the poll's.
 - A webhook, a download or a health check needs a function of your own around `Server.make(config)`, given to `NodeHttp.serve`.
 - Any host name is accepted. On a private network and without sign-in, another site could use that (DNS rebinding).
 - A failed promise that nobody waits for ends the process.

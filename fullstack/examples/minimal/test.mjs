@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { after, afterEach, test } from "node:test";
-import { example, loadPlaywright, startServer, stopServers, until, watch, xoteWarnings } from "../../tests/harness.mjs";
+import { example, holdCommands, loadPlaywright, startServer, stopServers, until, watch, xoteWarnings } from "../../tests/harness.mjs";
 
 const app = example(import.meta.dirname);
 const chromium = loadPlaywright()?.chromium;
@@ -67,6 +67,15 @@ test("what one person signs, another one sees", inBrowser, async () => {
   await page.getByRole("button", { name: "Sign" }).click();
   for (const page of pages) await page.getByText("Ada: Hello").waitFor();
   await until(async () => (await page.getByLabel("Text").inputValue()) === "", "an empty field");
+
+  const release = await holdCommands(page);
+  await page.getByLabel("Text").fill("Again");
+  await page.getByRole("button", { name: "Sign" }).click();
+  await page.getByLabel("Text").fill("half ty");
+  release();
+  await page.getByText("Ada: Again").waitFor();
+  assert.equal(await page.getByLabel("Text").inputValue(), "half ty");
+
   await other.reload();
-  assert.deepEqual(await other.locator("li").allTextContents(), ["Ada: Hello"]);
+  assert.deepEqual(await other.locator("li").allTextContents(), ["Ada: Hello", "Ada: Again"]);
 });

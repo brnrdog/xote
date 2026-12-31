@@ -29,17 +29,16 @@ module Place = {
   @xote.component
   let make = (
     ~page: Kit.Page.t<Poll.t>,
-    ~vote: Kit.Action.t<Poll.t, Poll.command, Poll.error>,
+    ~action: Kit.Action.t<Poll.t, Poll.command, Poll.error>,
     ~id: string,
     ~isLive: Signal.t<bool>,
     ~heading: View.Ref.t,
   ) => {
-    let withdrawal = page->Kit.Page.action(Api.commands)
     let read = (fn, ~orElse) =>
       Signal.get(page.data).places->Array.find(place => place.id == id)->Option.mapOr(orElse, fn)
     let isMine = Computed.make(() => read(place => place.hasMyVote, ~orElse=false))
     let withdraw = () =>
-      withdrawal.run(Withdraw({placeId: id}), ~onDone=() =>
+      action.run(Withdraw({placeId: id}), ~onDone=() =>
         View.Ref.peek(heading)->Option.forEach(focus)
       )
     <div class={() => Signal.get(isMine) ? "place mine" : "place"}>
@@ -51,6 +50,7 @@ module Place = {
       <span class="count"> {read(place => votes(Poll.votes(place)), ~orElse="")} </span>
       <button
         type_="button"
+        ariaLabel={() => `Vote for ${read(place => place.name, ~orElse="")}`}
         disabled={() => !Signal.get(isLive)}
         attrs=[
           (
@@ -60,7 +60,7 @@ module Place = {
         ]
         onClick={_ =>
           if !Signal.peek(isMine) {
-            vote.run(Vote({placeId: id}), ~assume=Poll.voted(_, id))
+            action.run(Vote({placeId: id}), ~assume=Poll.voted(_, id))
           }}
       >
         {"Vote"}
@@ -68,13 +68,13 @@ module Place = {
       <button
         type_="button"
         class="plain"
+        ariaLabel={() => `Withdraw ${read(place => place.name, ~orElse="")}`}
         disabled={() => !Signal.get(isLive)}
         hidden={() => Poll.check(Signal.get(page.data), Withdraw({placeId: id}))->Result.isError}
         onClick={_ => withdraw()}
       >
         {"Withdraw"}
       </button>
-      <Kit.Outcome state=withdrawal.state refused=words />
     </div>
   }
 }
@@ -108,8 +108,9 @@ module Propose = {
 module Content = {
   @xote.component
   let make = (~page: Kit.Page.t<Poll.t>) => {
-    /* One for all places, so that votes are sent in the order they were clicked. */
-    let vote = page->Kit.Page.action(Api.commands)
+    /* One for all places, for voting and withdrawing, so that commands are sent in
+       the order of the clicks. */
+    let action = page->Kit.Page.action(Api.commands)
     let heading = View.Ref.make()
     let ids = page->Kit.Page.select(poll => poll.places->Array.map(place => place.id))
     /* Off until the script runs: nobody receives a command before that. */
@@ -132,11 +133,11 @@ module Content = {
         <View.For
           each={MaybeSignal.reactive(ids)}
           by={id => id}
-          render={id => <li> <Place page vote id isLive heading /> </li>}
+          render={id => <li> <Place page action id isLive heading /> </li>}
         />
       </ul>
       /* Not in the row: a refused vote is most often for a place that has gone. */
-      <Kit.Outcome state=vote.state refused=words />
+      <Kit.Outcome state=action.state refused=words />
       <Propose page isLive />
     </main>
   }

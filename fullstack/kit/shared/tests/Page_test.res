@@ -219,6 +219,49 @@ testAsync("an assumption that throws is left out, and the action still settles",
   equal(Signal.peek(action.state), Done)
 })
 
+testAsync("a decoder or a view that throws does not lock the action", async () => {
+  let (connection, replies) = byHand()
+  let page = Page.make({who: None, n: 0}, connection)
+  let action = page->Page.action({
+    ...commands,
+    error: {...Codec.string, decode: _ => JsError.throwWithMessage("a bug in the app")},
+  })
+  let reply = async (outcome, show) => {
+    (replies->Array.shift->Option.getOrThrow)((outcome, show))
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+  let assume = data => {...data, who: Some("Ada")}
+
+  action.run(1, ~assume)
+  await reply(Connection.Refused(String("no")), () => false)
+  equal(Signal.peek(action.state), NotDone(Denied(Failed("this browser"))))
+
+  /* Showing the answers throws, and the next command goes out all the same. */
+  action.run(1, ~assume)
+  action.run(2)
+  await reply(Done, () => JsError.throwWithMessage("a bug in the app"))
+  equal(Signal.peek(page.data), {who: None, n: 0})
+  equal(Array.length(replies), 1)
+  await reply(Done, () => false)
+  equal(Signal.peek(action.state), Done)
+
+  /* So does a part of the view, with the assumption and without it. */
+  Effect.run(() => {
+    if Signal.get(page.data).who != None {
+      JsError.throwWithMessage("a bug in the app")
+    }
+    None
+  })
+  action.run(1, ~assume)
+  equal(Array.length(replies), 1)
+  await reply(Done, () => {
+    Page.commit([page->Page.answered({who: Some("Ben"), n: 1})])
+    true
+  })
+  equal(Signal.peek(action.state), Done)
+})
+
 let name = {Query.name: "name", input: Codec.string, output: Codec.string}
 
 test("needs are a value, and a question asked twice is sent once", () => {
