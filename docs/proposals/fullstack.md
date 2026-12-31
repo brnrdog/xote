@@ -1004,7 +1004,7 @@ is part of the domain. After the first attempt to send, the form shows its
 messages as the user types, and `decide` calls the same function on the server.
 Every button that sends a command is a `TicketForm.Button`. It is disabled until
 the page is live, since nobody else could receive the form. While a command is on
-its way it is `aria-disabled` only, because a disabled button loses the focus. A search is a plain `GET` form and works without a script.
+its way it is only marked `aria-busy`: it still works, and a disabled button would lose the focus. A search is a plain `GET` form and works without a script.
 
 **Embedding.** Answers go in `<script type="application/json">` with every `<`
 written as `\u003c`. It is data and never executes, so the page has a
