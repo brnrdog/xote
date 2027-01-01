@@ -17,6 +17,7 @@ ul { list-style: none; margin: 1rem 0; padding: 0; }
 .quiet { color: #5b6472; font-size: .9rem; margin: 0; }
 .stack { display: grid; gap: .5rem; justify-items: start; margin-top: 1rem; }
 .propose { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.propose .field { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .propose input { flex: 1 1 10rem; min-width: 0; }
 .outcome { color: #a4262c; margin: 0; flex-basis: 100%; }
 .outcome:empty { display: none; }

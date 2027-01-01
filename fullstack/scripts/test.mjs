@@ -43,6 +43,7 @@ step("Boundaries and bundles", process.execPath, "scripts/check-boundaries.mjs")
 domain();
 tests("Stores and servers", testsOf(packages.filter(({ isShared }) => !isShared)));
 tests("The checks themselves", ["tests/boundaries_test.mjs", "tests/bundle_test.mjs"]);
+tests("Listening, and new apps", ["tests/listening_test.mjs", "tests/new_test.mjs"]);
 tests("The examples, whole and in the browser", examples.flatMap(testsOfExample));
 
 const without = packages.filter(({ tests, example }) => tests.length === 0 && !example).map(({ path }) => path);

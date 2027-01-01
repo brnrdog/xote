@@ -33,17 +33,22 @@ The apps are in `examples/`, from small to large. `kit/` is what they are built 
 
 ## Start your own app
 
-1. Copy the directory `examples/minimal`, or `examples/lunch` if people sign in, to `examples/<name>`.
-2. Give it names of its own: `name` in its two `package.json`, and `name`, `namespace` and the other package's name in its two `rescript.json`. Its `Main.res` has an `open`, the path in `assets` and, in the poll, the file in `data/` to change with them.
-3. Add both names to `dependencies` in the root [`rescript.json`](./rescript.json).
-4. `npm install`, then `npm run example <name>`.
+```bash
+npm run new todo-list
+```
 
-The build and `npm run check` name whichever of these you forget. They and `npm test` find packages and tests by themselves.
+```bash
+npm run dev todo-list
+```
+
+The first makes `examples/todo-list`, an app that runs: the guestbook, with your name in place of its own. `npm run new todo-list lunch` starts from the poll instead, if people sign in or something is stored. It copies the files, adds the two packages to [`rescript.json`](./rescript.json) and runs `npm install`. That is all it does: the files are ordinary ones, to read, change and commit. [`scripts/new.mjs`](./scripts/new.mjs) is short.
+
+To remove an app, delete its directory and its two lines in `rescript.json`, and run `npm install`. The build and `npm run check` name whatever does not fit together.
 
 This is the guestbook's server:
 
 ```rescript
-let guestbook = () => {
+let context = () => {
   let entries = ref([])
   Server.context(
     ~answers=[Server.answer(Api.entries, async (_, ()) => Ok(entries.contents))],
@@ -57,13 +62,13 @@ Server.start({
   app: App.app, /* which address shows which screen; shared with the browser */
   assets: "examples/minimal/shared/dist", /* what Vite built */
   session: Session.none, /* who is asking */
-  contexts: [guestbook()], /* what the app answers and does */
+  contexts: [context()], /* what the app answers and does */
 })
 ```
 
 For sign-in, give `Session.make` in place of `Session.none`, as [`People.res`](./examples/lunch/server/src/People.res) of the poll does. When a context has its own word for a user, `context->Server.actingAs(user => …)` translates.
 
-[`App.res`](./examples/minimal/shared/src/App.res) of the guestbook is a whole screen: `Kit.Screen.make(~title, ~needs, ~view)`, where `needs` are the questions the server answers, and a form that sends a command with `page->Kit.Page.action(Api.commands)`. No code of an app loads, caches or refreshes anything.
+[`App.res`](./examples/minimal/shared/src/App.res) of the guestbook is a whole screen: `Kit.Screen.make(~title, ~needs, ~view)`, where `needs` are the questions the server answers, and a `Kit.Form` that sends a command with `page->Kit.Page.action(Api.commands)`. No code of an app loads, caches or refreshes anything.
 
 ### What `Server.start` does for you
 
@@ -108,6 +113,7 @@ Each directory is a package, and the compiler refuses what is not among its depe
 | **Screen** | A title, needs, and a view that is called only with data |
 | **Page** | What a view receives. Read text from `page.data`, and conditions from `page->Page.select(…)` |
 | **Action** | One button's or form's line to the server: `state`, and `run(command, ~assume, ~onDone)`. It sends one command at a time, in order |
+| **Form** | `Kit.Form`, with `Form.Field`, `Form.Choice` and `Form.Button`. What is typed or chosen is in signals of your own. They keep what was entered before the script ran, and hold buttons back until then |
 | **Context** | On the server, one value: `Server.context(~answers, ~commands, ~routes)`. The functions of answers and commands get the actor, who is signed in |
 | **Route** | `Server.publicPost(path, …)`: an HTML form that is answered with a page. Anybody can send it. For signing in and out, or a contact form |
 | **Session** | Who is asking. `Session.make` takes a store, how to find a user, and that user's rights as text |
@@ -174,6 +180,8 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 - **The `.mjs` tests** write commands as JSON: run them.
 
 **Something only some may see.** A codec does not know who is asking, so what they may not see has to be out of the answer before. Best have two types, one as stored and one for the query to answer with, without that field. Then a forgotten filter does not compile; with one type nothing notices. Mind what gives it away too, such as the time of the last change.
+
+**A form.** A signal per field, a `Kit.Form` whose `onSubmit` calls `action.run`, and a `Kit.Outcome` for what went wrong. `App.res` of the guestbook is the shortest, `NewTicket.res` of the desk has a message at each field. Give `state` to the fields and they cannot be changed while the command is on its way, so that `onDone` can empty them. Signing in is a plain `<form method="post">`, since it has to work without a script.
 
 **A screen.** A module with `let screen = Kit.Screen.make(…)`, named under `public` in the context's `rescript.json`, and a line in `App.res`.
 

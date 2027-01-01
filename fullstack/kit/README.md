@@ -9,6 +9,7 @@ Two private packages, not published. They know nothing about the apps in `exampl
 | `Codec`, `Query`, `Commands` | Declaring what travels |
 | `Needs`, `Screen`, `App` | Declaring what is shown, and where |
 | `Page`, `Action`, `Outcome` | Inside a view: data, sending, and saying why it did not work |
+| `Form` | The parts of a form that sends a command: `Field`, `Input`, `Choice`, `Button` |
 | `Denied`, `Location`, `Connection` | Types an app meets on the way |
 | `Client` | The browser's `main` calls `Client.start(app)` |
 | `Wire`, `Answers`, `Reuse`, `Shape`, `Browser` | Inside |

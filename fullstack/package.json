@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "example": "node scripts/example.mjs",
     "dev": "node scripts/dev.mjs",
+    "new": "node scripts/new.mjs",
     "test": "node scripts/test.mjs",
     "test:domain": "node scripts/test.mjs --domain",
     "check": "node scripts/check-boundaries.mjs"

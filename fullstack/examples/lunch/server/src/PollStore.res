@@ -1,7 +1,7 @@
 /* The places and votes of each day. */
 
 open KitServer
-module Poll = Lunch.Poll
+module Poll = LunchApp.Poll
 
 /* The primary key of `votes` is what gives everybody one vote a day. */
 let migrations = [

@@ -18,12 +18,12 @@ Everything is in [`fullstack/`](../../fullstack/), outside Xote's `src/`.
 
 | Part | What | Lines of source |
 |---|---|---|
-| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,350 and 1,241 |
-| `examples/minimal` | A guestbook, the starting point to copy | 134 |
-| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 511 |
-| `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 463 |
-| `examples/desk` | The support desk, the test application: tickets, roles, filters, forms, live updates, in two contexts | 1,633 |
-| `scripts` | Build, boundary check, test runner, `npm run dev` | 434 |
+| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,570 and 1,241 |
+| `examples/minimal` | A guestbook, the starting point to copy | 115 |
+| `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 495 |
+| `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 459 |
+| `examples/desk` | The support desk, the test application: tickets, roles, filters, forms, live updates, in two contexts | 1,536 |
+| `scripts` | Build, boundary check, test runner, `npm run dev`, `npm run new` | 530 |
 
 Lines include comments and interface files, and leave out tests, styles, generated files and JSON. A server is `Server.start({app, assets, session, contexts})`.
 
@@ -79,7 +79,7 @@ Each newcomer was a new agent with a clone and one task, and no other context. T
 - *Read:* about 45 files, for an app of 14 source and configuration files.
 - *Wrote:* 909 lines, of which it called some 300 ceremony. It edited five existing files to add one app.
 - *Went wrong:* a second click while the first was being sent was lost, silently. It had to copy the password code. Two scripts had lists of files by hand, and leaving an app out of them gave no message.
-- *Changed because of it:* the commands of an action are sent in order; the kit hashes passwords; the build, the check and the tests find packages by themselves. The poll was 842 lines after that. **Starting an app is still six steps**, but each one that is left out is named, which was tried by copying the guestbook.
+- *Changed because of it:* the commands of an action are sent in order; the kit hashes passwords; the build, the check and the tests find packages by themselves. The poll was 842 lines after that. Starting an app was still six steps then. Now it is `npm run new`.
 
 ## Decisions most worth questioning
 
@@ -102,6 +102,7 @@ The full log is [`fullstack-decisions.md`](./fullstack-decisions.md), and the de
 - **Bugs in Xote may be fixed if they block this work.** Two were.
 - **A chat example and a watch mode** were asked for: `examples/chat` and `npm run dev`. So was moving the support desk, which used to be in `contexts/` and `app/`, to `examples/desk`. The reviews name the old places.
 - **Shorter codecs**, after asking about Sury. The apps lost some 260 lines, and the kit gained 61.
+- **Less wiring.** `Kit.Form` took over what every form repeated, and `npm run new` makes a new app. Decisions 66 and 67.
 - **Setting up a server should be simpler.** This gave `Server.start`. The lines the desk writes for its server, storage of accounts and Vite went from 462 to 203 at that point.
 - **Scaling is put off** (decision 63). It is under [Before production](#before-production).
 

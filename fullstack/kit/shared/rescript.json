@@ -14,6 +14,7 @@
         "Page",
         "Action",
         "Outcome",
+        "Form",
         "Screen",
         "App",
         "Location",

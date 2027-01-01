@@ -1,5 +1,5 @@
 open Testing.Test
-module Poll = Lunch.Poll
+module Poll = LunchApp.Poll
 
 let ada = Demo.ada
 let ben = Demo.ben

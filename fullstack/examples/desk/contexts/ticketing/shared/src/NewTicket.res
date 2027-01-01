@@ -17,19 +17,18 @@ module Form = {
     let {state} = action
     let subject = Signal.make("")
     let text = Signal.make("")
-    let priority = View.Ref.make()
+    let priority = Signal.make(Ticket.Normal)
     /* One id for this form, however often it is sent. */
     let id = Lazy.make(newId)
     let draft = () => {
       Ticket.subject: Signal.get(subject),
       text: Signal.get(text),
-      priority: TicketForm.PriorityChoice.chosen(priority)->Option.getOr(Normal),
+      priority: Signal.get(priority),
     }
     /* Problems show once the person has tried to send. */
     let hasTried = Signal.make(false)
     let problems = Computed.make(() => Signal.get(hasTried) ? Ticket.draftProblems(draft()) : [])
-    let submit = event => {
-      TicketForm.preventDefault(event)
+    let submit = () => {
       Signal.set(hasTried, true)
       if Signal.peek(problems) == [] {
         let ticketId = Lazy.get(id)
@@ -38,21 +37,28 @@ module Form = {
         )
       }
     }
-    <form class="stack" onSubmit=submit>
-      <TicketForm.Field
-        name="subject" label="Subject" text=subject field=Subject problems state rows=1
+    <Kit.Form class="stack" onSubmit=submit>
+      <Kit.Form.Field
+        label="Subject"
+        name="subject"
+        text=subject
+        state
+        problem={() => Signal.get(problems)->TicketText.problem(Subject)}
       />
-      <TicketForm.Field
-        name="text" label="What is the problem?" text field=Text problems state rows=6
+      <Kit.Form.Field
+        label="What is the problem?"
+        name="text"
+        text
+        state
+        problem={() => Signal.get(problems)->TicketText.problem(Text)}
+        rows=6
       />
-      <div class="field">
-        <TicketForm.PriorityChoice
-          id="priority" label="Priority" element=priority initial=Normal
-        />
-      </div>
-      <TicketForm.Button label="Open ticket" state />
+      <Kit.Form.Choice
+        label="Priority" name="priority" choices=TicketText.priorities chosen=priority
+      />
+      <Kit.Form.Button label="Open ticket" state />
       <Kit.Outcome state refused=TicketText.error />
-    </form>
+    </Kit.Form>
   }
 }
 
@@ -61,6 +67,7 @@ module Content = {
   let make = (~page: Kit.Page.t<Ticket.people>) =>
     <main>
       <h1> {"New ticket"} </h1>
+
       /* Fixed for this page: it is loaded again when somebody else signs in. */
       {switch Signal.peek(page.data).me {
       | Customer(_) => <Form page />

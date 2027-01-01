@@ -1,6 +1,6 @@
 {
   "name": "lunch",
-  "namespace": "Lunch",
+  "namespace": "LunchApp",
   "sources": [
     { "dir": "src", "public": ["Poll", "Api", "App"] },
     { "dir": "tests", "type": "dev" }

@@ -10,6 +10,7 @@ npm test                # everything, about a minute
 npm run test:domain     # rules, codecs, pages: seconds
 npm run check           # boundaries and bundle, after `npm run build`
 npm run example desk    # or minimal, lunch, chat
+npm run new todo-list   # a new app, from the guestbook; add `lunch` for one with sign-in
 npm run dev desk        # the same, and rebuilds and restarts after each change
 ```
 
@@ -21,7 +22,7 @@ In a small app everything is in `examples/<name>/shared` and `examples/<name>/se
 
 - Rules of a context: `contexts/<name>/shared/src/<Thing>.res`. Data and pure functions only.
 - Its contract: `Api.res` and `…Codec.res` beside it. Its words: `…Text.res`. Its addresses: `…Url.res`.
-- Its screens: beside those. What its forms share: `TicketForm.res`.
+- Its screens: beside those.
 - Its server side: `contexts/<name>/server/src/Service.res`, whose `make` returns a `Server.context`, and `…Store.res`.
 - Which address shows which screen: `shared/src/App.res`. Which contexts the server has, and how they meet: `server/src/Wiring.res`.
 - What the server does by itself: the table in the README, under "What `Server.start` does for you".
@@ -31,7 +32,7 @@ In a small app everything is in `examples/<name>/shared` and `examples/<name>/se
 
 ## Rules
 
-`npm run check` checks 1, 2 and 4, and catches the common forms of breaking 3 and 5. Nothing checks the others. All but 8 hold for any app on the kit; 8 is about the desk's forms.
+`npm run check` checks 1, 2 and 4, and catches the common forms of breaking 3 and 5. Nothing checks the others. They hold for any app on the kit.
 
 1. A context does not refer to another context. What it needs from outside is an argument, passed in `Wiring.res`.
 2. A domain module uses no clock, signal, kit or binding. They are listed under `domain` in the `package.json` of their package.
@@ -40,7 +41,7 @@ In a small app everything is in `examples/<name>/shared` and `examples/<name>/se
 5. In JSX, an `if` or `switch` reads a `page->Page.select(…)`, never `page.data`, which would wipe a half-typed form at the next change. Text and attributes read `page.data`.
 6. Forms go outside conditions that can change while the page is open. To make one disappear use `hidden`, and not while it holds text or a message. A condition on who is signed in is fine, since the page reloads when that changes: `NewTicket.res` leaves the form out for agents, and so should anything one role must not see.
 7. The root of a row in `View.For` is an element: `<li> <Row /> </li>`.
-8. A field's `value` is not bound to a signal. Use `TicketForm.Field` for text and `TicketForm.Choice` for one of a few. `TicketForm.Button` is for whatever sends a command.
+8. A field's `value` is not bound to a signal: that wipes what was typed before the script ran. Use `Kit.Form.Field` for text and `Kit.Form.Choice` for one of a few, which take a signal and do not. `Kit.Form.Button` is for whatever sends a command, in a form or not.
 9. Reading is `Async`, and the kit does it: declare needs. A command is a plain promise: use `Page.action`, with one action for commands that have to arrive in order. Do not start one from a computed or an effect: it runs again whenever something it reads changes, and would send again.
 10. A function in `Server.answer` or `Server.commands` never runs for a visitor. It still has to check what this actor may see. `Server.publicAnswer` and `Server.publicPost` run for anybody: say why where you use the first.
 11. The server decides. What the browser hides or assumes comes from the same `decide`.

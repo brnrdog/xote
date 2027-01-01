@@ -36,6 +36,7 @@ const signIn = async (browser, url, name, path = "/tickets") => {
   return { page, context, problems };
 };
 const person = (name, path) => signIn(browser, server.url, name, path);
+const chosen = (select) => select.locator("option:checked").textContent();
 const assignee = (page) => page.locator("#assignee");
 /* Holds the page's script until `release` is called. */
 const holdScript = async (page) => {
@@ -423,7 +424,7 @@ test("the keyboard keeps its place through every command, sent or refused", asyn
   await frames();
   assert.equal(await focused(), "Assign");
   /* The choices stay, so the one made cannot turn into another. */
-  assert.equal(await page.getByLabel("Assign to", { exact: true }).inputValue(), "grace");
+  assert.equal(await chosen(page.getByLabel("Assign to", { exact: true })), "Grace");
 
   const release = await holdCommands(page);
   const reply = page.getByLabel("Reply", { exact: true });
@@ -553,7 +554,7 @@ test("a customer picks a priority, an agent changes it, and the list is filtered
   const carl = await person("carl", "/tickets/new");
   const ada = await person("ada", "/tickets?priority=high");
   const priority = (page) => page.locator("#priority");
-  assert.equal(await carl.page.getByLabel("Priority").inputValue(), "normal");
+  assert.equal(await chosen(carl.page.getByLabel("Priority")), "Normal");
   await carl.page.getByLabel("Subject").fill("Smoke in the office");
   await carl.page.getByLabel("What is the problem?").fill("A lot of it.");
   await carl.page.getByLabel("Priority").selectOption("High");
@@ -567,7 +568,7 @@ test("a customer picks a priority, an agent changes it, and the list is filtered
   await row.getByRole("link").click();
   const choice = ada.page.getByLabel("Change priority to");
   const change = ada.page.getByRole("button", { name: "Change" });
-  assert.equal(await choice.inputValue(), "high");
+  assert.equal(await chosen(choice), "High");
   await change.click();
   await ada.page.getByText("The ticket already has that priority.").waitFor();
   await choice.selectOption("Low");

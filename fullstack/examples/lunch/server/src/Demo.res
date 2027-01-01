@@ -1,8 +1,8 @@
 /* People and places to try the app with. Take `Demo.fill` out of `Main.res`
-   before anybody else can reach the server: everybody knows the password. */
+ before anybody else can reach the server: everybody knows the password. */
 
 open KitServer
-module Poll = Lunch.Poll
+module Poll = LunchApp.Poll
 
 let ada: Poll.person = {id: "ada", name: "Ada"}
 let ben: Poll.person = {id: "ben", name: "Ben"}
@@ -21,7 +21,7 @@ let people = db =>
   }
 
 /* Only while the day has no places, so one that was withdrawn stays away as long
-   as another is left. After the last one goes, the next start adds these again. */
+ as another is left. After the last one goes, the next start adds these again. */
 let places = (db, ~day) =>
   if (db->PollStore.read(~me=ada, ~day)).places == [] {
     [(ada, "Noodle bar"), (ben, "Taco truck")]->Array.forEach(((me, name)) =>
@@ -31,6 +31,7 @@ let places = (db, ~day) =>
 
 let fill = (db, ~day) => {
   people(db)
+
   /* Somebody may have put other people in their place. */
   if [ada, ben, cleo]->Array.every(({id}) => db->People.byId(id) != None) {
     places(db, ~day)

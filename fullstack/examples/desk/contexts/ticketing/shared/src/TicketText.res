@@ -27,9 +27,19 @@ let priority = (priority: Ticket.priority) =>
   | High => "High"
   }
 
+/* For a `Kit.Form.Choice`. */
+let priorities = Ticket.priorities->Array.map(level => (level, priority(level)))
+
+/* What is wrong with one field, or nothing. */
+let problem = (problems: array<(Ticket.field, string)>, field) =>
+  problems->Array.find(((of_, _)) => of_ == field)->Option.mapOr("", ((_, words)) => words)
+
 /* In UTC, so that the server and the browser write the same. */
 let time = at =>
-  Date.fromTime(at)->Date.toISOString->String.slice(~start=0, ~end=16)->String.replace("T", " ") ++ " UTC"
+  Date.fromTime(at)
+  ->Date.toISOString
+  ->String.slice(~start=0, ~end=16)
+  ->String.replace("T", " ") ++ " UTC"
 
 let assignee = (assignee: option<Ticket.person>) =>
   assignee->Option.mapOr("Nobody", person => person.name)

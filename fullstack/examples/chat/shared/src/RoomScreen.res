@@ -1,9 +1,6 @@
 /* One room: its latest messages, and a field for the next one. */
 
-@send external preventDefault: Dom.event => unit = "preventDefault"
 @send external focus: Dom.element => unit = "focus"
-@get external value: Dom.element => string = "value"
-@set external setValue: (Dom.element, string) => unit = "value"
 @set external setScrollTop: (Dom.element, int) => unit = "scrollTop"
 @send external scrollIntoView: Dom.element => unit = "scrollIntoView"
 @val @scope("document") external byId: string => Null.t<Dom.element> = "getElementById"
@@ -44,75 +41,69 @@ module Row = {
 
 module Compose = {
   @xote.component
-  let make = (
-    ~page: Kit.Page.t<Message.latest>,
-    ~room: Message.room,
-    ~isLive: Signal.t<bool>,
-    ~log: View.Ref.t,
-  ) => {
+  let make = (~page: Kit.Page.t<Message.latest>, ~room: Message.room, ~log: View.Ref.t) => {
     /* One action, so that messages arrive in the order they were written. */
     let action = page->Kit.Page.action(Api.commands)
     let field = View.Ref.make()
+    let text = Signal.make("")
     let unsent = ref([])
     let isTooLong = Signal.make(false)
 
-    let submit = event => {
-      preventDefault(event)
-      View.Ref.peek(field)->Option.forEach(field => {
-        focus(field)
-        let id = randomUUID()
-        switch Message.check(Send({id, room, text: value(field)})) {
-        | Error(TextMissing) => ()
-        /* The field takes no such text from the keyboard, but `takeBack` can make one. */
-        | Error(TextTooLong) => Signal.set(isTooLong, true)
-        | Ok(Send({text}) as command) =>
-          Signal.set(isTooLong, false)
-          setValue(field, "")
-          unsent := [...unsent.contents, (id, text)]
-          action.run(
-            command,
-            ~assume=Message.sent(_, command),
-            ~onDone=() => unsent := unsent.contents->Array.filter(((other, _)) => other != id),
-          )
-          /* To the end, also for somebody who was reading older messages. */
-          View.Ref.peek(log)->Option.forEach(setScrollTop(_, 0))
-        }
-      })
+    let send = () => {
+      View.Ref.peek(field)->Option.forEach(focus)
+      let id = randomUUID()
+      switch Message.check(Send({id, room, text: Signal.peek(text)})) {
+      | Error(TextMissing) => ()
+      /* The field takes no such text from the keyboard, but `takeBack` can make one. */
+      | Error(TextTooLong) => Signal.set(isTooLong, true)
+      | Ok(Send({text: sent}) as command) =>
+        Signal.set(isTooLong, false)
+        Signal.set(text, "")
+        unsent := [...unsent.contents, (id, sent)]
+        action.run(command, ~assume=Message.sent(_, command), ~onDone=() =>
+          unsent := unsent.contents->Array.filter(((other, _)) => other != id)
+        )
+        /* To the end, also for somebody who was reading older messages. */
+        View.Ref.peek(log)->Option.forEach(setScrollTop(_, 0))
+      }
     }
 
     /* What was not sent goes back into the field, before what was typed since. If only
-       the reply was lost, the message is in the list, and would be sent twice. */
-    let takeBack = field => {
+     the reply was lost, the message is in the list, and would be sent twice. */
+    let takeBack = () => {
       let {messages} = Signal.peek(page.data)
       let isThere = ((id, _)) => messages->Array.some(message => message.id == id)
       let lost = unsent.contents->Array.filter(message => !isThere(message))
-      let texts = [...lost->Array.map(((_, text)) => text), value(field)]
+      let texts = [...lost->Array.map(((_, text)) => text), Signal.peek(text)]
       unsent := []
-      setValue(field, texts->Array.filter(text => text != "")->Array.join(" "))
+      Signal.set(text, texts->Array.filter(text => text != "")->Array.join(" "))
     }
     View.onMount(() =>
       Effect.run(() => {
         switch Signal.get(action.state) {
-        | NotDone(_) => View.Ref.peek(field)->Option.forEach(takeBack)
+        | NotDone(_) => takeBack()
         | Idle | Sending | Done | Refused(_) => ()
         }
         None
       })
     )
 
-    <form class="compose" onSubmit=submit>
-      <input
-        ref=field
+    <Kit.Form class="compose" onSubmit=send>
+      <Kit.Form.Input
         name="text"
-        ariaLabel={`Message to ${Message.roomName(room)}`}
-        placeholder="Write a message"
-        maxLength=Message.longestText
-        autoComplete="off"
+        text
+        element=field
+        attrs=[
+          ("aria-label", () => `Message to ${Message.roomName(room)}`),
+          ("placeholder", () => "Write a message"),
+          ("maxlength", () => Int.toString(Message.longestText)),
+          ("autocomplete", () => "off"),
+        ]
       />
-      <button disabled={() => !Signal.get(isLive)}> {"Send"} </button>
+      <Kit.Form.Button label="Send" state=action.state />
       <Kit.Outcome state=action.state refused=words />
       <p class="outcome" role="alert"> {Signal.get(isTooLong) ? words(TextTooLong) : ""} </p>
-    </form>
+    </Kit.Form>
   }
 }
 
@@ -123,10 +114,11 @@ module Content = {
     let {me, messages: atFirst} = Signal.peek(page.data)
     let messages = page->Kit.Page.select(latest => latest.messages)
     let log = View.Ref.make()
-    /* Off until the script runs: nobody receives a command before that. */
+    /* Once the script runs. */
     let isLive = Signal.make(false)
     View.onMount(() => {
       Signal.set(isLive, true)
+
       /* After "Show older": to the message that was the first one before. */
       if count > Message.step {
         atFirst[Array.length(atFirst) - (count - Message.step)]->Option.forEach(({id}) =>
@@ -155,6 +147,7 @@ module Content = {
       </header>
       <h1> {`#${Message.roomName(room)}`} </h1>
       <p class="quiet" role="status"> {status(Signal.get(page.status))} </p>
+
       /* It keeps to the newest message by itself: see `.log` in chat.css. */
       <div ref=log class="log" role="log" tabIndex=0 ariaLabel="Messages">
         <div>
@@ -169,12 +162,15 @@ module Content = {
             <View.For
               each={MaybeSignal.reactive(messages)}
               by={message => message.id}
-              render={message => <li> <Row message isMine={message.author == me} isLive /> </li>}
+              render={message =>
+                <li>
+                  <Row message isMine={message.author == me} isLive />
+                </li>}
             />
           </ul>
         </div>
       </div>
-      <Compose page room isLive log />
+      <Compose page room log />
     </main>
   }
 }

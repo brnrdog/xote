@@ -9,7 +9,8 @@ module Filters = {
         choices->Array.map(((name, choice)) =>
           <Router.Link
             to={TicketUrl.list(choice)}
-            attrs=[("aria-current", choice == filter ? Some("true") : None)]>
+            attrs=[("aria-current", choice == filter ? Some("true") : None)]
+          >
             {View.text(name)}
           </Router.Link>
         ),
@@ -55,6 +56,9 @@ module Filters = {
     </div>
 }
 
+@get external value: Dom.element => string = "value"
+@send external preventDefault: Dom.event => unit = "preventDefault"
+
 /* An ordinary form that leads to the same address with or without a script. */
 module Search = {
   @xote.component
@@ -70,9 +74,9 @@ module Search = {
         value->Option.map(value => <input type_="hidden" name value />)
       )
     let submit = event => {
-      TicketForm.preventDefault(event)
+      preventDefault(event)
       View.Ref.peek(field)->Option.forEach(field => {
-        let text = TicketForm.value(field)->String.trim
+        let text = value(field)->String.trim
         Router.push(TicketUrl.tickets, ~search=TicketUrl.search({...filter, text}), ())
       })
     }
@@ -93,7 +97,9 @@ module Row = {
       <span class="badge"> {TicketText.status(ticket.status)} </span>
       <span class="badge"> {`${TicketText.priority(ticket.priority)} priority`} </span>
       <p class="quiet">
-        {`${ticket.customer.name} · assigned to ${TicketText.assignee(ticket.assignee)} · ${TicketText.time(ticket.updatedAt)}`}
+        {`${ticket.customer.name} · assigned to ${TicketText.assignee(
+            ticket.assignee,
+          )} · ${TicketText.time(ticket.updatedAt)}`}
       </p>
     </article>
 }
@@ -119,7 +125,9 @@ module Content = {
       {if Signal.get(isEmpty) {
         <p class="empty">
           {View.text(
-            filter == Ticket.everything ? "No tickets yet." : "No tickets match. Try fewer filters.",
+            filter == Ticket.everything
+              ? "No tickets yet."
+              : "No tickets match. Try fewer filters.",
           )}
         </p>
       } else {
@@ -129,7 +137,10 @@ module Content = {
         <View.For
           each={MaybeSignal.reactive(tickets)}
           by={ticket => ticket.id}
-          render={ticket => <li> <Row ticket /> </li>}
+          render={ticket =>
+            <li>
+              <Row ticket />
+            </li>}
         />
       </ul>
     </main>

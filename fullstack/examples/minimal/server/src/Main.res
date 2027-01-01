@@ -3,7 +3,7 @@
 open KitServer
 open GuestbookApp
 
-let guestbook = () => {
+let context = () => {
   /* The storage. It is empty again after a restart. */
   let entries = ref([])
   Server.context(
@@ -18,5 +18,5 @@ Server.start({
   app: App.app,
   assets: "examples/minimal/shared/dist",
   session: Session.none,
-  contexts: [guestbook()],
+  contexts: [context()],
 })

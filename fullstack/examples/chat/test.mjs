@@ -156,7 +156,10 @@ test("a message whose reply was lost is not offered again, and too long a text i
   await endsWith(ada, ["it got there"]);
 
   /* As when several messages come back into the field at once. */
-  await field(ada).evaluate((field) => (field.value = "x".repeat(501)));
+  await field(ada).evaluate((field) => {
+    field.value = "x".repeat(501);
+    field.dispatchEvent(new Event("input"));
+  });
   await field(ada).press("Enter");
   await ada.getByText("Keep it under 501 characters.").waitFor();
   assert.equal(commands, 1);

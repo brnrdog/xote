@@ -23,7 +23,7 @@ let assume = (data, action, ~at) =>
 @send external focus: Dom.element => unit = "focus"
 
 /* A button that has done its work goes away, or its form is hidden. Whoever pressed
-   it with the keyboard goes on from the heading, and not from the top of the page. */
+ it with the keyboard goes on from the heading, and not from the top of the page. */
 let keepFocus = heading =>
   if activeElement === body || !isVisible(activeElement) {
     View.Ref.peek(heading)->Option.forEach(focus)
@@ -40,32 +40,32 @@ module Assign = {
     let others = people.agents->Array.filter(agent => agent.id != me.id)
     let isAllowed =
       page->Kit.Page.select(data => others != [] && people.agents->Array.some(canAssign(data, _)))
-    let choice = View.Ref.make()
+    let choice = Signal.make(others[0]->Option.mapOr("", agent => agent.id))
     let assign = agentId => {
       let what = Ticket.Assign({agentId: agentId})
       let at = Date.now()
       action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
       keepFocus(heading)
     }
-    let submit = event => {
-      TicketForm.preventDefault(event)
-      assign(TicketForm.Choice.chosen(choice))
-    }
     <div class="action">
       {if Signal.get(isForMe) {
-        <TicketForm.Button label="Assign to me" state=action.state onClick={() => assign(me.id)} />
+        <Kit.Form.Button label="Assign to me" state=action.state onClick={() => assign(me.id)} />
       } else {
         View.null()
       }}
-      <form class="inline" hidden={() => !Signal.get(isAllowed)} onSubmit=submit>
-        <TicketForm.Choice
-          id="agent"
+      <Kit.Form
+        class="inline"
+        hidden={() => !Signal.get(isAllowed)}
+        onSubmit={() => assign(Signal.peek(choice))}
+      >
+        <Kit.Form.Choice
           label="Assign to"
-          element=choice
+          name="agent"
           choices={others->Array.map(agent => (agent.id, agent.name))}
+          chosen=choice
         />
-        <TicketForm.Button label="Assign" class="plain" state=action.state />
-      </form>
+        <Kit.Form.Button label="Assign" class="plain" state=action.state />
+      </Kit.Form>
     </div>
   }
 }
@@ -80,22 +80,19 @@ module ChangePriority = {
           decide(data, SetPriority({priority: priority}), ~at=0.)->Result.isOk
         )
       )
-    let choice = View.Ref.make()
-    let submit = event => {
-      TicketForm.preventDefault(event)
-      TicketForm.PriorityChoice.chosen(choice)->Option.forEach(priority => {
-        let what = Ticket.SetPriority({priority: priority})
-        let at = Date.now()
-        action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
-      })
+    let choice = Signal.make(ticket.priority)
+    let submit = () => {
+      let what = Ticket.SetPriority({priority: Signal.peek(choice)})
+      let at = Date.now()
+      action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
     }
     <div class="action">
-      <form class="inline" hidden={() => !Signal.get(isAllowed)} onSubmit=submit>
-        <TicketForm.PriorityChoice
-          id="new-priority" label="Change priority to" element=choice initial=ticket.priority
+      <Kit.Form class="inline" hidden={() => !Signal.get(isAllowed)} onSubmit=submit>
+        <Kit.Form.Choice
+          label="Change priority to" name="new-priority" choices=TicketText.priorities chosen=choice
         />
-        <TicketForm.Button label="Change" class="plain" state=action.state />
-      </form>
+        <Kit.Form.Button label="Change" class="plain" state=action.state />
+      </Kit.Form>
     </div>
   }
 }
@@ -109,7 +106,7 @@ module CloseTicket = {
       action.run({ticketId: ticket.id, action: Close}, ~onDone=() => keepFocus(heading))
     <div class="action">
       {if Signal.get(isAllowed) {
-        <TicketForm.Button label="Close ticket" class="plain" state=action.state onClick=close />
+        <Kit.Form.Button label="Close ticket" class="plain" state=action.state onClick=close />
       } else {
         View.null()
       }}
@@ -130,28 +127,29 @@ module ReplyForm = {
     let problems = Computed.make(() =>
       Signal.get(hasTried) ? Ticket.replyProblems(Signal.get(text)) : []
     )
-    let submit = event => {
-      TicketForm.preventDefault(event)
+    let submit = () => {
       Signal.set(hasTried, true)
       if Signal.peek(problems) == [] {
         action.run({ticketId: ticket.id, action: Reply({text: Signal.peek(text)})})
       }
     }
     /* Not `onDone`, which is skipped for somebody who is leaving: they can come
-       back to this form, and would send the reply again. */
+     back to this form, and would send the reply again. */
     View.onMount(() =>
       Effect.run(() => {
         if Signal.get(state) == Done {
-          Signal.batch(() => {
-            Signal.set(hasTried, false)
-            Signal.set(text, "")
-          })
+          Signal.batch(
+            () => {
+              Signal.set(hasTried, false)
+              Signal.set(text, "")
+            },
+          )
         }
         None
       })
     )
     /* The ticket can be closed under somebody who is writing. What they wrote, and
-       the answer to it, must not vanish with the reason for the refusal. */
+     the answer to it, must not vanish with the reason for the refusal. */
     let isNeeded = Computed.make(() => {
       let isWritten = Signal.get(text) != ""
       let isRefused = switch Signal.get(state) {
@@ -160,11 +158,18 @@ module ReplyForm = {
       }
       Signal.get(isOpen) || isWritten || isRefused
     })
-    <form class="stack" hidden={() => !Signal.get(isNeeded)} onSubmit=submit>
-      <TicketForm.Field name="reply" label="Reply" text field=ReplyText problems state rows=4 />
-      <TicketForm.Button label="Send reply" state />
+    <Kit.Form class="stack" hidden={() => !Signal.get(isNeeded)} onSubmit=submit>
+      <Kit.Form.Field
+        label="Reply"
+        name="reply"
+        text
+        state
+        problem={() => Signal.get(problems)->TicketText.problem(ReplyText)}
+        rows=4
+      />
+      <Kit.Form.Button label="Send reply" state />
       <Kit.Outcome state refused=TicketText.error />
-    </form>
+    </Kit.Form>
   }
 }
 
@@ -173,7 +178,7 @@ module Content = {
   let make = (~page: Kit.Page.t<data>) => {
     let heading = View.Ref.make()
     /* One for all the buttons, so that commands are sent in the order of the clicks:
-       a ticket closed before it is assigned cannot be assigned. */
+     a ticket closed before it is assigned cannot be assigned. */
     let action = page->Kit.Page.action(Api.commands)
     /* Messages are only added, so the position of one is its name for good. */
     let positions =

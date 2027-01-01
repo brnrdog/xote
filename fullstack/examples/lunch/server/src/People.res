@@ -2,7 +2,7 @@
 
 open KitServer
 
-type person = Lunch.Poll.person
+type person = LunchApp.Poll.person
 type account = {person: person, passwordHash: string}
 
 let migrations = [
@@ -41,9 +41,7 @@ let make = db => {
     | _ => Error(Web.redirect("/sign-in?failed=1"))
     }
   }
-  let signOut = async (request, _) => Ok(
-    await sessions->Session.signOut(request, ~next="/sign-in"),
-  )
+  let signOut = async (request, _) => Ok(await sessions->Session.signOut(request, ~next="/sign-in"))
 
   let session = Session.make(
     ~store=sessions,

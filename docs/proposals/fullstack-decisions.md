@@ -461,6 +461,28 @@ So the kit took the idea, in about 130 lines without generated code. A descripti
 - *What travels is different:* a case with fields is `{"type": name, …}`, and one without is its name. A page from before a deploy is refused by its stamp before its command is read.
 - A test of the desk asked for more than 200 sets of answers, and got 180 to 213 with the old code and the new. It asks for 120.
 
+## 66. Forms are in the kit
+
+The user found that there is too much wiring, and agreed to a form helper and a generator. The test for what moves into the kit: a line that every app writes the same way goes there; a line that could reasonably differ stays visible in the app.
+
+`Kit.Form` was `TicketForm.res` of the desk, which is gone. Every app had its own bindings to `value` and `preventDefault`, and its own signal for "the script runs now".
+
+- **What is entered is in signals the app makes**, not in a form object with names as text. A wrong name does not compile, and a check such as `draftProblems` is an ordinary `Computed`. There is no second way to hold state.
+- **A choice has typed values.** The `<option>`s carry positions, so a choice needs no codec.
+- **The kit does not validate.** When problems show, and what they say, is the app's: only the desk does it, in two forms that differ.
+- *Gave up:* the guestbook let people type on while an entry was being sent. Its fields wait now, as in the other apps, so that emptying them cannot lose anything. The chat, where people do type on, empties its field at once.
+- *Gave up:* `id` is always the `name`, so no two fields on a page can have the same.
+- *Cost:* 220 lines in the kit, and about half a kilobyte more script. The apps lost some 140 lines.
+
+## 67. A new app is a copy of an example
+
+`npm run new <name>` replaces six steps by hand. It copies `examples/minimal` or `examples/lunch`, and puts the new name where the old one was.
+
+- **No templates.** The source is an app that the tests already run, so it cannot fall behind. The price is that a name must not be a word with another meaning in those two: the poll's namespace became `LunchApp`, and its heading lost the word "lunch".
+- **It refuses names that would fail later**: those of a package or an example that is there, and of a module of ReScript, Xote or the example, since `Array.res` would hide the real one.
+- *Gave up:* the configuration is still two `package.json` and two `rescript.json` per app. Sharing them would hide what a package depends on, and ReScript has no way to inherit one.
+- The chat and the desk cannot be copied: one has little to start from that the poll has not, and the other has contexts with names of their own.
+
 ## Findings of the final audit, 6a
 
 It passed, with every "Done means" item met and nothing blocking. The lead fixed what follows. No reviewer has checked these last fixes.

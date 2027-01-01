@@ -1,9 +1,6 @@
 /* Today's places, voting, proposing and withdrawing. */
 
-@send external preventDefault: Dom.event => unit = "preventDefault"
 @send external focus: Dom.element => unit = "focus"
-@get external value: Dom.element => string = "value"
-@set external setValue: (Dom.element, string) => unit = "value"
 
 let words = (error: Poll.error) =>
   switch error {
@@ -31,7 +28,6 @@ module Place = {
     ~page: Kit.Page.t<Poll.t>,
     ~action: Kit.Action.t<Poll.t, Poll.command, Poll.error>,
     ~id: string,
-    ~isLive: Signal.t<bool>,
     ~heading: View.Ref.t,
   ) => {
     let read = (fn, ~orElse) =>
@@ -44,64 +40,51 @@ module Place = {
     <div class={() => Signal.get(isMine) ? "place mine" : "place"}>
       <div class="what">
         <strong> {read(place => place.name, ~orElse="")} </strong>
-        <span class="quiet"> {read(place => `proposed by ${place.proposedBy.name}`, ~orElse="")} </span>
+        <span class="quiet">
+          {read(place => `proposed by ${place.proposedBy.name}`, ~orElse="")}
+        </span>
       </div>
       <span class="mark"> {Signal.get(isMine) ? "Your vote" : ""} </span>
       <span class="count"> {read(place => votes(Poll.votes(place)), ~orElse="")} </span>
-      <button
-        type_="button"
-        ariaLabel={() => `Vote for ${read(place => place.name, ~orElse="")}`}
-        disabled={() => !Signal.get(isLive)}
+      <Kit.Form.Button
+        label="Vote"
+        state=action.state
         attrs=[
-          (
-            "aria-pressed",
-            MaybeSignal.reactive(Computed.make(() => Signal.get(isMine) ? "true" : "false")),
-          ),
+          ("aria-label", () => `Vote for ${read(place => place.name, ~orElse="")}`),
+          ("aria-pressed", () => Signal.get(isMine) ? "true" : "false"),
         ]
-        onClick={_ =>
+        onClick={() =>
           if !Signal.peek(isMine) {
             action.run(Vote({placeId: id}), ~assume=Poll.voted(_, id))
           }}
-      >
-        {"Vote"}
-      </button>
-      <button
-        type_="button"
+      />
+      <Kit.Form.Button
+        label="Withdraw"
+        state=action.state
         class="plain"
-        ariaLabel={() => `Withdraw ${read(place => place.name, ~orElse="")}`}
-        disabled={() => !Signal.get(isLive)}
+        attrs=[("aria-label", () => `Withdraw ${read(place => place.name, ~orElse="")}`)]
         hidden={() => Poll.check(Signal.get(page.data), Withdraw({placeId: id}))->Result.isError}
-        onClick={_ => withdraw()}
-      >
-        {"Withdraw"}
-      </button>
+        onClick=withdraw
+      />
     </div>
   }
 }
 
 module Propose = {
   @xote.component
-  let make = (~page: Kit.Page.t<Poll.t>, ~isLive: Signal.t<bool>) => {
+  let make = (~page: Kit.Page.t<Poll.t>) => {
     let action = page->Kit.Page.action(Api.commands)
-    let field = View.Ref.make()
-    let submit = event => {
-      preventDefault(event)
-      View.Ref.peek(field)->Option.forEach(field =>
-        action.run(Propose({name: value(field)}), ~onDone=() => setValue(field, ""))
-      )
-    }
-    <form class="propose" onSubmit=submit>
-      <label for_="place"> {"Propose a place"} </label>
-      <input
-        ref=field
-        id="place"
-        name="place"
-        autoComplete="off"
-        readOnly={() => Signal.get(action.state) == Sending}
+    let {state} = action
+    let name = Signal.make("")
+    let propose = () =>
+      action.run(Propose({name: Signal.peek(name)}), ~onDone=() => Signal.set(name, ""))
+    <Kit.Form class="propose" onSubmit=propose>
+      <Kit.Form.Field
+        label="Propose a place" name="place" text=name state attrs=[("autocomplete", () => "off")]
       />
-      <button disabled={() => !Signal.get(isLive)}> {"Propose"} </button>
-      <Kit.Outcome state=action.state refused=words />
-    </form>
+      <Kit.Form.Button label="Propose" state />
+      <Kit.Outcome state refused=words />
+    </Kit.Form>
   }
 }
 
@@ -109,13 +92,10 @@ module Content = {
   @xote.component
   let make = (~page: Kit.Page.t<Poll.t>) => {
     /* One for all places, for voting and withdrawing, so that commands are sent in
-       the order of the clicks. */
+     the order of the clicks. */
     let action = page->Kit.Page.action(Api.commands)
     let heading = View.Ref.make()
     let ids = page->Kit.Page.select(poll => poll.places->Array.map(place => place.id))
-    /* Off until the script runs: nobody receives a command before that. */
-    let isLive = Signal.make(false)
-    View.onMount(() => Signal.set(isLive, true))
     <main>
       <header>
         <span> {`Signed in as ${Signal.get(page.data).me.name}`} </span>
@@ -124,7 +104,7 @@ module Content = {
         </form>
       </header>
       <p class="quiet" role="status"> {status(Signal.get(page.status))} </p>
-      <h1 ref=heading tabIndex={-1}> {"Where do we have lunch?"} </h1>
+      <h1 ref=heading tabIndex={-1}> {"Where do we eat?"} </h1>
       <p class="quiet"> {`The poll of ${Signal.get(page.data).day}`} </p>
       <p class="quiet" hidden={() => Signal.get(ids) != []}>
         {"Nobody has proposed a place yet."}
@@ -133,18 +113,22 @@ module Content = {
         <View.For
           each={MaybeSignal.reactive(ids)}
           by={id => id}
-          render={id => <li> <Place page action id isLive heading /> </li>}
+          render={id =>
+            <li>
+              <Place page action id heading />
+            </li>}
         />
       </ul>
+
       /* Not in the row: a refused vote is most often for a place that has gone. */
       <Kit.Outcome state=action.state refused=words />
-      <Propose page isLive />
+      <Propose page />
     </main>
   }
 }
 
 let screen = Kit.Screen.make(
-  ~title=_ => "Lunch poll",
+  ~title=_ => "Today's poll",
   ~needs=Kit.Needs.ask(Api.today, ()),
   ~view=page => <Content page />,
 )
