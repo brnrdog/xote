@@ -13,6 +13,7 @@ type hydrateOptions = {
 
 module DOMWalker = {
   /* View types */
+  let textNode = 3
   let commentNode = 8
 
   /* Get node type */
@@ -150,9 +151,14 @@ let logHydrationWarning = (msg: string): unit => {
 /* Hydrate a node by walking the server-rendered siblings of `walker` */
 let rec hydrateNodeWithWalker = (node: View.node, walker: DOMWalker.t): unit => {
   switch node {
-  | View.Text(_) => {
-      /* Skip text node in DOM */
+  | View.Text(_) =>
+    /* The browser makes no node for empty text, and one for texts next to each
+       other. The first text of a run steps over that node, if there is one, and
+       the rest find something else there and leave it. */
+    switch DOMWalker.peek(walker) {
+    | Some(node) if DOMWalker.nodeType(node) == DOMWalker.textNode =>
       let _ = DOMWalker.next(walker)
+    | _ => ()
     }
 
   | View.SignalText(signal) => {
@@ -216,22 +222,16 @@ let rec hydrateNodeWithWalker = (node: View.node, walker: DOMWalker.t): unit => 
       let container = RuntimeDom.createElement("div")
       RuntimeDom.setAttribute(container, "style", "display: contents")
 
-      /* Get parent before moving nodes (we need it for insertion) */
-      let parent: option<Dom.element> = switch contentNodes->Array.get(0) {
-      | Some(firstNode) => RuntimeDom.getParentNode(firstNode)->Nullable.toOption
-      | None => None
-      }
-
       /* Move content nodes into container */
       contentNodes->Array.forEach(node => {
         container->RuntimeDom.appendChild(node)
       })
 
-      /* Insert container where the markers were */
-      switch (parent, DOMWalker.peek(walker)) {
-      | (Some(p), Some(nextNode)) => RuntimeDom.insertBefore(p, container, nextNode)
-      | (Some(p), None) => RuntimeDom.appendChild(p, container)
-      | (None, _) => () /* No content nodes, nothing to do */
+      /* Insert container where the markers were, also when there was nothing
+         between them */
+      switch DOMWalker.peek(walker) {
+      | Some(nextNode) => RuntimeDom.insertBefore(walker.parent, container, nextNode)
+      | None => RuntimeDom.appendChild(walker.parent, container)
       }
 
       /* Set up reactivity: the same pass the render path runs, including the
