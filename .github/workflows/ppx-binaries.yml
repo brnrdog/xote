@@ -83,6 +83,17 @@ jobs:
         shell: bash
         run: ./ppx/bin/ppx-${{ matrix.target }}.exe --help
 
+      # The runner's own glibc is the one the binary was built with, so the step
+      # above can't tell when a Linux binary needs a newer glibc than users have.
+      # Run it on Debian 12 (glibc 2.36) and Alpine (musl), through the launcher.
+      - name: Smoke-test binary on older glibc and musl
+        if: runner.os == 'Linux'
+        run: |
+          for image in node:24-bookworm-slim node:24-alpine; do
+            echo "$image"
+            docker run --rm -v "$PWD/ppx:/ppx:ro" "$image" /ppx/ppx --help
+          done
+
       # The path a user takes: pack, install without scripts, build a component.
       # Windows has no launcher, so its binary ships as ppx/ppx.exe.
       - name: Use the binary from an installed package
