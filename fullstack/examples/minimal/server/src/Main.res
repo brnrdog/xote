@@ -1,6 +1,6 @@
 /* The whole server. */
 
-open KitServer
+open LiveServer
 open GuestbookApp
 
 let context = () => {

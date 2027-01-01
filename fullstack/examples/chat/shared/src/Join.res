@@ -18,4 +18,4 @@ let make = (~failed: bool) =>
   </main>
 
 let screen = (~failed) =>
-  Kit.Screen.make(~title=_ => "Join", ~needs=Kit.Needs.none, ~view=_ => make({failed: failed}))
+  Live.Screen.make(~title=_ => "Join", ~needs=Live.Needs.none, ~view=_ => make({failed: failed}))

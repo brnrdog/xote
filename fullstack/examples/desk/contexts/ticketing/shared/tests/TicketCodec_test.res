@@ -14,23 +14,31 @@ let ticket: t = {
   messages: [{author: ada, at: 1.5, text: "Two\nlines"}],
   updatedAt: 2.,
 }
-let check = (name, codec: Kit.Codec.t<'a>, values) =>
+let check = (name, codec: Live.Codec.t<'a>, values) =>
   test(name ++ " survives the trip", () =>
     roundTrip(~encode=codec.encode, ~decode=codec.decode, values)
   )
 
-check("ticket", TicketCodec.ticket, [
-  ticket,
-  {...ticket, assignee: None, status: Open, priority: Normal},
-  {...ticket, priority: Low},
-])
+check(
+  "ticket",
+  TicketCodec.ticket,
+  [ticket, {...ticket, assignee: None, status: Open, priority: Normal}, {...ticket, priority: Low}],
+)
 check("summary", TicketCodec.summary, [summary(ticket)])
-check("filter", TicketCodec.filter, [
-  everything,
-  {status: Some(Open), priority: Some(Low), assignment: Some(Me), text: "a"},
-  {status: Some(Closed), priority: Some(High), assignment: Some(Unassigned), text: ""},
-])
-check("people", TicketCodec.people, [{me: Agent(ada), agents: [ada]}, {me: Customer(ada), agents: []}])
+check(
+  "filter",
+  TicketCodec.filter,
+  [
+    everything,
+    {status: Some(Open), priority: Some(Low), assignment: Some(Me), text: "a"},
+    {status: Some(Closed), priority: Some(High), assignment: Some(Unassigned), text: ""},
+  ],
+)
+check(
+  "people",
+  TicketCodec.people,
+  [{me: Agent(ada), agents: [ada]}, {me: Customer(ada), agents: []}],
+)
 check(
   "command",
   TicketCodec.command,

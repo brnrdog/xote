@@ -1,6 +1,6 @@
 /* Who takes part, and signing in and out. */
 
-open KitServer
+open LiveServer
 
 type person = LunchApp.Poll.person
 type account = {person: person, passwordHash: string}

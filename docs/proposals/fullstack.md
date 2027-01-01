@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Three designs were compared and reviewed, and **Design C is chosen**. The complete app runs in [`fullstack/`](../../fullstack/). Samples under Design C are shortened from the code; those under A and B were never built. |
+| **Names** | It is called **Xote Live** now. Here it is "the kit", with the modules `Kit` and `KitServer`: read `Live` and `LiveServer`. |
 | **Scope** | A proof of concept in its own directory, `fullstack/`. Two corrections to Xote were needed, see [Changes to Xote](#changes-to-xote). |
 | **Decisions** | [`fullstack-decisions.md`](./fullstack-decisions.md) |
 | **Reviews** | [`fullstack-reviews/`](./fullstack-reviews/) |

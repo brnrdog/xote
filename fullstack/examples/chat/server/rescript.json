@@ -8,7 +8,7 @@
   "warnings": { "error": "+8" },
   "package-specs": { "module": "esmodule", "in-source": true },
   "suffix": ".res.mjs",
-  "dependencies": ["xote", "xote-fullstack", "xote-fullstack-server", "chat"],
-  "dev-dependencies": ["xote-fullstack-testing"],
+  "dependencies": ["xote", "xote-live", "xote-live-server", "chat"],
+  "dev-dependencies": ["xote-live-testing"],
   "compiler-flags": ["-open Xote"]
 }

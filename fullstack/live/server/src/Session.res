@@ -40,6 +40,8 @@ let memory = (): store => {
   }
 }
 
+/* "kit" is what Xote Live was called first. Databases that exist know these names:
+ with another one, the table would be made again, and the app would not start. */
 let migrations = [
   `CREATE TABLE kit_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at REAL NOT NULL)`,
 ]
@@ -76,24 +78,23 @@ let sevenDays = 7. *. 24. *. 60. *. 60. *. 1000.
 /** `user` is looked up for every request, so that a change of rights counts at
     once. `None` signs the person out. `rights` is what the user may do, as text:
     when it changes, their open pages reload. */
-let make = (~store, ~user: string => promise<option<'user>>, ~rights: 'user => string): t<
-  'user,
-> => async request =>
-  switch request->Web.cookie(cookieName) {
-  | None => None
-  | Some(token) =>
-    switch await store.find(Hash.sha256(token)) {
-    | Some({userId, expiresAt}) if expiresAt > Date.now() =>
-      (await user(userId))->Option.map(user => {
-        user,
-        key: JSON.stringify(Array([String(userId), String(rights(user))])),
-      })
-    | _ => None
+let make = (~store, ~user: string => promise<option<'user>>, ~rights: 'user => string): t<'user> =>
+  async request =>
+    switch request->Web.cookie(cookieName) {
+    | None => None
+    | Some(token) =>
+      switch await store.find(Hash.sha256(token)) {
+      | Some({userId, expiresAt}) if expiresAt > Date.now() =>
+        (await user(userId))->Option.map(user => {
+          user,
+          key: JSON.stringify(Array([String(userId), String(rights(user))])),
+        })
+      | _ => None
+      }
     }
-  }
 
 /* Without `Secure` on the developer's own machine only, where there is no TLS. A
-   proxy that hid the real host would fail `Web.isSameOrigin` first. */
+ proxy that hid the real host would fail `Web.isSameOrigin` first. */
 let setCookie = (request, value, ~maxAge) => {
   let host = Web.url(request).hostname
   let isLocal = ["localhost", "127.0.0.1", "[::1]"]->Array.includes(host)

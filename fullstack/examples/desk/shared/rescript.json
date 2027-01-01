@@ -19,7 +19,7 @@
   "suffix": ".res.mjs",
   "dependencies": [
     "xote",
-    "xote-fullstack",
+    "xote-live",
     "accounts",
     "ticketing"
   ],

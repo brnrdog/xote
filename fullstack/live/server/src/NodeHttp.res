@@ -1,6 +1,6 @@
 /***
 Runs a `Request => promise<Response>` function on Node's `http` server. This is
-the only module of the kit that depends on it.
+the only module of Xote Live that depends on it.
 */
 
 /** Listens, and stops the process if it cannot. A body over

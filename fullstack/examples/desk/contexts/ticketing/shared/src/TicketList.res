@@ -106,11 +106,11 @@ module Row = {
 
 module Content = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>, ~filter: Ticket.filter) => {
+  let make = (~page: Live.Page.t<data>, ~filter: Ticket.filter) => {
     /* Fixed for this page: it is loaded again when somebody else signs in. */
     let {me} = Signal.peek(page.data).people
-    let tickets = page->Kit.Page.select(data => data.tickets)
-    let isEmpty = page->Kit.Page.select(data => data.tickets == [])
+    let tickets = page->Live.Page.select(data => data.tickets)
+    let isEmpty = page->Live.Page.select(data => data.tickets == [])
     <main>
       <div class="heading">
         <h1> {"Tickets"} </h1>
@@ -148,11 +148,11 @@ module Content = {
 }
 
 let screen = filter =>
-  Kit.Screen.make(
+  Live.Screen.make(
     ~title=_ => "Tickets",
-    ~needs=Kit.Needs.both(
-      Kit.Needs.ask(Api.tickets, filter),
-      Kit.Needs.ask(Api.people, ()),
-    )->Kit.Needs.map(((tickets, people)) => {tickets, people}),
+    ~needs=Live.Needs.both(
+      Live.Needs.ask(Api.tickets, filter),
+      Live.Needs.ask(Api.people, ()),
+    )->Live.Needs.map(((tickets, people)) => {tickets, people}),
     ~view=page => <Content page filter />,
   )

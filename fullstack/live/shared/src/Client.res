@@ -25,7 +25,7 @@ type t = {
   shown: Signal.t<App.shown>,
   status: Signal.t<Connection.status>,
   /* The screen on show and the one last asked for: the same one, except while
-     that is being fetched. */
+   that is being fetched. */
   mutable showing: open_,
   mutable wanted: open_,
   mutable lastKey: int,
@@ -66,19 +66,14 @@ let isNewer = (open_, revision: Wire.revision) =>
 let stale = (client, open_, what: Wire.stale) =>
   switch (what, open_.phase) {
   /* Someone else is signed in now: nothing of this page may stay on show. Or a
-     new screen was asked for, and only the new version can show it. */
+   new screen was asked for, and only the new version can show it. */
   | (Viewer, _) | (Build, Fetching(_)) => client.browser.reload()
   | (Build, _) => Signal.set(client.link, Outdated)
   }
 
 /* Opens the stream of a screen, if there is something to open it for. */
 let rec listen = (client, open_) =>
-  if (
-    !isOver(open_) &&
-    open_.close == None &&
-    open_.questions != [] &&
-    !client.browser.isHidden()
-  ) {
+  if !isOver(open_) && open_.close == None && open_.questions != [] && !client.browser.isHidden() {
     let questions = encodeURIComponent(Codec.print(Wire.questions, open_.questions))
     let url = `${Wire.live}?stamp=${encodeURIComponent(client.stamp)}&questions=${questions}`
     open_.close = Some(
@@ -98,6 +93,7 @@ let rec listen = (client, open_) =>
             if Signal.peek(client.link) == Settled {
               Signal.set(client.link, Offline)
             }
+
             /* Otherwise the browser tries again by itself. */
             if isOver {
               listenAgain(client, open_, ~seconds=2)
@@ -140,6 +136,7 @@ and show = (client, open_, {revision, answers}: Wire.answered) =>
       false
     | Error(denied) =>
       let denied = deny(client, open_, denied)
+
       /* Otherwise the next screen is on its way, and writing would cancel it. */
       if client.wanted === open_ {
         Async.mutate(client.shown, denied)
@@ -166,10 +163,7 @@ and connection = (client, open_): Connection.t => {
   send: async (~context, command) => {
     let {stamp} = client
     let request: Wire.request = {stamp, context, command, questions: open_.questions}
-    let reply = switch await client.browser.post(
-      Wire.command,
-      Codec.print(Wire.request, request),
-    ) {
+    let reply = switch await client.browser.post(Wire.command, Codec.print(Wire.request, request)) {
     | text => Codec.parse(Wire.reply, text)
     | exception _ => None
     }
@@ -224,7 +218,7 @@ let fetch = (client, location) => {
 }
 
 /* The screen of a location. Never rejects: without a connection it stays
-   pending, and the previous screen stays on show. */
+ pending, and the previous screen stays on show. */
 let openLocation = (client, location): promise<App.shown> => {
   if client.wanted !== client.showing {
     leave(client.wanted)
@@ -250,7 +244,7 @@ let make = (app, ~browser: Browser.t, ~location, {stamp, answered}: Wire.page) =
   })
 
   /* The open screen is an async value over the location. The previous one stays
-     while the next is fetched, and only the latest location settles. */
+   while the next is fetched, and only the latest location settles. */
   let client = ref(None)
   let shown = Async.make(() => {
     let location = Signal.get(place)
@@ -270,10 +264,15 @@ let make = (app, ~browser: Browser.t, ~location, {stamp, answered}: Wire.page) =
   )
 
   /* The screen the server rendered, made again from the same answers and under
-     the same key. */
+   the same key. */
   let here = Signal.peek(place)
   let screen = app->App.screen(here, ~fault=_ => "this page")
-  let first = newOpen(~key=1, ~location=here, ~questions=screen.questions, ~revision=answered.revision)
+  let first = newOpen(
+    ~key=1,
+    ~location=here,
+    ~questions=screen.questions,
+    ~revision=answered.revision,
+  )
   let made = {
     app,
     browser,
@@ -293,8 +292,10 @@ let make = (app, ~browser: Browser.t, ~location, {stamp, answered}: Wire.page) =
   listen(made, first)
   let both = act => [made.showing, made.wanted]->Array.forEach(act)
   /* A browser allows a server six connections over HTTP/1.1, for all its tabs
-     together. A hidden tab gives its own back. */
-  browser.onVisibilityChange(() => both(browser.isHidden() ? stopStream : open_ => listen(made, open_)))
+   together. A hidden tab gives its own back. */
+  browser.onVisibilityChange(() =>
+    both(browser.isHidden() ? stopStream : open_ => listen(made, open_))
+  )
   /* Signing out is a page load, and must not be overtaken by its own news. If
      the page stays after all, the streams come back. The wait is longer than a
      slow server takes, or they would come back to such news. */
@@ -307,11 +308,13 @@ let status = client => client.status
 
 let start = app => {
   Router.init()
-  let page = switch Browser.textOf(Wire.pageId)->Option.flatMap(text => Codec.parse(Wire.page, text)) {
+  let page = switch Browser.textOf(Wire.pageId)->Option.flatMap(text =>
+    Codec.parse(Wire.page, text)
+  ) {
   | Some(page) => page
   | None =>
     JsError.throwWithMessage(
-      `No page data in the element "${Wire.pageId}". Client.start takes over pages that KitServer.Server made.`,
+      `No page data in the element "${Wire.pageId}". Client.start takes over pages that LiveServer.Server made.`,
     )
   }
   let client = make(app, ~browser=Browser.real, ~location=Router.location(), page)
@@ -320,7 +323,7 @@ let start = app => {
   Hydration.hydrateById(() => App.root(shown), Wire.rootId)
 
   /* It follows the same signal as the root and was made later, so it runs when
-     the new screen is in the document. */
+   the new screen is in the document. */
   Effect.run(() => {
     Signal.get(shown)->Array.forEach(({key, opened}) => {
       client.browser.setTitle(Screen.title(opened))

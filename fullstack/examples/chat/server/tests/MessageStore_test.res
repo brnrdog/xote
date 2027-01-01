@@ -2,7 +2,7 @@ open Testing.Test
 module Message = ChatApp.Message
 
 let open_ = () => {
-  let db = KitServer.Sqlite.open_(":memory:")
+  let db = LiveServer.Sqlite.open_(":memory:")
   MessageStore.migrate(db)
   db
 }

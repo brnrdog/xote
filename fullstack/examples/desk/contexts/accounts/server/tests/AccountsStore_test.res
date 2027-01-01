@@ -32,4 +32,4 @@ let contract = (adapter, make: unit => AccountsStore.t) => {
 }
 
 contract("memory", AccountsStore.memory)
-contract("sqlite", () => AccountsStore.sqlite(KitServer.Sqlite.open_(":memory:")))
+contract("sqlite", () => AccountsStore.sqlite(LiveServer.Sqlite.open_(":memory:")))

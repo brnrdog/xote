@@ -1,5 +1,5 @@
 /***
-What the kit's three URLs say to each other. An app does not use this.
+What Xote Live's three URLs say to each other. An app does not use this.
 
 - Any page: HTML, with a `page` as JSON in the element `pageId`.
 - `GET live?stamp=…&questions=…`: server-sent events. `answers` carries an

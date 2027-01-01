@@ -1,6 +1,6 @@
 /* The server's `main`. Paths are looked up from where it is started. */
 
-open KitServer
+open LiveServer
 
 let db = Sqlite.open_("data/desk.sqlite")
 let accounts = AccountsServer.AccountsStore.sqlite(db)

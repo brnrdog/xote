@@ -21,7 +21,7 @@
   "suffix": ".res.mjs",
   "dependencies": [
     "xote",
-    "xote-fullstack"
+    "xote-live"
   ],
   "compiler-flags": [
     "-open Xote"

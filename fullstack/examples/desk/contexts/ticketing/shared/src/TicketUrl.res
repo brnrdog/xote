@@ -25,7 +25,7 @@ let search = (filter: Ticket.filter) => {
 let list = filter => tickets ++ search(filter)
 
 let filterOf = (location): Ticket.filter => {
-  let param = name => location->Kit.Location.param(name)
+  let param = name => location->Live.Location.param(name)
   {
     status: param(status)->Option.flatMap(name => TicketCodec.status.decode(String(name))),
     priority: param(priority)->Option.flatMap(name => TicketCodec.priority.decode(String(name))),

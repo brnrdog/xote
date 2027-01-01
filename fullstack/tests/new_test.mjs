@@ -14,7 +14,7 @@ after(() => copies.forEach((path) => rmSync(path, { recursive: true })));
 const copy = () => {
   const path = mkdtempSync(join(tmpdir(), "new-"));
   copies.push(path);
-  for (const part of ["kit", "examples", "package.json", "rescript.json"])
+  for (const part of ["live", "examples", "package.json", "rescript.json"])
     cpSync(join(root, part), join(path, part), {
       recursive: true,
       filter: (source) => !/\/(node_modules|lib|dist)$|\.res\.mjs$/.test(source),

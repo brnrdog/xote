@@ -1,7 +1,6 @@
 /***
 The revision of what this process has shown, and the streams waiting for it to
-go up. All of it is in memory, so an app runs as one process. Internal to the
-kit.
+go up. All of it is in memory, so an app runs as one process. Internal to Xote Live.
 */
 
 /* `next` resolves with `false` after 20 quiet seconds, for a heartbeat. */
@@ -13,7 +12,7 @@ type t = {process: string, mutable number: int, waits: Set.t<wait>}
 
 let make = () => {process: randomUUID(), number: 0, waits: Set.make()}
 
-let revision = ({process, number}): Kit.Wire.revision => {process, number}
+let revision = ({process, number}): Live.Wire.revision => {process, number}
 
 /** Something may have changed: every stream sends a message. */
 let raise = live => {

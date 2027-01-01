@@ -13,7 +13,7 @@ const filesIn = (directory) =>
         .map((name) => join(directory, name))
     : [];
 
-/* In a pattern such as `kit/*`, a star is one directory. */
+/* In a pattern such as `live/*`, a star is one directory. */
 const expand = (root, pattern) =>
   pattern.split("/").reduce(
     (paths, part) =>

@@ -14,7 +14,7 @@ let words = (error: Poll.error) =>
 
 let votes = count => count == 1 ? "1 vote" : `${Int.toString(count)} votes`
 
-let status = (status: Kit.Connection.status) =>
+let status = (status: Live.Connection.status) =>
   switch status {
   | Settled => ""
   | Loading => "Loading…"
@@ -25,8 +25,8 @@ let status = (status: Kit.Connection.status) =>
 module Place = {
   @xote.component
   let make = (
-    ~page: Kit.Page.t<Poll.t>,
-    ~action: Kit.Action.t<Poll.t, Poll.command, Poll.error>,
+    ~page: Live.Page.t<Poll.t>,
+    ~action: Live.Action.t<Poll.t, Poll.command, Poll.error>,
     ~id: string,
     ~heading: View.Ref.t,
   ) => {
@@ -46,7 +46,7 @@ module Place = {
       </div>
       <span class="mark"> {Signal.get(isMine) ? "Your vote" : ""} </span>
       <span class="count"> {read(place => votes(Poll.votes(place)), ~orElse="")} </span>
-      <Kit.Form.Button
+      <Live.Form.Button
         label="Vote"
         state=action.state
         attrs=[
@@ -58,7 +58,7 @@ module Place = {
             action.run(Vote({placeId: id}), ~assume=Poll.voted(_, id))
           }}
       />
-      <Kit.Form.Button
+      <Live.Form.Button
         label="Withdraw"
         state=action.state
         class="plain"
@@ -72,30 +72,30 @@ module Place = {
 
 module Propose = {
   @xote.component
-  let make = (~page: Kit.Page.t<Poll.t>) => {
-    let action = page->Kit.Page.action(Api.commands)
+  let make = (~page: Live.Page.t<Poll.t>) => {
+    let action = page->Live.Page.action(Api.commands)
     let {state} = action
     let name = Signal.make("")
     let propose = () =>
       action.run(Propose({name: Signal.peek(name)}), ~onDone=() => Signal.set(name, ""))
-    <Kit.Form class="propose" onSubmit=propose>
-      <Kit.Form.Field
+    <Live.Form class="propose" onSubmit=propose>
+      <Live.Form.Field
         label="Propose a place" name="place" text=name state attrs=[("autocomplete", () => "off")]
       />
-      <Kit.Form.Button label="Propose" state />
-      <Kit.Outcome state refused=words />
-    </Kit.Form>
+      <Live.Form.Button label="Propose" state />
+      <Live.Outcome state refused=words />
+    </Live.Form>
   }
 }
 
 module Content = {
   @xote.component
-  let make = (~page: Kit.Page.t<Poll.t>) => {
+  let make = (~page: Live.Page.t<Poll.t>) => {
     /* One for all places, for voting and withdrawing, so that commands are sent in
      the order of the clicks. */
-    let action = page->Kit.Page.action(Api.commands)
+    let action = page->Live.Page.action(Api.commands)
     let heading = View.Ref.make()
-    let ids = page->Kit.Page.select(poll => poll.places->Array.map(place => place.id))
+    let ids = page->Live.Page.select(poll => poll.places->Array.map(place => place.id))
     <main>
       <header>
         <span> {`Signed in as ${Signal.get(page.data).me.name}`} </span>
@@ -121,14 +121,14 @@ module Content = {
       </ul>
 
       /* Not in the row: a refused vote is most often for a place that has gone. */
-      <Kit.Outcome state=action.state refused=words />
+      <Live.Outcome state=action.state refused=words />
       <Propose page />
     </main>
   }
 }
 
-let screen = Kit.Screen.make(
+let screen = Live.Screen.make(
   ~title=_ => "Today's poll",
-  ~needs=Kit.Needs.ask(Api.today, ()),
+  ~needs=Live.Needs.ask(Api.today, ()),
   ~view=page => <Content page />,
 )

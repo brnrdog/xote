@@ -1,5 +1,5 @@
 /***
-SHA-256 in hexadecimal digits. Internal to the kit.
+SHA-256 in hexadecimal digits. Internal to Xote Live.
 */
 
 type hash

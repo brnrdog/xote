@@ -26,10 +26,10 @@
   "suffix": ".res.mjs",
   "dependencies": [
     "xote",
-    "xote-fullstack"
+    "xote-live"
   ],
   "dev-dependencies": [
-    "xote-fullstack-testing"
+    "xote-live-testing"
   ],
   "compiler-flags": [
     "-open Xote"

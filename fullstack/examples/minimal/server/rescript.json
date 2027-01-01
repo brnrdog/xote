@@ -17,8 +17,8 @@
   "suffix": ".res.mjs",
   "dependencies": [
     "xote",
-    "xote-fullstack",
-    "xote-fullstack-server",
+    "xote-live",
+    "xote-live-server",
     "guestbook"
   ],
   "compiler-flags": [

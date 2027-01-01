@@ -1,7 +1,7 @@
 /* What the support desk's server is made of. `Main` gives it real storage and the
-   tests give it storage in memory. */
+ tests give it storage in memory. */
 
-open KitServer
+open LiveServer
 
 /* The two places where one context's words become the other's. */
 let personOf = ({id, name}: Accounts.User.t): Ticketing.Ticket.person => {id, name}

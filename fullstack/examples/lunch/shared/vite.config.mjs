@@ -1,4 +1,4 @@
-import { clientBundle } from "xote-fullstack-server/vite.mjs";
+import { clientBundle } from "xote-live-server/vite.mjs";
 
 export default clientBundle({
   directory: import.meta.dirname,

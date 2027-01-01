@@ -35,7 +35,7 @@ let migrations = [
      user_id TEXT NOT NULL REFERENCES accounts (id),
      expires_at REAL NOT NULL
    )`,
-  /* The kit keeps the sessions now. */
+  /* Xote Live keeps the sessions now. */
   `DROP TABLE sessions`,
 ]
 
@@ -60,7 +60,7 @@ let accountOfRow = row =>
   }
 
 let sqlite = (db): t => {
-  open KitServer
+  open LiveServer
   db->Sqlite.migrate(~context="accounts", migrations)
   {
     addAccount: async ({user, email, passwordHash}) =>
@@ -75,15 +75,18 @@ let sqlite = (db): t => {
         ],
       ),
     user: async id =>
-      db->Sqlite.rows("SELECT * FROM accounts WHERE id = ?", [String(id)])
+      db
+      ->Sqlite.rows("SELECT * FROM accounts WHERE id = ?", [String(id)])
       ->Array.get(0)
       ->Option.map(userOfRow),
     accountByEmail: async email =>
-      db->Sqlite.rows("SELECT * FROM accounts WHERE email = ?", [String(email)])
+      db
+      ->Sqlite.rows("SELECT * FROM accounts WHERE email = ?", [String(email)])
       ->Array.get(0)
       ->Option.map(accountOfRow),
     agents: async () =>
-      db->Sqlite.rows("SELECT * FROM accounts WHERE role = 'agent' ORDER BY name", [])
+      db
+      ->Sqlite.rows("SELECT * FROM accounts WHERE role = 'agent' ORDER BY name", [])
       ->Array.map(userOfRow),
   }
 }

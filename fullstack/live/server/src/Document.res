@@ -1,5 +1,5 @@
 /***
-The HTML around every page. Internal to the kit: an app adds to it with `head`
+The HTML around every page. Internal to Xote Live: an app adds to it with `head`
 and `lang` of `Server.config`.
 */
 
@@ -25,7 +25,7 @@ let make = (~assets: Assets.t, ~lang, ~head) => {
     ${head}
   </head>
   <body>
-    <div id="${Kit.Wire.rootId}">${content}</div>
+    <div id="${Live.Wire.rootId}">${content}</div>
     ${data}
   </body>
 </html>

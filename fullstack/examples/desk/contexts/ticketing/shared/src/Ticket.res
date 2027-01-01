@@ -1,4 +1,4 @@
-/* Tickets and their rules. Domain module: no signals, no kit, no clock. */
+/* Tickets and their rules. Domain module: no signals, no `Live`, no clock. */
 
 type person = {id: string, name: string}
 type actor = Agent(person) | Customer(person)
@@ -6,7 +6,7 @@ type status = Open | Closed
 type priority = Low | Normal | High
 
 /* Every one, in the order they are offered. The compiler does not notice when one
-   is missing: `Ticket_test` does. */
+ is missing: `Ticket_test` does. */
 let priorities = [Low, Normal, High]
 
 type message = {author: person, at: float, text: string}
@@ -52,7 +52,7 @@ type action =
   | Close
 
 /* The id of a new ticket is made by whoever sends `OpenNew`. So the sender knows
-   it, and sending the same command again opens nothing twice. */
+ it, and sending the same command again opens nothing twice. */
 type command = {ticketId: string, action: action}
 
 type field = Subject | Text | ReplyText
@@ -85,11 +85,17 @@ let textProblems = (text, ~field, ~missing, ~max) =>
   }
 
 /* The forms show these while somebody types, and `decide` refuses what has any. */
-let replyProblems = textProblems(_, ~field=ReplyText, ~missing="Write a reply first.", ~max=maxTextLength)
-let draftProblems = ({subject, text, priority: _}) => [
-  ...subject->textProblems(~field=Subject, ~missing="Give it a subject.", ~max=maxSubjectLength),
-  ...text->textProblems(~field=Text, ~missing="Describe the problem.", ~max=maxTextLength),
-]
+let replyProblems = textProblems(
+  _,
+  ~field=ReplyText,
+  ~missing="Write a reply first.",
+  ~max=maxTextLength,
+)
+let draftProblems = ({subject, text, priority: _}) =>
+  [
+    ...subject->textProblems(~field=Subject, ~missing="Give it a subject.", ~max=maxSubjectLength),
+    ...text->textProblems(~field=Text, ~missing="Describe the problem.", ~max=maxTextLength),
+  ]
 
 let isNewId = id =>
   String.length(id) == 32 &&
@@ -197,5 +203,5 @@ let matches = (ticket: summary, filter, ~by) =>
   ticket->includesText(filter.text)
 
 /* Who is asking, and whom a ticket can be given to. A customer is told of no
-   agents. */
+ agents. */
 type people = {me: actor, agents: array<person>}

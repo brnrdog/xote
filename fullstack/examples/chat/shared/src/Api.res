@@ -1,6 +1,6 @@
 /* What the browser can ask and tell the server, and how it travels as JSON. */
 
-open! Kit.Codec
+open! Live.Codec
 
 let room = named(Message.roomName, Message.rooms)
 
@@ -41,10 +41,10 @@ let nameOfError = (error: Message.error) =>
 
 let error = named(nameOfError, [TextMissing, TextTooLong])
 
-let latestIn: Kit.Query.t<asked, Message.latest> = {
+let latestIn: Live.Query.t<asked, Message.latest> = {
   name: "chat.latest",
   input: asked,
   output: latest,
 }
 
-let commands: Kit.Commands.t<Message.command, Message.error> = {context: "chat", command, error}
+let commands: Live.Commands.t<Message.command, Message.error> = {context: "chat", command, error}

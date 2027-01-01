@@ -2,7 +2,7 @@
 
 module Header = {
   @xote.component
-  let make = (~page: Kit.Page.t<Accounts.User.t>) =>
+  let make = (~page: Live.Page.t<Accounts.User.t>) =>
     <header class="bar">
       <Router.Link to="/tickets" class="brand"> {View.text("Support desk")} </Router.Link>
       <span class="who">
@@ -15,7 +15,7 @@ module Header = {
 }
 
 module Status = {
-  let text = (status: Kit.Connection.status) =>
+  let text = (status: Live.Connection.status) =>
     switch status {
     | Settled => ""
     | Loading => "Loading…"
@@ -24,16 +24,17 @@ module Status = {
     }
 
   @xote.component
-  let make = (~page: Kit.Page.t<Accounts.User.t>) =>
+  let make = (~page: Live.Page.t<Accounts.User.t>) =>
     <div class="status">
       <p role="status"> {text(Signal.get(page.status))} </p>
+
       /* An empty address is the page itself. */
       <a href="" hidden={() => Signal.get(page.status) != Outdated}> {"Reload"} </a>
     </div>
 }
 
 let frame = screen =>
-  screen->Kit.Screen.frame(~needs=Kit.Needs.ask(Accounts.Api.me, ()), ~view=(page, content) =>
+  screen->Live.Screen.frame(~needs=Live.Needs.ask(Accounts.Api.me, ()), ~view=(page, content) =>
     <div>
       <Header page />
       <Status page />
@@ -42,16 +43,21 @@ let frame = screen =>
   )
 
 let message = (~title, ~text) =>
-  Kit.Screen.make(~title=_ => title, ~needs=Kit.Needs.none, ~view=_ =>
-    <main class="narrow">
-      <h1> {View.text(title)} </h1>
-      <p> {View.text(text)} </p>
-      <p> <a href="/tickets"> {View.text("Go to the tickets")} </a> </p>
-    </main>
+  Live.Screen.make(
+    ~title=_ => title,
+    ~needs=Live.Needs.none,
+    ~view=_ =>
+      <main class="narrow">
+        <h1> {View.text(title)} </h1>
+        <p> {View.text(text)} </p>
+        <p>
+          <a href="/tickets"> {View.text("Go to the tickets")} </a>
+        </p>
+      </main>,
   )
 
 /* Shown when a screen could not be. */
-let denied = (denied: Kit.Denied.t) =>
+let denied = (denied: Live.Denied.t) =>
   switch denied {
   | NotFound => message(~title="Not found", ~text="There is nothing here, or you may not see it.")
   | NotSignedIn => message(~title="Not signed in", ~text="Taking you to the sign-in page.")

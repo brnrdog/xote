@@ -5,13 +5,13 @@ open Testing.Test
 @new external request: (string, {"headers": dict<string>}) => Web.Request.t = "Request"
 @send external body: Web.Response.t => promise<string> = "text"
 
-let whoami = {Kit.Query.name: "whoami", input: Kit.Codec.string, output: Kit.Codec.string}
+let whoami = {Live.Query.name: "whoami", input: Live.Codec.string, output: Live.Codec.string}
 let effects = ref(0)
 
 let screen = (location: Router.location) =>
-  Kit.Screen.make(
+  Live.Screen.make(
     ~title=answer => answer,
-    ~needs=Kit.Needs.ask(whoami, location.pathname),
+    ~needs=Live.Needs.ask(whoami, location.pathname),
     ~view=page => View.LazyComponent(
       () => {
         /* As the rule says: an effect of a component goes inside `onMount`. */
@@ -34,9 +34,10 @@ let screen = (location: Router.location) =>
     ),
   )
 
-let app: Kit.App.t = {
+let app: Live.App.t = {
   screen,
-  denied: _ => Kit.Screen.make(~title=_ => "Denied", ~needs=Kit.Needs.none, ~view=_ => View.null()),
+  denied: _ =>
+    Live.Screen.make(~title=_ => "Denied", ~needs=Live.Needs.none, ~view=_ => View.null()),
   signIn: _ => "/sign-in",
 }
 
@@ -45,7 +46,7 @@ let app: Kit.App.t = {
 @module("node:fs") external rmSync: (string, {"recursive": bool}) => unit = "rmSync"
 @module("node:os") external tmpdir: unit => string = "tmpdir"
 @module("node:test") external after: (unit => unit) => unit = "after"
-let assets = mkdtempSync(tmpdir() ++ "/kit-")
+let assets = mkdtempSync(tmpdir() ++ "/live-")
 writeFileSync(assets ++ "/client.js", "script")
 after(() => rmSync(assets, {"recursive": true}))
 
@@ -273,10 +274,10 @@ testAsync("only a form that changed something wakes the open screens", async () 
   equal(await revision(), Some(Some("1")))
 })
 
-let shout: Kit.Commands.t<string, string> = {
+let shout: Live.Commands.t<string, string> = {
   context: "shouting",
-  command: Kit.Codec.string,
-  error: Kit.Codec.string,
+  command: Live.Codec.string,
+  error: Live.Codec.string,
 }
 
 testAsync("a visitor's question and command are denied without asking the context", async () => {
@@ -413,7 +414,7 @@ testAsync("a command that fails after a while is a fault, not a success", async 
 
 testAsync("what an answer says went wrong is for the log only", async () => {
   let (server, logged) = logging(
-    config(~answer=async (_, _) => Error(Kit.Denied.Failed("no such table: x"))),
+    config(~answer=async (_, _) => Error(Live.Denied.Failed("no such table: x"))),
   )
   let page = await server->get("http://app/")
   equal(page.status, 500)
@@ -455,7 +456,7 @@ test("a path that no form can have stops the server at the start", () => {
       Server.make(config(~answer=async (_, _) => Ok(""), ~routes=[form]))
     })
   equal(messageFor("sign-in")->String.startsWith(`The path of a form starts with "/"`), true)
-  equal(messageFor("/_command")->String.startsWith("The kit itself uses /_command"), true)
+  equal(messageFor("/_command")->String.startsWith("Xote Live itself uses /_command"), true)
 })
 
 testAsync("a form whose fields could not be read is refused", async () => {

@@ -1,7 +1,7 @@
 /* People and places to try the app with. Take `Demo.fill` out of `Main.res`
  before anybody else can reach the server: everybody knows the password. */
 
-open KitServer
+open LiveServer
 module Poll = LunchApp.Poll
 
 let ada: Poll.person = {id: "ada", name: "Ada"}

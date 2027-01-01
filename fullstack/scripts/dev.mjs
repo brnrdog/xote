@@ -1,7 +1,7 @@
 /* `npm run dev <name>`, for `examples/<name>`: compiles, bundles and restarts the server after every change. An open page
    reloads when its script or style has changed. After a deploy it would only say
    that a new version is out: the reload is in the bundle this makes, see
-   `kit/server/vite.mjs`. */
+   `live/server/vite.mjs`. */
 import { spawn } from "node:child_process";
 import { mkdirSync, watch } from "node:fs";
 import { join, resolve } from "node:path";

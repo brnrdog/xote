@@ -12,8 +12,8 @@ let newId = () => {
 
 module Form = {
   @xote.component
-  let make = (~page: Kit.Page.t<Ticket.people>) => {
-    let action = page->Kit.Page.action(Api.commands)
+  let make = (~page: Live.Page.t<Ticket.people>) => {
+    let action = page->Live.Page.action(Api.commands)
     let {state} = action
     let subject = Signal.make("")
     let text = Signal.make("")
@@ -37,15 +37,15 @@ module Form = {
         )
       }
     }
-    <Kit.Form class="stack" onSubmit=submit>
-      <Kit.Form.Field
+    <Live.Form class="stack" onSubmit=submit>
+      <Live.Form.Field
         label="Subject"
         name="subject"
         text=subject
         state
         problem={() => Signal.get(problems)->TicketText.problem(Subject)}
       />
-      <Kit.Form.Field
+      <Live.Form.Field
         label="What is the problem?"
         name="text"
         text
@@ -53,18 +53,18 @@ module Form = {
         problem={() => Signal.get(problems)->TicketText.problem(Text)}
         rows=6
       />
-      <Kit.Form.Choice
+      <Live.Form.Choice
         label="Priority" name="priority" choices=TicketText.priorities chosen=priority
       />
-      <Kit.Form.Button label="Open ticket" state />
-      <Kit.Outcome state refused=TicketText.error />
-    </Kit.Form>
+      <Live.Form.Button label="Open ticket" state />
+      <Live.Outcome state refused=TicketText.error />
+    </Live.Form>
   }
 }
 
 module Content = {
   @xote.component
-  let make = (~page: Kit.Page.t<Ticket.people>) =>
+  let make = (~page: Live.Page.t<Ticket.people>) =>
     <main>
       <h1> {"New ticket"} </h1>
 
@@ -80,8 +80,8 @@ module Content = {
     </main>
 }
 
-let screen = Kit.Screen.make(
+let screen = Live.Screen.make(
   ~title=_ => "New ticket",
-  ~needs=Kit.Needs.ask(Api.people, ()),
+  ~needs=Live.Needs.ask(Api.people, ()),
   ~view=page => <Content page />,
 )

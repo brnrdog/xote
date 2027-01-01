@@ -1,7 +1,7 @@
 /* One ticket: its messages, and what the viewer can do with it. */
 
 type data = {ticket: Ticket.t, people: Ticket.people}
-type action = Kit.Action.t<data, Ticket.command, Ticket.error>
+type action = Live.Action.t<data, Ticket.command, Ticket.error>
 
 let decide = (data, action, ~at) =>
   Ticket.decide(
@@ -31,15 +31,15 @@ let keepFocus = heading =>
 
 module Assign = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>, ~action: action, ~heading: View.Ref.t) => {
+  let make = (~page: Live.Page.t<data>, ~action: action, ~heading: View.Ref.t) => {
     let {ticket, people} = Signal.peek(page.data)
     let me = Ticket.personOf(people.me)
     let canAssign = (data, agent: Ticket.person) =>
       decide(data, Assign({agentId: agent.id}), ~at=0.)->Result.isOk
-    let isForMe = page->Kit.Page.select(canAssign(_, me))
+    let isForMe = page->Live.Page.select(canAssign(_, me))
     let others = people.agents->Array.filter(agent => agent.id != me.id)
     let isAllowed =
-      page->Kit.Page.select(data => others != [] && people.agents->Array.some(canAssign(data, _)))
+      page->Live.Page.select(data => others != [] && people.agents->Array.some(canAssign(data, _)))
     let choice = Signal.make(others[0]->Option.mapOr("", agent => agent.id))
     let assign = agentId => {
       let what = Ticket.Assign({agentId: agentId})
@@ -49,33 +49,33 @@ module Assign = {
     }
     <div class="action">
       {if Signal.get(isForMe) {
-        <Kit.Form.Button label="Assign to me" state=action.state onClick={() => assign(me.id)} />
+        <Live.Form.Button label="Assign to me" state=action.state onClick={() => assign(me.id)} />
       } else {
         View.null()
       }}
-      <Kit.Form
+      <Live.Form
         class="inline"
         hidden={() => !Signal.get(isAllowed)}
         onSubmit={() => assign(Signal.peek(choice))}
       >
-        <Kit.Form.Choice
+        <Live.Form.Choice
           label="Assign to"
           name="agent"
           choices={others->Array.map(agent => (agent.id, agent.name))}
           chosen=choice
         />
-        <Kit.Form.Button label="Assign" class="plain" state=action.state />
-      </Kit.Form>
+        <Live.Form.Button label="Assign" class="plain" state=action.state />
+      </Live.Form>
     </div>
   }
 }
 
 module ChangePriority = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>, ~action: action) => {
+  let make = (~page: Live.Page.t<data>, ~action: action) => {
     let {ticket} = Signal.peek(page.data)
     let isAllowed =
-      page->Kit.Page.select(data =>
+      page->Live.Page.select(data =>
         Ticket.priorities->Array.some(priority =>
           decide(data, SetPriority({priority: priority}), ~at=0.)->Result.isOk
         )
@@ -87,26 +87,26 @@ module ChangePriority = {
       action.run({ticketId: ticket.id, action: what}, ~assume=assume(_, what, ~at))
     }
     <div class="action">
-      <Kit.Form class="inline" hidden={() => !Signal.get(isAllowed)} onSubmit=submit>
-        <Kit.Form.Choice
+      <Live.Form class="inline" hidden={() => !Signal.get(isAllowed)} onSubmit=submit>
+        <Live.Form.Choice
           label="Change priority to" name="new-priority" choices=TicketText.priorities chosen=choice
         />
-        <Kit.Form.Button label="Change" class="plain" state=action.state />
-      </Kit.Form>
+        <Live.Form.Button label="Change" class="plain" state=action.state />
+      </Live.Form>
     </div>
   }
 }
 
 module CloseTicket = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>, ~action: action, ~heading: View.Ref.t) => {
+  let make = (~page: Live.Page.t<data>, ~action: action, ~heading: View.Ref.t) => {
     let {ticket} = Signal.peek(page.data)
-    let isAllowed = page->Kit.Page.select(data => decide(data, Close, ~at=0.)->Result.isOk)
+    let isAllowed = page->Live.Page.select(data => decide(data, Close, ~at=0.)->Result.isOk)
     let close = () =>
       action.run({ticketId: ticket.id, action: Close}, ~onDone=() => keepFocus(heading))
     <div class="action">
       {if Signal.get(isAllowed) {
-        <Kit.Form.Button label="Close ticket" class="plain" state=action.state onClick=close />
+        <Live.Form.Button label="Close ticket" class="plain" state=action.state onClick=close />
       } else {
         View.null()
       }}
@@ -116,11 +116,11 @@ module CloseTicket = {
 
 module ReplyForm = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>) => {
+  let make = (~page: Live.Page.t<data>) => {
     let {ticket} = Signal.peek(page.data)
-    let action = page->Kit.Page.action(Api.commands)
+    let action = page->Live.Page.action(Api.commands)
     let {state} = action
-    let isOpen = page->Kit.Page.select(data => data.ticket.status != Closed)
+    let isOpen = page->Live.Page.select(data => data.ticket.status != Closed)
     let text = Signal.make("")
     /* Problems show once the person has tried to send. */
     let hasTried = Signal.make(false)
@@ -158,8 +158,8 @@ module ReplyForm = {
       }
       Signal.get(isOpen) || isWritten || isRefused
     })
-    <Kit.Form class="stack" hidden={() => !Signal.get(isNeeded)} onSubmit=submit>
-      <Kit.Form.Field
+    <Live.Form class="stack" hidden={() => !Signal.get(isNeeded)} onSubmit=submit>
+      <Live.Form.Field
         label="Reply"
         name="reply"
         text
@@ -167,22 +167,22 @@ module ReplyForm = {
         problem={() => Signal.get(problems)->TicketText.problem(ReplyText)}
         rows=4
       />
-      <Kit.Form.Button label="Send reply" state />
-      <Kit.Outcome state refused=TicketText.error />
-    </Kit.Form>
+      <Live.Form.Button label="Send reply" state />
+      <Live.Outcome state refused=TicketText.error />
+    </Live.Form>
   }
 }
 
 module Content = {
   @xote.component
-  let make = (~page: Kit.Page.t<data>) => {
+  let make = (~page: Live.Page.t<data>) => {
     let heading = View.Ref.make()
     /* One for all the buttons, so that commands are sent in the order of the clicks:
      a ticket closed before it is assigned cannot be assigned. */
-    let action = page->Kit.Page.action(Api.commands)
+    let action = page->Live.Page.action(Api.commands)
     /* Messages are only added, so the position of one is its name for good. */
     let positions =
-      page->Kit.Page.select(data => data.ticket.messages->Array.mapWithIndex((_, i) => i))
+      page->Live.Page.select(data => data.ticket.messages->Array.mapWithIndex((_, i) => i))
     <main>
       <h1 ref=heading tabIndex={-1}> {Signal.get(page.data).ticket.subject} </h1>
       <dl class="facts">
@@ -200,7 +200,7 @@ module Content = {
         <ChangePriority page action />
         <CloseTicket page action heading />
       </div>
-      <Kit.Outcome state=action.state refused=TicketText.error />
+      <Live.Outcome state=action.state refused=TicketText.error />
       <ol class="messages">
         <View.For
           each={MaybeSignal.reactive(positions)}
@@ -222,11 +222,11 @@ module Content = {
 }
 
 let screen = id =>
-  Kit.Screen.make(
+  Live.Screen.make(
     ~title=data => data.ticket.subject,
-    ~needs=Kit.Needs.both(
-      Kit.Needs.ask(Api.ticket, id),
-      Kit.Needs.ask(Api.people, ()),
-    )->Kit.Needs.map(((ticket, people)) => {ticket, people}),
+    ~needs=Live.Needs.both(
+      Live.Needs.ask(Api.ticket, id),
+      Live.Needs.ask(Api.people, ()),
+    )->Live.Needs.map(((ticket, people)) => {ticket, people}),
     ~view=page => <Content page />,
   )

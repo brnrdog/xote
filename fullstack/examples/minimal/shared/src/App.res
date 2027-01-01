@@ -10,8 +10,8 @@ let words = error =>
 
 module Content = {
   @xote.component
-  let make = (~page: Kit.Page.t<array<entry>>) => {
-    let action = page->Kit.Page.action(Api.commands)
+  let make = (~page: Live.Page.t<array<entry>>) => {
+    let action = page->Live.Page.action(Api.commands)
     let {state} = action
     let name = Signal.make("")
     let text = Signal.make("")
@@ -25,12 +25,12 @@ module Content = {
     )
     <main>
       <h1> {"Guestbook"} </h1>
-      <Kit.Form onSubmit=sign>
-        <Kit.Form.Field label="Name" name="name" text=name state />
-        <Kit.Form.Field label="Text" name="text" text state />
-        <Kit.Form.Button label="Sign" state />
-      </Kit.Form>
-      <Kit.Outcome state refused=words />
+      <Live.Form onSubmit=sign>
+        <Live.Form.Field label="Name" name="name" text=name state />
+        <Live.Form.Field label="Text" name="text" text state />
+        <Live.Form.Button label="Sign" state />
+      </Live.Form>
+      <Live.Outcome state refused=words />
       <ul>
         <View.For
           each={MaybeSignal.reactive(numbered)}
@@ -42,10 +42,10 @@ module Content = {
   }
 }
 
-let screen = Kit.Screen.make(
+let screen = Live.Screen.make(
   ~title=_ => "Guestbook",
-  ~needs=Kit.Needs.ask(Api.entries, ()),
+  ~needs=Live.Needs.ask(Api.entries, ()),
   ~view=page => <Content page />,
 )
 
-let app: Kit.App.t = {screen: _ => screen}
+let app: Live.App.t = {screen: _ => screen}

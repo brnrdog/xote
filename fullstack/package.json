@@ -1,9 +1,9 @@
 {
-  "name": "xote-fullstack-poc",
+  "name": "xote-live-poc",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.13" },
-  "workspaces": ["kit/*", "examples/*/*", "examples/*/contexts/*/*"],
+  "workspaces": ["live/*", "examples/*/*", "examples/*/contexts/*/*"],
   "scripts": {
     "build": "node scripts/build.mjs",
     "example": "node scripts/example.mjs",

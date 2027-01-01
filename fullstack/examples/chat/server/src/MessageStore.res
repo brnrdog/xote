@@ -1,6 +1,6 @@
 /* The messages of all rooms, for ever. */
 
-open KitServer
+open LiveServer
 module Message = ChatApp.Message
 
 let migrations = [
@@ -31,10 +31,11 @@ let messageOfRow = (row): Message.t =>
 let latest = (db, ~me, ~room, ~count): Message.latest => {
   let count = Message.count(count)
   /* One more than asked for tells whether there are older ones. */
-  let found = db->Sqlite.rows(
-    "SELECT * FROM messages WHERE room = ? ORDER BY position DESC LIMIT ?",
-    [String(Message.roomName(room)), Number(Int.toFloat(count + 1))],
-  )
+  let found =
+    db->Sqlite.rows(
+      "SELECT * FROM messages WHERE room = ? ORDER BY position DESC LIMIT ?",
+      [String(Message.roomName(room)), Number(Int.toFloat(count + 1))],
+    )
   {
     me,
     messages: found->Array.slice(~start=0, ~end=count)->Array.toReversed->Array.map(messageOfRow),
@@ -58,7 +59,11 @@ let send = (db, ~me, ~at, command) =>
 let seed = (db, ~at) =>
   if db->Sqlite.rows("SELECT id FROM messages LIMIT 1", []) == [] {
     [
-      ("Ada", Message.General, "Welcome! Open this page in a second browser and join as somebody else."),
+      (
+        "Ada",
+        Message.General,
+        "Welcome! Open this page in a second browser and join as somebody else.",
+      ),
       ("Ben", General, "What you write there shows up here at once."),
       ("Cleo", Random, "Has anybody watered the plants?"),
     ]->Array.forEach(((me, room, text)) =>

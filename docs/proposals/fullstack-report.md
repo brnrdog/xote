@@ -1,6 +1,6 @@
-# Report: Xote Fullstack, a proof of concept
+# Report: Xote Live, a proof of concept
 
-This is the handover of an agent run that designed, built and reviewed Xote Fullstack, fullstack support for Xote. It can be read on its own. The final audit passed it with corrections, which are made here; [Open findings](#open-findings) says what is left.
+This is the handover of an agent run that designed, built and reviewed Xote Live, fullstack support for Xote. It can be read on its own. The final audit passed it with corrections, which are made here; [Open findings](#open-findings) says what is left.
 
 ## The idea
 
@@ -18,7 +18,7 @@ Everything is in [`fullstack/`](../../fullstack/), outside Xote's `src/`.
 
 | Part | What | Lines of source |
 |---|---|---|
-| `kit/shared`, `kit/server` | The reusable packages, `Kit` and `KitServer`. Private, not published | 1,570 and 1,241 |
+| `live/shared`, `live/server` | The reusable packages, `Live` and `LiveServer`. Private, not published | 1,570 and 1,241 |
 | `examples/minimal` | A guestbook, the starting point to copy | 115 |
 | `examples/lunch` | A lunch poll with passwords and SQLite, first written by a newcomer agent | 495 |
 | `examples/chat` | Chat rooms, added at the user's request. For one message, 200 open pages took 43 ms and 1.5 MB on one machine, because each gets the whole list again | 459 |
@@ -102,7 +102,8 @@ The full log is [`fullstack-decisions.md`](./fullstack-decisions.md), and the de
 - **Bugs in Xote may be fixed if they block this work.** Two were.
 - **A chat example and a watch mode** were asked for: `examples/chat` and `npm run dev`. So was moving the support desk, which used to be in `contexts/` and `app/`, to `examples/desk`. The reviews name the old places.
 - **Shorter codecs**, after asking about Sury. The apps lost some 260 lines, and the kit gained 61.
-- **Less wiring.** `Kit.Form` took over what every form repeated, and `npm run new` makes a new app. Decisions 66 and 67.
+- **The name is Xote Live** (decision 69). It was "the kit" before, in `kit/`, with the modules `Kit` and `KitServer`. This report still says "the kit" for it in places, and the reviews, the design and older decisions do throughout.
+- **Less wiring.** `Live.Form` took over what every form repeated, and `npm run new` makes a new app. Decisions 66 and 67.
 - **Setting up a server should be simpler.** This gave `Server.start`. The lines the desk writes for its server, storage of accounts and Vite went from 462 to 203 at that point.
 - **Scaling is put off** (decision 63). It is under [Before production](#before-production).
 

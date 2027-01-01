@@ -8,7 +8,7 @@ type t = {
   /* Those `visibleTo` may see, last changed first. */
   list: (~visibleTo: Ticket.actor, Ticket.filter) => promise<array<Ticket.summary>>,
   /* Stores what the rule makes of the ticket, unless it is an error. Nothing
-     else changes the ticket in between, so the rule cannot wait. */
+   else changes the ticket in between, so the rule cannot wait. */
   update: (
     string,
     option<Ticket.t> => result<Ticket.t, Ticket.error>,
@@ -103,18 +103,19 @@ let messageOfRow = (row): Ticket.message =>
   }
 
 let sqlite = (db): t => {
-  open KitServer
+  open LiveServer
   db->Sqlite.migrate(~context="ticketing", migrations)
 
   let read = (id): option<Ticket.t> =>
-    db->Sqlite.rows("SELECT * FROM tickets WHERE id = ?", [String(id)])
+    db
+    ->Sqlite.rows("SELECT * FROM tickets WHERE id = ?", [String(id)])
     ->Array.get(0)
     ->Option.map(row => {
       let {id, subject, customer, assignee, status, priority, updatedAt} = summaryOfRow(row)
       let messages =
-        db->Sqlite.rows("SELECT * FROM messages WHERE ticket_id = ? ORDER BY position", [
-          String(id),
-        ])->Array.map(messageOfRow)
+        db
+        ->Sqlite.rows("SELECT * FROM messages WHERE ticket_id = ? ORDER BY position", [String(id)])
+        ->Array.map(messageOfRow)
       {Ticket.id, subject, customer, assignee, status, priority, updatedAt, messages}
     })
 
@@ -175,7 +176,8 @@ let sqlite = (db): t => {
       | Some(Me) => String(Ticket.personOf(visibleTo).id)
       | Some(Unassigned) => String("")
       }
-      db->Sqlite.rows(
+      db
+      ->Sqlite.rows(
         `SELECT * FROM tickets
          WHERE (?1 IS NULL OR customer_id = ?1)
            AND (?2 IS NULL OR status = ?2)

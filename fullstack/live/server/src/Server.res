@@ -1,10 +1,10 @@
 type answer<'actor> = {
   query: string,
   /* `None` when the input does not decode. */
-  answer: (option<'actor>, JSON.t) => promise<option<result<JSON.t, Kit.Denied.t>>>,
+  answer: (option<'actor>, JSON.t) => promise<option<result<JSON.t, Live.Denied.t>>>,
 }
 
-let publicAnswer = (query: Kit.Query.t<'input, 'output>, fn) => {
+let publicAnswer = (query: Live.Query.t<'input, 'output>, fn) => {
   query: query.name,
   answer: async (actor, json) =>
     switch query.input.decode(json) {
@@ -17,7 +17,7 @@ let answer = (query, fn) =>
   publicAnswer(query, async (actor, input) =>
     switch actor {
     | Some(actor) => await fn(actor, input)
-    | None => Error(Kit.Denied.NotSignedIn)
+    | None => Error(Live.Denied.NotSignedIn)
     }
   )
 
@@ -27,7 +27,7 @@ type commands<'actor> = {
   carryOut: ('actor, JSON.t) => promise<option<result<unit, JSON.t>>>,
 }
 
-let commands = (commands: Kit.Commands.t<'command, 'error>, fn) => {
+let commands = (commands: Live.Commands.t<'command, 'error>, fn) => {
   context: commands.context,
   carryOut: async (actor, json) =>
     switch commands.command.decode(json) {
@@ -52,7 +52,9 @@ let publicPost = (path, fn) => {
     let contentType = request->Web.contentType
     if contentType->String.startsWith("multipart/") {
       throw(
-        Unreadable(`The form for ${path} was sent as "multipart/form-data". Leave out its enctype.`),
+        Unreadable(
+          `The form for ${path} was sent as "multipart/form-data". Leave out its enctype.`,
+        ),
       )
     }
     let field = await Web.formFields(request)
@@ -85,7 +87,7 @@ let actingAs = (context, actorOf) => {
 }
 
 type config<'user> = {
-  app: Kit.App.t,
+  app: Live.App.t,
   assets: string,
   session: Session.t<'user>,
   contexts: array<context<'user>>,
@@ -123,8 +125,8 @@ let byName = (items, ~name, ~kind) => {
 let checkPath = path =>
   if !(path->String.startsWith("/")) {
     JsError.throwWithMessage(`The path of a form starts with "/". This one does not: "${path}".`)
-  } else if path == Kit.Wire.command {
-    JsError.throwWithMessage(`The kit itself uses ${path}. Give the form another path.`)
+  } else if path == Live.Wire.command {
+    JsError.throwWithMessage(`Xote Live itself uses ${path}. Give the form another path.`)
   }
 
 let headers = contentType =>
@@ -134,11 +136,11 @@ let headers = contentType =>
     "x-content-type-options": "nosniff",
     "referrer-policy": "same-origin",
     /* Xote sets `style="display: contents"` on the elements around its blocks,
-       hence the exception for style attributes. */
+     hence the exception for style attributes. */
     "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   }
 
-let statusOf = (denied: Kit.Denied.t) =>
+let statusOf = (denied: Live.Denied.t) =>
   switch denied {
   | NotSignedIn => 401
   | NotFound => 404
@@ -172,7 +174,7 @@ let make = ({app, session, contexts} as config) => {
     ~head=config.head->Option.getOr(""),
   )
   let log = config.log->Option.getOr(toStderr)
-  let live = Live.make()
+  let live = Streams.make()
 
   let fault = error => {
     let reference = randomUUID()->String.slice(~start=0, ~end=8)
@@ -180,7 +182,7 @@ let make = ({app, session, contexts} as config) => {
     reference
   }
 
-  let answerOne = async (user, question: Kit.Answers.question) => {
+  let answerOne = async (user, question: Live.Answers.question) => {
     let answer = try {
       switch answers->Map.get(question.query) {
       | None =>
@@ -193,7 +195,7 @@ let make = ({app, session, contexts} as config) => {
       | Some({answer}) =>
         switch await answer(user, question.input) {
         /* Its text is for the log. */
-        | Some(Error(Failed(details))) => Error(Kit.Denied.Failed(fault(Failure(details))))
+        | Some(Error(Failed(details))) => Error(Live.Denied.Failed(fault(Failure(details))))
         | Some(answer) => answer
         | None =>
           throw(
@@ -204,23 +206,23 @@ let make = ({app, session, contexts} as config) => {
         }
       }
     } catch {
-    | error => Error(Kit.Denied.Failed(fault(error)))
+    | error => Error(Live.Denied.Failed(fault(error)))
     }
     (question, answer)
   }
 
   /* The revision is read first: the answers may be newer than it, never older. */
-  let answerAll = async (viewer: option<Session.viewer<_>>, questions): Kit.Wire.answered => {
-    let revision = Live.revision(live)
+  let answerAll = async (viewer: option<Session.viewer<_>>, questions): Live.Wire.answered => {
+    let revision = Streams.revision(live)
     let user = viewer->Option.map(({user}) => user)
     let answered = await Promise.all(questions->Array.map(question => answerOne(user, question)))
-    {revision, answers: Kit.Answers.fromArray(answered)}
+    {revision, answers: Live.Answers.fromArray(answered)}
   }
 
   let viewerHash = (viewer: option<Session.viewer<_>>) =>
     Hash.sha256(viewer->Option.mapOr("", ({key}) => "signed in: " ++ key))
   let stampOf = viewer => `${assets.build}.${viewerHash(viewer)}`
-  let staleness = (stamp, viewer): option<Kit.Wire.stale> =>
+  let staleness = (stamp, viewer): option<Live.Wire.stale> =>
     if stamp == stampOf(viewer) {
       None
     } else if stamp->String.endsWith("." ++ viewerHash(viewer)) {
@@ -230,16 +232,18 @@ let make = ({app, session, contexts} as config) => {
     }
 
   /* No `await` from here to the end of the render: `Router` keeps one location
-     for the whole process, and links read its base path. */
-  let render = (location: Router.location, opened, ~status, ~page: Kit.Wire.page) => {
+   for the whole process, and links read its base path. */
+  let render = (location: Router.location, opened, ~status, ~page: Live.Wire.page) => {
     Router.initSSR(~pathname=location.pathname, ~search=location.search, ())
-    let content = SSR.renderToString(() => Kit.App.root(Signal.make([{Kit.App.key: "1", opened}])))
-    let data = Kit.Codec.print(Kit.Wire.page, page)->String.replaceAll("<", "\\u003c")
+    let content = SSR.renderToString(() =>
+      Live.App.root(Signal.make([{Live.App.key: "1", opened}]))
+    )
+    let data = Live.Codec.print(Live.Wire.page, page)->String.replaceAll("<", "\\u003c")
     Web.Response.make(
       document(
-        ~title=Kit.Screen.title(opened),
+        ~title=Live.Screen.title(opened),
         ~content,
-        ~data=`<script type="application/json" id="${Kit.Wire.pageId}">${data}</script>`,
+        ~data=`<script type="application/json" id="${Live.Wire.pageId}">${data}</script>`,
       ),
       {status, headers: headers("text/html; charset=utf-8")},
     )
@@ -249,14 +253,14 @@ let make = ({app, session, contexts} as config) => {
     let {pathname, search} = Web.url(request)
     let location: Router.location = {pathname, search, hash: ""}
     let viewer = await session(request)
-    let screen = app->Kit.App.screen(location, ~fault)
+    let screen = app->Live.App.screen(location, ~fault)
     let answered = await answerAll(viewer, screen.questions)
-    let page: Kit.Wire.page = {stamp: stampOf(viewer), answered}
-    let connection = Kit.Connection.onServer()
+    let page: Live.Wire.page = {stamp: stampOf(viewer), answered}
+    let connection = Live.Connection.onServer()
     switch screen.open_(answered.answers, connection) {
     | Ok(opened) => render(location, opened, ~status=200, ~page)
     | Error(denied) =>
-      switch (denied, app->Kit.App.signInFrom(location)) {
+      switch (denied, app->Live.App.signInFrom(location)) {
       | (NotSignedIn, Some(address)) => Web.redirect(address)
       | _ =>
         if denied == NotSignedIn && app.signIn != None {
@@ -266,7 +270,7 @@ let make = ({app, session, contexts} as config) => {
             ),
           )->ignore
         }
-        let opened = app->Kit.App.denied(denied, connection)
+        let opened = app->Live.App.denied(denied, connection)
         render(location, opened, ~status=statusOf(denied), ~page)
       }
     }
@@ -277,29 +281,29 @@ let make = ({app, session, contexts} as config) => {
     let questions =
       url
       ->Web.Url.param("questions")
-      ->Option.flatMap(text => Kit.Codec.parse(Kit.Wire.questions, text))
+      ->Option.flatMap(text => Live.Codec.parse(Live.Wire.questions, text))
     switch (url->Web.Url.param("stamp"), questions) {
     | (Some(stamp), Some(questions)) if Array.length(questions) <= maxQuestions =>
       /* Who is asking is looked up again for each message: they may have signed
-         out since the last one. */
+       out since the last one. */
       let message = async () => {
-        let answers = answered => ("answers", Kit.Codec.print(Kit.Wire.answered, answered), false)
+        let answers = answered => ("answers", Live.Codec.print(Live.Wire.answered, answered), false)
         switch await session(request) {
         | viewer =>
           switch staleness(stamp, viewer) {
-          | Some(stale) => ("stale", Kit.Codec.print(Kit.Wire.stale, stale), true)
+          | Some(stale) => ("stale", Live.Codec.print(Live.Wire.stale, stale), true)
           | None => answers(await answerAll(viewer, questions))
           }
         | exception error =>
-          let failed = Error(Kit.Denied.Failed(fault(error)))
+          let failed = Error(Live.Denied.Failed(fault(error)))
           answers({
-            revision: Live.revision(live),
-            answers: Kit.Answers.fromArray(questions->Array.map(question => (question, failed))),
+            revision: Streams.revision(live),
+            answers: Live.Answers.fromArray(questions->Array.map(question => (question, failed))),
           })
         }
       }
       Web.Response.stream(
-        Live.stream(live, ~message),
+        Streams.stream(live, ~message),
         {status: 200, headers: headers("text/event-stream")},
       )
     | _ =>
@@ -315,16 +319,18 @@ let make = ({app, session, contexts} as config) => {
 
   let reply = (~status, ~answered=?, result) =>
     Web.Response.make(
-      Kit.Codec.print(Kit.Wire.reply, {result, answered}),
+      Live.Codec.print(Live.Wire.reply, {result, answered}),
       {status, headers: headers("application/json")},
     )
 
   let runCommand = async (request: Web.Request.t) => {
     if !Web.isSameOrigin(request) {
-      throw(Unreadable(`A command was not from a page of this site. ${Web.originMismatch(request)}`))
+      throw(
+        Unreadable(`A command was not from a page of this site. ${Web.originMismatch(request)}`),
+      )
     }
-    let {stamp, context, command, questions} = switch Kit.Codec.parse(
-      Kit.Wire.request,
+    let {stamp, context, command, questions} = switch Live.Codec.parse(
+      Live.Wire.request,
       await Web.Request.text(request),
     ) {
     | Some(request) if Array.length(request.questions) <= maxQuestions => request
@@ -357,7 +363,7 @@ let make = ({app, session, contexts} as config) => {
         throw(Unreadable(`A command of "${context}" does not decode. It was: ${quoted(command)}`))
       }
       if decided->Result.isOk {
-        Live.raise(live)
+        Streams.raise(live)
       }
       let answered = await answerAll(viewer, questions)
       switch decided {
@@ -379,7 +385,7 @@ let make = ({app, session, contexts} as config) => {
     } else {
       switch await route.post(request) {
       | Ok(response) =>
-        Live.raise(live)
+        Streams.raise(live)
         response
       | Error(response) => response
       }
@@ -398,8 +404,8 @@ let make = ({app, session, contexts} as config) => {
       | ("POST", Some(route)) => await runRoute(route, request)
       | ("GET" | "HEAD", _) if pathname->String.startsWith(Assets.path) => assets.serve(request)
       | _ if !isReadable(pathname) => Web.text(~status=400, "This address cannot be read.")
-      | ("GET", _) if pathname == Kit.Wire.live => streamAnswers(request)
-      | ("POST", _) if pathname == Kit.Wire.command =>
+      | ("GET", _) if pathname == Live.Wire.live => streamAnswers(request)
+      | ("POST", _) if pathname == Live.Wire.command =>
         /* A fault is a reply too, or the browser could not tell it from silence. */
         try await runCommand(request) catch {
         | error => reply(~status=statusOfFault(error), Denied(Failed(fault(error))))
@@ -417,7 +423,7 @@ let make = ({app, session, contexts} as config) => {
 
 let start = config => {
   /* One that is empty counts as not there. For Node an empty host is every
-     network the machine is on. */
+   network the machine is on. */
   let setting = name => env->Dict.get(name)->Option.filter(text => text != "")
   let host = setting("HOST")->Option.getOr("127.0.0.1")
   let port = switch setting("PORT") {

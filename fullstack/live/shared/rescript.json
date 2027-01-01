@@ -1,6 +1,6 @@
 {
-  "name": "xote-fullstack",
-  "namespace": "Kit",
+  "name": "xote-live",
+  "namespace": "Live",
   "sources": [
     {
       "dir": "src",
@@ -40,7 +40,7 @@
     "xote"
   ],
   "dev-dependencies": [
-    "xote-fullstack-testing"
+    "xote-live-testing"
   ],
   "compiler-flags": [
     "-open Xote"

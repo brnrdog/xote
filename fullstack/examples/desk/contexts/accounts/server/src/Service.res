@@ -1,6 +1,6 @@
 /* Accounts on the server: who is asking, and signing in and out. */
 
-open KitServer
+open LiveServer
 
 type t = {
   session: Session.t<Accounts.User.t>,

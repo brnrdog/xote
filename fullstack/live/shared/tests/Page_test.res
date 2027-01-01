@@ -1,4 +1,4 @@
-/* The parts of the kit that decide what is written, and when. No DOM. */
+/* The parts of Xote Live that decide what is written, and when. No DOM. */
 
 open Testing.Test
 
@@ -28,10 +28,12 @@ test("a condition closes before the text inside it sees the new data", () => {
   Effect.run(() => {
     let inner = Signal.get(isOpen)
       ? Some(
-          Effect.runWithDisposer(() => {
-            seen->Array.push(Signal.get(page.data).who->Option.getOrThrow)
-            None
-          }),
+          Effect.runWithDisposer(
+            () => {
+              seen->Array.push(Signal.get(page.data).who->Option.getOrThrow)
+              None
+            },
+          ),
         )
       : None
     Some(() => inner->Option.forEach(effect => effect.dispose()))
@@ -85,7 +87,7 @@ testAsync("an assumption shows at once, survives a push and goes with a refusal"
 })
 
 /* A page with an action, what was sent, and a way to reply to the first command
-   that has no reply yet. Data is every number that was assumed. */
+ that has no reply yet. Data is every number that was assumed. */
 let line = (~isLeft=() => false) => {
   let sent = []
   let replies = []
@@ -100,8 +102,7 @@ let line = (~isLeft=() => false) => {
   let page = Page.make([], connection)
   let action = page->Page.action(commands)
   let done = []
-  let run = n =>
-    action.run(n, ~assume=data => [...data, n], ~onDone=() => done->Array.push(n))
+  let run = n => action.run(n, ~assume=data => [...data, n], ~onDone=() => done->Array.push(n))
   let reply = async (~answers=[], outcome: Connection.outcome) => {
     let show = () => {
       Page.commit([page->Page.answered(answers)])
@@ -182,17 +183,20 @@ testAsync("without a reply, those that wait are dropped with what they assumed",
   equal(sent(), [1, 2])
 })
 
-testAsync("who has left the screen still has their commands sent, and is not taken back", async () => {
-  let isLeft = ref(false)
-  let (run, reply, sent, done, _, _) = line(~isLeft=() => isLeft.contents)
-  run(1)
-  run(2)
-  isLeft := true
-  await reply(Done)
-  await reply(Done)
-  equal(sent(), [1, 2])
-  equal(done, [])
-})
+testAsync(
+  "who has left the screen still has their commands sent, and is not taken back",
+  async () => {
+    let isLeft = ref(false)
+    let (run, reply, sent, done, _, _) = line(~isLeft=() => isLeft.contents)
+    run(1)
+    run(2)
+    isLeft := true
+    await reply(Done)
+    await reply(Done)
+    equal(sent(), [1, 2])
+    equal(done, [])
+  },
+)
 
 testAsync("a command given in answer to the state is sent once", async () => {
   let (run, reply, sent, _, state, _) = line()
@@ -265,7 +269,10 @@ testAsync("a decoder or a view that throws does not lock the action", async () =
 let name = {Query.name: "name", input: Codec.string, output: Codec.string}
 
 test("needs are a value, and a question asked twice is sent once", () => {
-  let needs = Needs.both(Needs.ask(name, "a"), Needs.both(Needs.ask(name, "b"), Needs.ask(name, "a")))
+  let needs = Needs.both(
+    Needs.ask(name, "a"),
+    Needs.both(Needs.ask(name, "b"), Needs.ask(name, "a")),
+  )
   equal(needs.questions, [{query: "name", input: String("a")}, {query: "name", input: String("b")}])
   let answers = Answers.fromArray([
     ({query: "name", input: String("a")}, Ok(JSON.String("A"))),
@@ -279,25 +286,34 @@ test("needs are a value, and a question asked twice is sent once", () => {
 test("when one page of a screen is denied, the other keeps its data too", () => {
   let inner = ref(None)
   let outer = ref(None)
-  let screen =
-    Screen.make(~title=_ => "", ~needs=Needs.ask(name, "inner"), ~view=page => {
+  let screen = Screen.make(
+    ~title=_ => "",
+    ~needs=Needs.ask(name, "inner"),
+    ~view=page => {
       inner := Some(page)
       View.null()
-    })->Screen.frame(~needs=Needs.ask(name, "outer"), ~view=(page, content) => {
-      outer := Some(page)
-      content
-    })
+    },
+  )->Screen.frame(~needs=Needs.ask(name, "outer"), ~view=(page, content) => {
+    outer := Some(page)
+    content
+  })
   let answers = (first, second) =>
     Answers.fromArray([
       ({query: "name", input: String("outer")}, first),
       ({query: "name", input: String("inner")}, second),
     ])
   let opened =
-    screen.open_(answers(Ok(String("1")), Ok(String("1"))), Connection.onServer())->Result.getOrThrow
+    screen.open_(
+      answers(Ok(String("1")), Ok(String("1"))),
+      Connection.onServer(),
+    )->Result.getOrThrow
   let _ = SSR.renderToString(() => Screen.node(opened))
   let shown = () =>
     [outer, inner]->Array.map(page => Signal.peek((page.contents->Option.getOrThrow).data))
-  equal(opened->Screen.show(answers(Ok(String("2")), Error(Denied.NotFound))), Error(Denied.NotFound))
+  equal(
+    opened->Screen.show(answers(Ok(String("2")), Error(Denied.NotFound))),
+    Error(Denied.NotFound),
+  )
   equal(shown(), ["1", "1"])
   /* Nothing of the failed set turns up in the next write either. */
   let page = outer.contents->Option.getOrThrow
@@ -308,7 +324,7 @@ test("when one page of a screen is denied, the other keeps its data too", () => 
 let check = (codec: Codec.t<'a>, values) =>
   roundTrip(~encode=codec.encode, ~decode=codec.decode, values)
 
-test("what the kit's URLs say survives the trip", () => {
+test("what Xote Live's URLs say survives the trip", () => {
   let revision: Wire.revision = {process: "p", number: 3}
   let answers = Answers.fromArray([
     ({query: "a", input: Null}, Ok(JSON.Number(1.))),
@@ -319,11 +335,21 @@ test("what the kit's URLs say survives the trip", () => {
   let answered: Wire.answered = {revision, answers}
   check(Wire.page, [{stamp: "s", answered}])
   check(Wire.stale, [Build, Viewer])
-  check(Wire.request, [{stamp: "s", context: "c", command: Null, questions: [{query: "a", input: Null}]}])
+  check(
+    Wire.request,
+    [{stamp: "s", context: "c", command: Null, questions: [{query: "a", input: Null}]}],
+  )
   check(
     Wire.reply,
-    [Wire.Done, Refused(String("x")), Denied(NotFound), Stale(Build), Denied(Failed("ref"))]->Array.map((
-      result
-    ): Wire.reply => {result, answered: result == Done ? Some(answered) : None}),
+    [
+      Wire.Done,
+      Refused(String("x")),
+      Denied(NotFound),
+      Stale(Build),
+      Denied(Failed("ref")),
+    ]->Array.map((result): Wire.reply => {
+      result,
+      answered: result == Done ? Some(answered) : None,
+    }),
   )
 })

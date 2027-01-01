@@ -1,6 +1,6 @@
 /* The places and votes of each day. */
 
-open KitServer
+open LiveServer
 module Poll = LunchApp.Poll
 
 /* The primary key of `votes` is what gives everybody one vote a day. */

@@ -15,7 +15,7 @@ let words = (error: Message.error) =>
   | TextTooLong => `Keep it under ${Int.toString(Message.longestText + 1)} characters.`
   }
 
-let status = (status: Kit.Connection.status) =>
+let status = (status: Live.Connection.status) =>
   switch status {
   | Settled => ""
   | Loading => "Loading…"
@@ -41,9 +41,9 @@ module Row = {
 
 module Compose = {
   @xote.component
-  let make = (~page: Kit.Page.t<Message.latest>, ~room: Message.room, ~log: View.Ref.t) => {
+  let make = (~page: Live.Page.t<Message.latest>, ~room: Message.room, ~log: View.Ref.t) => {
     /* One action, so that messages arrive in the order they were written. */
-    let action = page->Kit.Page.action(Api.commands)
+    let action = page->Live.Page.action(Api.commands)
     let field = View.Ref.make()
     let text = Signal.make("")
     let unsent = ref([])
@@ -88,8 +88,8 @@ module Compose = {
       })
     )
 
-    <Kit.Form class="compose" onSubmit=send>
-      <Kit.Form.Input
+    <Live.Form class="compose" onSubmit=send>
+      <Live.Form.Input
         name="text"
         text
         element=field
@@ -100,19 +100,19 @@ module Compose = {
           ("autocomplete", () => "off"),
         ]
       />
-      <Kit.Form.Button label="Send" state=action.state />
-      <Kit.Outcome state=action.state refused=words />
+      <Live.Form.Button label="Send" state=action.state />
+      <Live.Outcome state=action.state refused=words />
       <p class="outcome" role="alert"> {Signal.get(isTooLong) ? words(TextTooLong) : ""} </p>
-    </Kit.Form>
+    </Live.Form>
   }
 }
 
 module Content = {
   @xote.component
-  let make = (~page: Kit.Page.t<Message.latest>, ~room: Message.room, ~count: int) => {
+  let make = (~page: Live.Page.t<Message.latest>, ~room: Message.room, ~count: int) => {
     /* Fixed for this page: it is loaded again when somebody else joins here. */
     let {me, messages: atFirst} = Signal.peek(page.data)
-    let messages = page->Kit.Page.select(latest => latest.messages)
+    let messages = page->Live.Page.select(latest => latest.messages)
     let log = View.Ref.make()
     /* Once the script runs. */
     let isLive = Signal.make(false)
@@ -176,8 +176,8 @@ module Content = {
 }
 
 let screen = (~room, ~count) =>
-  Kit.Screen.make(
+  Live.Screen.make(
     ~title=_ => `#${Message.roomName(room)}`,
-    ~needs=Kit.Needs.ask(Api.latestIn, {room, count}),
+    ~needs=Live.Needs.ask(Api.latestIn, {room, count}),
     ~view=page => <Content page room count />,
   )

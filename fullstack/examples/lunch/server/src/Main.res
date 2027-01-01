@@ -1,6 +1,6 @@
 /* The whole server. */
 
-open KitServer
+open LiveServer
 open LunchApp
 
 let db = Sqlite.open_("data/lunch.sqlite")

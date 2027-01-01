@@ -1,7 +1,7 @@
 /* What the browser can ask and tell the server, and how it travels as JSON. */
 
 open Poll
-open Kit.Codec
+open Live.Codec
 
 let person = object((s): person => {id: s.field("id", string), name: s.field("name", string)})
 
@@ -46,10 +46,10 @@ let error = named(
   [NameMissing, NameTooLong, AlreadyProposed, PlaceGone, NotYours, HasVotes],
 )
 
-let today: Kit.Query.t<unit, Poll.t> = {
+let today: Live.Query.t<unit, Poll.t> = {
   name: "lunch.today",
   input: unit,
   output: poll,
 }
 
-let commands: Kit.Commands.t<command, error> = {context: "lunch", command, error}
+let commands: Live.Commands.t<command, error> = {context: "lunch", command, error}

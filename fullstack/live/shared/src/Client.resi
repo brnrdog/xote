@@ -1,9 +1,9 @@
 /***
-The browser's side of the kit: opens screens, keeps them up to date and sends
+The browser's side of Xote Live: opens screens, keeps them up to date and sends
 commands. The whole of an app's browser entry is
 
 ```rescript
-Kit.Client.start(App.app)
+Live.Client.start(App.app)
 ```
 */
 

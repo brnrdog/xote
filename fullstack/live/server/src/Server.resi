@@ -2,7 +2,7 @@
 An app's server. The whole of a small one is
 
 ```rescript
-KitServer.Server.start({
+LiveServer.Server.start({
   app: Notes.App.app,
   assets: "ui/dist",
   session: Session.none,
@@ -37,14 +37,14 @@ let context: (
 /** The function decides what this actor may see. A visitor gets `NotSignedIn`
     without it being called. Throw for a fault. */
 let answer: (
-  Kit.Query.t<'input, 'output>,
-  ('actor, 'input) => promise<result<'output, Kit.Denied.t>>,
+  Live.Query.t<'input, 'output>,
+  ('actor, 'input) => promise<result<'output, Live.Denied.t>>,
 ) => answer<'actor>
 
 /** An answer for visitors too: they are `None`. */
 let publicAnswer: (
-  Kit.Query.t<'input, 'output>,
-  (option<'actor>, 'input) => promise<result<'output, Kit.Denied.t>>,
+  Live.Query.t<'input, 'output>,
+  (option<'actor>, 'input) => promise<result<'output, Live.Denied.t>>,
 ) => answer<'actor>
 
 /** The function applies the context's rules and stores what they allow. `Ok()`
@@ -52,7 +52,7 @@ let publicAnswer: (
     `await` left out, does not compile. Throw, or reject, for a fault. A visitor's
     command is denied without calling it. */
 let commands: (
-  Kit.Commands.t<'command, 'error>,
+  Live.Commands.t<'command, 'error>,
   ('actor, 'command) => promise<result<unit, 'error>>,
 ) => commands<'actor>
 
@@ -74,7 +74,7 @@ let publicPost: (
 let actingAs: (context<'actor>, 'user => 'actor) => context<'user>
 
 type config<'user> = {
-  app: Kit.App.t,
+  app: Live.App.t,
   /** The directory with `client.js`, and `client.css` if there is one, looked up
       from where the process was started. Its scripts, styles, images and fonts
       are served under `/assets/`. */

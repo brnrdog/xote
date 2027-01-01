@@ -1,6 +1,6 @@
 /* How a person travels. What is not here, such as the email, stays on the server. */
 
-open Kit.Codec
+open Live.Codec
 
 let role = named(User.roleName, [Agent, Customer])
 

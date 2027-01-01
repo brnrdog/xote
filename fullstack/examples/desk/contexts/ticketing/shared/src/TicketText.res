@@ -27,7 +27,7 @@ let priority = (priority: Ticket.priority) =>
   | High => "High"
   }
 
-/* For a `Kit.Form.Choice`. */
+/* For a `Live.Form.Choice`. */
 let priorities = Ticket.priorities->Array.map(level => (level, priority(level)))
 
 /* What is wrong with one field, or nothing. */

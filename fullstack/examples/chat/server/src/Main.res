@@ -4,12 +4,12 @@
    50 messages in the list that is 7.6 KB per page. For 200 people in a room it
    was 1.5 MB and 43 ms until the last one had it, for 50 people 0.4 MB and 16 ms,
    all on one machine. Sending only what changed would make that a few hundred
-   bytes each; the kit does not do it.
+   bytes each; Xote Live does not do it.
 
    There is no "Ben is typing" and no list of who is here. Those are not in the
    storage, so no question to the server has them for an answer. */
 
-open KitServer
+open LiveServer
 open ChatApp
 
 let db = Sqlite.open_("data/chat.sqlite")
@@ -17,8 +17,8 @@ let (session, joining) = People.make(db)
 MessageStore.migrate(db)
 MessageStore.seed(db, ~at=Date.now())
 
-/* Nothing here is about "real time": after a command, the kit answers the
-   questions of every open page again. */
+/* Nothing here is about "real time": after a command, Xote Live answers the
+ questions of every open page again. */
 let chat = Server.context(
   ~answers=[
     Server.answer(Api.latestIn, async (me, {room, count}) => Ok(

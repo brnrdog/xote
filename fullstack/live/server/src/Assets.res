@@ -1,6 +1,5 @@
 /***
-The files the browser loads, read once when the server starts. Internal to the
-kit: an app names the directory in `Server.config`.
+The files the browser loads, read once when the server starts. Internal to Xote Live: an app names the directory in `Server.config`.
 */
 
 type t = {

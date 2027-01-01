@@ -21,7 +21,7 @@ after(() => temporary.forEach((path) => rmSync(path, { recursive: true })));
 
 const copy = () => {
   const path = directory();
-  for (const part of ["kit", "examples", "package.json", "rescript.json"])
+  for (const part of ["live", "examples", "package.json", "rescript.json"])
     cpSync(join(root, part), join(path, part), {
       recursive: true,
       filter: (source) => !/\/(node_modules|lib|dist)$|\.mjs$/.test(source),
@@ -54,10 +54,10 @@ plant("the same for its tests", `${ticketing}/rescript.json`, depend("ticketing-
 plant("a context on another", `${ticketing}/rescript.json`, depend("accounts"), /contexts do not know each other/);
 plant("a context's server on another's", `${desk}/contexts/ticketing/server/rescript.json`, depend("accounts-server"), /contexts do not/);
 plant("a context on the app around it", `${ticketing}/rescript.json`, depend("support-desk"), /does not know the app/);
-plant("the kit on a context", "kit/shared/rescript.json", depend("ticketing"), /the kit does not know/);
-plant("the kit speaking of a context", "kit/server/src/Live.res", append("/* As in Ticketing. */"), /speaks of "Ticketing"/);
+plant("Xote Live on a context", "live/shared/rescript.json", depend("ticketing"), /Xote Live does not know/);
+plant("Xote Live speaking of a context", "live/server/src/Streams.res", append("/* As in Ticketing. */"), /speaks of "Ticketing"/);
 plant("a module that is not public", `${desk}/shared/src/App.res`, append("let x = Ticketing.TicketText.error"), /App\.res:\d+ .*TicketText.*not in "public"/);
-plant("the same through `open`", `${desk}/server/src/Main.res`, append("let x = Live.make"), /KitServer\.Live.*not in "public"/);
+plant("the same through `open`", `${desk}/server/src/Main.res`, append("let x = Streams.make"), /LiveServer\.Streams.*not in "public"/);
 plant("renaming a context", `${desk}/server/src/Wiring.res`, append("module T = Ticketing"), /renames all of Ticketing/);
 plant("a clock in the domain", `${ticketing}/src/Ticket.res`, append("let now = () => Date.now()"), /uses Date/);
 plant("a signal in the domain", `${ticketing}/src/Ticket.res`, append("let f = x => Signal.get(x)"), /uses Signal/);
@@ -68,7 +68,7 @@ plant("Node in shared code", `${ticketing}/src/Api.res`, append('@module("node:f
 plant("the bundler's variables", `${ticketing}/src/Api.res`, append("let key = %raw(`import.meta.env.VITE_KEY`)"), /import\.meta/);
 plant("the same as a binding", `${ticketing}/src/Api.res`, append('@val @scope(("import", "meta")) external env: dict<string> = "env"'), /import\.meta/);
 plant("the example's screens on its server", "examples/minimal/shared/rescript.json", depend("guestbook-server"), /cannot depend on server/);
-plant("an example on another", "examples/minimal/server/rescript.json", depend("ticketing"), /an example uses the kit and its own packages/);
+plant("an example on another", "examples/minimal/server/rescript.json", depend("ticketing"), /an example uses Xote Live and its own packages/);
 plant("an example that serves another's files", "examples/minimal/server/src/Main.res", (text) => text.replace("examples/minimal", "examples/lunch"), /names examples\/lunch, which is another app/);
 plant("an example with another's database", "examples/lunch/server/src/Main.res", (text) => text.replace("data/lunch.", "data/desk."), /Name it data\/lunch\.sqlite/);
 plant("a package of nobody", `${ticketing}/rescript.json`, depend("secrets"), /knows no such package/);
@@ -154,7 +154,7 @@ for (const text of ["SELECT * FROM accounts WHERE email = ?", "INSERT INTO ticke
 test("caught: a client that imports a server module", async () => {
   const path = directory();
   const entry = join(path, "entry.mjs");
-  const password = join(root, "kit/server/src/Password.res.mjs");
+  const password = join(root, "live/server/src/Password.res.mjs");
   symlinkSync(join(root, "node_modules"), join(path, "node_modules"));
   writeFileSync(entry, `import * as Password from ${JSON.stringify(password)}; globalThis.leak = () => Password.hash("x");`);
   await build({
@@ -168,7 +168,7 @@ test("caught: a client that imports a server module", async () => {
     },
   });
   const problems = bundleProblems(root, readBundle(join(path, "dist"))).join("\n");
-  assert.match(problems, /contains kit\/server\/src\/Password\.res\.mjs/);
+  assert.match(problems, /contains live\/server\/src\/Password\.res\.mjs/);
   assert.match(problems, /contains \/scrypt\//);
   assert.match(problems, /contains .*node:/);
 });

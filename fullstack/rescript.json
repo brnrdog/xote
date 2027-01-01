@@ -1,12 +1,12 @@
 {
-  "name": "xote-fullstack-poc",
+  "name": "xote-live-poc",
   "sources": [],
   "package-specs": { "module": "esmodule", "in-source": true },
   "suffix": ".res.mjs",
   "dependencies": [
-    "xote-fullstack",
-    "xote-fullstack-server",
-    "xote-fullstack-testing",
+    "xote-live",
+    "xote-live-server",
+    "xote-live-testing",
     "accounts",
     "accounts-server",
     "ticketing",

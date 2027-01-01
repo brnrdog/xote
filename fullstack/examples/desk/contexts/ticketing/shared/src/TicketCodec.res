@@ -5,7 +5,7 @@
    a case that is missing from a list: `TicketCodec_test` does, with one value of each. */
 
 open Ticket
-open! Kit.Codec
+open! Live.Codec
 
 let person = object((s): person => {id: s.field("id", string), name: s.field("name", string)})
 
@@ -86,23 +86,21 @@ let draft = object((s): draft => {
   priority: s.field("priority", priority),
 })
 
-let action = variant(
-  action =>
-    switch action {
-    | OpenNew(_) => "openNew"
-    | Assign(_) => "assign"
-    | SetPriority(_) => "setPriority"
-    | Reply(_) => "reply"
-    | Close => "close"
-    },
-  [
-    s => OpenNew(s.field("draft", draft)),
-    s => Assign({agentId: s.field("agentId", string)}),
-    s => SetPriority({priority: s.field("priority", priority)}),
-    s => Reply({text: s.field("text", string)}),
-    _ => Close,
-  ],
-)
+let action = variant(action =>
+  switch action {
+  | OpenNew(_) => "openNew"
+  | Assign(_) => "assign"
+  | SetPriority(_) => "setPriority"
+  | Reply(_) => "reply"
+  | Close => "close"
+  }
+, [
+  s => OpenNew(s.field("draft", draft)),
+  s => Assign({agentId: s.field("agentId", string)}),
+  s => SetPriority({priority: s.field("priority", priority)}),
+  s => Reply({text: s.field("text", string)}),
+  _ => Close,
+])
 
 let command = object((s): command => {
   ticketId: s.field("ticketId", string),

@@ -1,12 +1,12 @@
-/* What the kit's Vite configuration builds, the kit's server can serve. */
+/* What Xote Live's Vite configuration builds, Xote Live's server can serve. */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { build } from "vite";
-import * as Assets from "../kit/server/src/Assets.res.mjs";
-import { clientBundle } from "../kit/server/vite.mjs";
+import * as Assets from "../live/server/src/Assets.res.mjs";
+import { clientBundle } from "../live/server/vite.mjs";
 
 const directory = mkdtempSync(join(tmpdir(), "bundle-"));
 after(() => rmSync(directory, { recursive: true }));

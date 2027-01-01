@@ -1,6 +1,6 @@
 {
-  "name": "xote-fullstack-server",
-  "namespace": "KitServer",
+  "name": "xote-live-server",
+  "namespace": "LiveServer",
   "sources": [
     {
       "dir": "src",
@@ -28,12 +28,12 @@
   "suffix": ".res.mjs",
   "dependencies": [
     "xote",
-    "xote-fullstack"
+    "xote-live"
   ],
   "compiler-flags": [
     "-open Xote"
   ],
   "dev-dependencies": [
-    "xote-fullstack-testing"
+    "xote-live-testing"
   ]
 }

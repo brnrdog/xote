@@ -43,17 +43,20 @@ let contract = (adapter, make) => {
     equal(await store.update("t1", _ => Ok(changed)), Ok(changed))
     equal(await store.find("t1"), Some(changed))
   })
-  testAsync(adapter ++ " hands the rule the stored ticket and keeps it after an error", async () => {
-    let store = await filled(make)
-    let seen = ref(None)
-    let refused = await store.update("t1", current => {
-      seen := current
-      Error(TicketClosed)
-    })
-    equal(refused, Error(TicketClosed))
-    equal(seen.contents, Some(t1))
-    equal(await store.find("t1"), Some(t1))
-  })
+  testAsync(
+    adapter ++ " hands the rule the stored ticket and keeps it after an error",
+    async () => {
+      let store = await filled(make)
+      let seen = ref(None)
+      let refused = await store.update("t1", current => {
+        seen := current
+        Error(TicketClosed)
+      })
+      equal(refused, Error(TicketClosed))
+      equal(seen.contents, Some(t1))
+      equal(await store.find("t1"), Some(t1))
+    },
+  )
   testAsync(adapter ++ " stores nothing when the rule throws, and goes on working", async () => {
     let store = await filled(make)
     let threw = switch await store.update("t1", _ => JsError.throwWithMessage("bug")) {
@@ -92,42 +95,50 @@ let contract = (adapter, make) => {
       ->Array.toReversed
     let filters =
       [None, Some(Open), Some(Closed)]->Array.flatMap(status =>
-        [None, ...priorities->Array.map(priority => Some(priority))]->Array.flatMap(priority =>
-          [None, Some(Me), Some(Unassigned)]->Array.flatMap(assignment =>
-            ["", "about", "ärger", "%", "_", "'"]->Array.map(
-              text => {status, priority, assignment, text},
-            )
-          )
+        [None, ...priorities->Array.map(priority => Some(priority))]->Array.flatMap(
+          priority =>
+            [None, Some(Me), Some(Unassigned)]->Array.flatMap(
+              assignment =>
+                ["", "about", "ärger", "%", "_", "'"]->Array.map(
+                  text => {status, priority, assignment, text},
+                ),
+            ),
         )
       )
     for i in 0 to Array.length(filters) - 1 {
       let filter = filters->Array.getUnsafe(i)
       equal(ids(await store.list(~visibleTo=Agent(ada), filter)), expected(Agent(ada), filter))
-      equal(ids(await store.list(~visibleTo=Customer(carl), filter)), expected(Customer(carl), filter))
+      equal(
+        ids(await store.list(~visibleTo=Customer(carl), filter)),
+        expected(Customer(carl), filter),
+      )
     }
   })
 }
 
 contract("memory", TicketStore.memory)
-contract("sqlite", () => TicketStore.sqlite(KitServer.Sqlite.open_(":memory:")))
+contract("sqlite", () => TicketStore.sqlite(LiveServer.Sqlite.open_(":memory:")))
 
-testAsync("a ticket stored before there were priorities has a normal one, which can change", async () => {
-  open KitServer
-  let db = Sqlite.open_(":memory:")
-  db->Sqlite.migrate(~context="ticketing", TicketStore.migrations->Array.slice(~start=0, ~end=1))
-  db->Sqlite.write(
-    `INSERT INTO tickets (id, subject, customer_id, customer_name, status, updated_at)
+testAsync(
+  "a ticket stored before there were priorities has a normal one, which can change",
+  async () => {
+    open LiveServer
+    let db = Sqlite.open_(":memory:")
+    db->Sqlite.migrate(~context="ticketing", TicketStore.migrations->Array.slice(~start=0, ~end=1))
+    db->Sqlite.write(
+      `INSERT INTO tickets (id, subject, customer_id, customer_name, status, updated_at)
      VALUES ('t1', 'About t1', 'carl', 'Carl', 'open', 1)`,
-    [],
-  )
-  db->Sqlite.write("INSERT INTO messages VALUES ('t1', 0, 'carl', 'Carl', 1, 'Hello')", [])
-  let store = TicketStore.sqlite(db)
-  equal(await store.find("t1"), Some({...t1, priority: Normal}))
-  equal(
-    ids(await store.list(~visibleTo=Agent(ada), {...everything, priority: Some(Normal)})),
-    ["t1"],
-  )
-  let _ = await store.update("t1", _ => Ok(t1))
-  /* The next start of the server finds nothing left to migrate. */
-  equal(await TicketStore.sqlite(db).find("t1"), Some(t1))
-})
+      [],
+    )
+    db->Sqlite.write("INSERT INTO messages VALUES ('t1', 0, 'carl', 'Carl', 1, 'Hello')", [])
+    let store = TicketStore.sqlite(db)
+    equal(await store.find("t1"), Some({...t1, priority: Normal}))
+    equal(
+      ids(await store.list(~visibleTo=Agent(ada), {...everything, priority: Some(Normal)})),
+      ["t1"],
+    )
+    let _ = await store.update("t1", _ => Ok(t1))
+    /* The next start of the server finds nothing left to migrate. */
+    equal(await TicketStore.sqlite(db).find("t1"), Some(t1))
+  },
+)

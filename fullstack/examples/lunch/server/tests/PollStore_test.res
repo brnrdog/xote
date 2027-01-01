@@ -6,7 +6,7 @@ let ben = Demo.ben
 let day = "2026-12-31"
 
 let open_ = () => {
-  let db = KitServer.Sqlite.open_(":memory:")
+  let db = LiveServer.Sqlite.open_(":memory:")
   let _ = People.make(db)
   PollStore.migrate(db)
   Demo.people(db)

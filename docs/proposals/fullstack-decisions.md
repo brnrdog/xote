@@ -483,12 +483,21 @@ The user found that there is too much wiring, and agreed to a form helper and a 
 - *Gave up:* the configuration is still two `package.json` and two `rescript.json` per app. Sharing them would hide what a package depends on, and ReScript has no way to inherit one.
 - The chat and the desk cannot be copied: one has little to start from that the poll has not, and the other has contexts with names of their own.
 
-## 68. It is called Xote Fullstack
+## 68. It is called Xote Fullstack (replaced by 69)
 
 The user asked for a clear technical name. The packages were `xote-fullstack` and `xote-fullstack-server` already, and both names were free on npm on 1 January 2027. "Kit" was a placeholder that stayed.
 
 - **In code it is still `Kit` and `KitServer`.** They are in nearly every line of a screen, so they are short.
 - *Rejected:* names from music, such as Sanfona, which do not say what it is; "Xote Server", since half of it runs in the browser; "Xote Live", which sounds like LiveView.
+
+## 69. It is called Xote Live
+
+"Fullstack" says how much it covers, and not what is different about it. The user wanted another name that is clear and technical. "Live" is understood at once: what is on the screen stays up to date. `xote-live` was free on npm on 1 January 2027.
+
+- **Everything has the one name:** the directory `live/`, the packages `xote-live`, `xote-live-server` and `xote-live-testing`, and the modules `Live` and `LiveServer`. The internal module that was called `Live` is `Streams`. The directory `fullstack/` and these documents keep their names, since links point to them.
+- **The sessions keep their old name in the database**, `kit_sessions`. A database that exists would otherwise get the table a second time, and the app would not start.
+- *Gave up:* it does not say that a server, sessions and commands are in it too, and it sounds like Phoenix LiveView. That is a relative, so the first idea people get is a fair one. Here the view runs in the browser, and the server sends data.
+- *Rejected:* "Duplex", too abstract; "Sync", too close to Xote's `Async`; "Server", since half of it runs in the browser; "Web", which Xote is already.
 
 ## Findings of the final audit, 6a
 

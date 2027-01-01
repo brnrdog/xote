@@ -43,7 +43,7 @@ const problemWith = (root, name, from, old) => {
     ...modulesIn(join(root, "node_modules/@rescript/runtime/lib/ocaml")),
     ...modulesIn(join(root, "node_modules/xote/src")),
     ...ownModules.filter((module) => module !== capital(old)),
-    "Kit",
+    "Live",
   ];
   if (modules.includes(capital(name))) return `There is a module ${capital(name)} already. Choose another name.`;
   return undefined;

@@ -2,7 +2,7 @@
    user's id: whoever types the same name, letter for letter, is the same person.
    For passwords, see `People.res` of the lunch poll. */
 
-open KitServer
+open LiveServer
 module Message = ChatApp.Message
 
 let make = db => {

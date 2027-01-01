@@ -24,12 +24,12 @@
   "suffix": ".res.mjs",
   "dependencies": [
     "xote",
-    "xote-fullstack",
-    "xote-fullstack-server",
+    "xote-live",
+    "xote-live-server",
     "accounts"
   ],
   "dev-dependencies": [
-    "xote-fullstack-testing"
+    "xote-live-testing"
   ],
   "compiler-flags": [
     "-open Xote"

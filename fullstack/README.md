@@ -1,4 +1,6 @@
-# Xote Fullstack: a proof of concept
+# Xote Live: a proof of concept
+
+Fullstack apps with [Xote](../README.md) whose screens stay up to date.
 
 A screen is a question, and the server keeps answering it for as long as the screen is open. That is the whole model. The client has the latest answers and no cache, so it never has to decide what is stale.
 
@@ -20,7 +22,7 @@ The second command starts one of the apps below at <http://127.0.0.1:3000>, or w
 
 `npm run test:domain` runs only what needs no server, DOM or database. The browser tests need `playwright` with Chromium.
 
-The apps are in `examples/`, from small to large. `kit/` is Xote Fullstack itself, what they are built on. Its modules are `Kit` in code that runs on both sides, and `KitServer` on the server.
+The apps are in `examples/`, from small to large. `live/` is Xote Live itself, what they are built on. Its modules are `Live` in code that runs on both sides, and `LiveServer` on the server.
 
 | | Shows | Start it with |
 | --- | --- | --- |
@@ -68,11 +70,11 @@ Server.start({
 
 For sign-in, give `Session.make` in place of `Session.none`, as [`People.res`](./examples/lunch/server/src/People.res) of the poll does. When a context has its own word for a user, `context->Server.actingAs(user => …)` translates.
 
-[`App.res`](./examples/minimal/shared/src/App.res) of the guestbook is a whole screen: `Kit.Screen.make(~title, ~needs, ~view)`, where `needs` are the questions the server answers, and a `Kit.Form` that sends a command with `page->Kit.Page.action(Api.commands)`. No code of an app loads, caches or refreshes anything.
+[`App.res`](./examples/minimal/shared/src/App.res) of the guestbook is a whole screen: `Live.Screen.make(~title, ~needs, ~view)`, where `needs` are the questions the server answers, and a `Live.Form` that sends a command with `page->Live.Page.action(Api.commands)`. No code of an app loads, caches or refreshes anything.
 
 ### What `Server.start` does for you
 
-All of it is in `kit/server/src`, reached by go-to-definition from `Server.start`.
+All of it is in `live/server/src`, reached by go-to-definition from `Server.start`.
 
 | It | Where | To change it |
 | --- | --- | --- |
@@ -82,7 +84,7 @@ All of it is in `kit/server/src`, reached by go-to-definition from `Server.start
 | Serves the built files under `/assets/`, cached by their hash | `Assets` | |
 | Denies a visitor who is not signed in, before your function runs | `Server.answer`, `Server.commands` | `Server.publicAnswer` |
 | Refuses forms and commands from other sites, by comparing `Origin` with `Host`: a proxy has to pass `Host` on | `Server.runRoute`, `runCommand` | |
-| Answers open screens again after a command or a form that gave `Ok` | `Live.raise` | |
+| Answers open screens again after a command or a form that gave `Ok` | `Streams.raise` | |
 | Keeps the session: a cookie for seven days, sent over TLS only, except on `localhost` | `Session` | Write a `Session.t` yourself |
 | Logs faults to stderr, and shows only a reference | `Server.make`, `fault` | `log` |
 
@@ -90,7 +92,7 @@ All of it is in `kit/server/src`, reached by go-to-definition from `Server.start
 
 | Where | What |
 | --- | --- |
-| `kit/` | The reusable parts, `Kit` and `KitServer`. They know nothing about any app. See [its README](./kit/README.md) |
+| `live/` | The reusable parts, `Live` and `LiveServer`. They know nothing about any app. See [its README](./live/README.md) |
 | `examples/<name>/shared` | `App.res`: which address shows which screen. `Main.res`: the browser's `main`. In a small app the rules, queries, commands and screens too |
 | `examples/<name>/server` | `Main.res`: the server's `main`. In a small app the storage and the answers too |
 | `examples/desk/contexts/<name>/shared` | The rules, queries, commands and screens of a *bounded context*: a part of the business with its own words, here Ticketing and Accounts |
@@ -113,7 +115,7 @@ Each directory is a package, and the compiler refuses what is not among its depe
 | **Screen** | A title, needs, and a view that is called only with data |
 | **Page** | What a view receives. Read text from `page.data`, and conditions from `page->Page.select(…)` |
 | **Action** | One button's or form's line to the server: `state`, and `run(command, ~assume, ~onDone)`. It sends one command at a time, in order |
-| **Form** | `Kit.Form`, with `Form.Field`, `Form.Choice` and `Form.Button`. What is typed or chosen is in signals of your own. They keep what was entered before the script ran, and hold buttons back until then |
+| **Form** | `Live.Form`, with `Form.Field`, `Form.Choice` and `Form.Button`. What is typed or chosen is in signals of your own. They keep what was entered before the script ran, and hold buttons back until then |
 | **Context** | On the server, one value: `Server.context(~answers, ~commands, ~routes)`. The functions of answers and commands get the actor, who is signed in |
 | **Route** | `Server.publicPost(path, …)`: an HTML form that is answered with a page. Anybody can send it. For signing in and out, or a contact form |
 | **Session** | Who is asking. `Session.make` takes a store, how to find a user, and that user's rights as text |
@@ -142,23 +144,23 @@ Click "Assign to me" on `/tickets/t1`. Paths that start with `contexts/` or `ser
 
 | | What happens | Where | How to get to the next step |
 | --- | --- | --- | --- |
-| 1 | `onClick` calls `assign`, which calls `action.run({ticketId, action: Assign(…)}, ~assume)` | `TicketDetail.res`, `Assign.make` | → `Kit.Page.action` |
-| 2 | Encodes the command, applies the assumption, and calls `connection.send(~context)` | `kit/shared/src/Page.res`, `action` | The comment there names `Client.connection` |
-| 3 | `POST /_command`, with the stamp and the questions of this screen | `kit/shared/src/Client.res`, `connection` | → `Wire.command`, then its references |
-| 4 | Checks origin, stamp and size, denies visitors, and finds the context by its name | `kit/server/src/Server.res`, `runCommand` | search `"ticketing"` |
+| 1 | `onClick` calls `assign`, which calls `action.run({ticketId, action: Assign(…)}, ~assume)` | `TicketDetail.res`, `Assign.make` | → `Live.Page.action` |
+| 2 | Encodes the command, applies the assumption, and calls `connection.send(~context)` | `live/shared/src/Page.res`, `action` | The comment there names `Client.connection` |
+| 3 | `POST /_command`, with the stamp and the questions of this screen | `live/shared/src/Client.res`, `connection` | → `Wire.command`, then its references |
+| 4 | Checks origin, stamp and size, denies visitors, and finds the context by its name | `live/server/src/Server.res`, `runCommand` | search `"ticketing"` |
 | 5 | That is the `context` of `Api.commands` | `contexts/ticketing/shared/src/Api.res` | references of `commands` |
 | 6 | The function gets the actor and the facts | `contexts/ticketing/server/src/Service.res`, `make` | → `store.update`, `Ticket.decide` |
 | 7 | In one transaction: read the ticket, decide, write it | `TicketStore.res`, `sqlite`. Chosen in `server/src/Main.res` | → `Ticket.decide` |
 | 8 | The rule says yes | `Ticket.res`, `decide` | back to step 4 |
-| 9 | `Live.raise` wakes every open stream. The sender's questions are answered again, in the reply | `Server.res`, `runCommand`, `answerAll` | → `Wire.reply` |
+| 9 | `Streams.raise` wakes every open stream. The sender's questions are answered again, in the reply | `Server.res`, `runCommand`, `answerAll` | → `Wire.reply` |
 | 10 | Drops the assumption, and writes the answers in one batch | `Page.res`, `action`, then `Client.res`, `show`, and `Page.commit` | → `Page.t` |
 | 11 | `page.data` has changed, so the name is written | `TicketDetail.res`, `Content.make`, `id="assignee"` | |
 
-Everybody else's screen: `Live.raise` → `Live.stream` → `streamAnswers` in `Server.res` answers that screen's questions, for that person → `answers` in `Client.listen` → step 10.
+Everybody else's screen: `Streams.raise` → `Streams.stream` → `streamAnswers` in `Server.res` answers that screen's questions, for that person → `answers` in `Client.listen` → step 10.
 
 A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer its questions, render, and embed the answers. `Client.start` then makes the same screen from the same answers and takes over the page's elements.
 
-## What the kit does that you would not see
+## What Xote Live does that you would not see
 
 - **Navigation.** The old screen stays until the new one's answers are there, with `page.status` as `Loading`.
 - **Focus.** A new screen gets the focus, on its outermost element.
@@ -181,9 +183,9 @@ A page load is `showPage` in `Server.res`: find the screen in `App.res`, answer 
 
 **Something only some may see.** A codec does not know who is asking, so what they may not see has to be out of the answer before. Best have two types, one as stored and one for the query to answer with, without that field. Then a forgotten filter does not compile; with one type nothing notices. Mind what gives it away too, such as the time of the last change.
 
-**A form.** A signal per field, a `Kit.Form` whose `onSubmit` calls `action.run`, and a `Kit.Outcome` for what went wrong. `App.res` of the guestbook is the shortest, `NewTicket.res` of the desk has a message at each field. Give `state` to the fields and they cannot be changed while the command is on its way, so that `onDone` can empty them. Signing in is a plain `<form method="post">`, since it has to work without a script.
+**A form.** A signal per field, a `Live.Form` whose `onSubmit` calls `action.run`, and a `Live.Outcome` for what went wrong. `App.res` of the guestbook is the shortest, `NewTicket.res` of the desk has a message at each field. Give `state` to the fields and they cannot be changed while the command is on its way, so that `onDone` can empty them. Signing in is a plain `<form method="post">`, since it has to work without a script.
 
-**A screen.** A module with `let screen = Kit.Screen.make(…)`, named under `public` in the context's `rescript.json`, and a line in `App.res`.
+**A screen.** A module with `let screen = Live.Screen.make(…)`, named under `public` in the context's `rescript.json`, and a line in `App.res`.
 
 **A context.** Two packages in `contexts/` of the app, named in the root `rescript.json`. The modules with its rules go under `domain` in its `package.json`. Its server module returns a `Server.context`, which goes under `contexts` in `Wiring.res`.
 

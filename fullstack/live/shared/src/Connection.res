@@ -6,7 +6,7 @@ through `Page` and `Action`.
 
 /**
 - `Loading`: the next screen is being fetched. This one stays until then.
-- `Offline`: no connection to the server. The kit keeps trying.
+- `Offline`: no connection to the server. Xote Live keeps trying.
 - `Outdated`: a new version of the app is out. Commands are not carried out
   until the page is loaded again.
 */
@@ -14,9 +14,12 @@ type status = Settled | Loading | Offline | Outdated
 
 /** Why nobody can say that a command was carried out or turned down. */
 type problem =
-  | /** No response. It may have been carried out. */ Unreachable
-  | /** The app or the person signed in has changed. Not carried out. */ Outdated
-  | /** This viewer may not send it, or there was a fault. Not carried out. */ Denied(Denied.t)
+  /** No response. It may have been carried out. */
+  | Unreachable
+  /** The app or the person signed in has changed. Not carried out. */
+  | Outdated
+  /** This viewer may not send it, or there was a fault. Not carried out. */
+  | Denied(Denied.t)
 
 type outcome = Done | Refused(JSON.t) | NotDone(problem)
 

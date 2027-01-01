@@ -5,11 +5,11 @@ The parts of a form that sends a command.
 let text = Signal.make("")
 let save = () => action.run(Rename({title: Signal.peek(text)}), ~onDone=() => Signal.set(text, ""))
 
-<Kit.Form onSubmit=save>
-  <Kit.Form.Field label="Title" name="title" text state=action.state />
-  <Kit.Form.Button label="Save" state=action.state />
-</Kit.Form>
-<Kit.Outcome state=action.state refused=NoteText.error />
+<Live.Form onSubmit=save>
+  <Live.Form.Field label="Title" name="title" text state=action.state />
+  <Live.Form.Button label="Save" state=action.state />
+</Live.Form>
+<Live.Outcome state=action.state refused=NoteText.error />
 ```
 
 A page can be used before its script runs. What somebody typed or chose by then is
