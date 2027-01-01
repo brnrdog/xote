@@ -1,4 +1,4 @@
-# Fullstack Xote: a proof of concept
+# Xote Fullstack: a proof of concept
 
 A screen is a question, and the server keeps answering it for as long as the screen is open. That is the whole model. The client has the latest answers and no cache, so it never has to decide what is stale.
 
@@ -20,7 +20,7 @@ The second command starts one of the apps below at <http://127.0.0.1:3000>, or w
 
 `npm run test:domain` runs only what needs no server, DOM or database. The browser tests need `playwright` with Chromium.
 
-The apps are in `examples/`, from small to large. `kit/` is what they are built on.
+The apps are in `examples/`, from small to large. `kit/` is Xote Fullstack itself, what they are built on. Its modules are `Kit` in code that runs on both sides, and `KitServer` on the server.
 
 | | Shows | Start it with |
 | --- | --- | --- |

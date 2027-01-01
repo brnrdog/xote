@@ -1,4 +1,4 @@
-# The kit: xote-fullstack
+# Xote Fullstack: the kit
 
 Two private packages, not published. They know nothing about the apps in `examples/`, and the boundary check fails if the name of one turns up here.
 

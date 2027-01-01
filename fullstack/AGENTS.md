@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A kit for fullstack apps on Xote, in `kit/`, and four apps on it, in `examples/`. The support desk, `examples/desk`, is the largest. Read [`README.md`](./README.md) first: it has the model, a trace from click to storage, and how to add things.
+Xote Fullstack, a kit for fullstack apps on Xote, in `kit/` (`Kit` and `KitServer` in code), and four apps on it, in `examples/`. The support desk, `examples/desk`, is the largest. Read [`README.md`](./README.md) first: it has the model, a trace from click to storage, and how to add things.
 
 ## Commands
 

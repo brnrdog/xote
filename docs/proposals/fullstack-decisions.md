@@ -483,6 +483,13 @@ The user found that there is too much wiring, and agreed to a form helper and a 
 - *Gave up:* the configuration is still two `package.json` and two `rescript.json` per app. Sharing them would hide what a package depends on, and ReScript has no way to inherit one.
 - The chat and the desk cannot be copied: one has little to start from that the poll has not, and the other has contexts with names of their own.
 
+## 68. It is called Xote Fullstack
+
+The user asked for a clear technical name. The packages were `xote-fullstack` and `xote-fullstack-server` already, and both names were free on npm on 1 January 2027. "Kit" was a placeholder that stayed.
+
+- **In code it is still `Kit` and `KitServer`.** They are in nearly every line of a screen, so they are short.
+- *Rejected:* names from music, such as Sanfona, which do not say what it is; "Xote Server", since half of it runs in the browser; "Xote Live", which sounds like LiveView.
+
 ## Findings of the final audit, 6a
 
 It passed, with every "Done means" item met and nothing blocking. The lead fixed what follows. No reviewer has checked these last fixes.

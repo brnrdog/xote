@@ -1,6 +1,6 @@
-# Report: fullstack Xote, a proof of concept
+# Report: Xote Fullstack, a proof of concept
 
-This is the handover of an agent run that designed, built and reviewed fullstack support for Xote. It can be read on its own. The final audit passed it with corrections, which are made here; [Open findings](#open-findings) says what is left.
+This is the handover of an agent run that designed, built and reviewed Xote Fullstack, fullstack support for Xote. It can be read on its own. The final audit passed it with corrections, which are made here; [Open findings](#open-findings) says what is left.
 
 ## The idea
 
